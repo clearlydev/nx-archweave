@@ -1,3 +1,10 @@
+## 0.5.1 (2026-11-28)
+
+### 🩹 Fixes
+
+- create new workspaces with Nx 24.1.0 ([#51](https://github.com/clearlydev/nx-archweave/pull/51))
+- bump anthropics/claude-code-action from 1.0.281 to 1.0.290 ([#50](https://github.com/clearlydev/nx-archweave/pull/50))
+
 ## 0.5.0 (2026-11-22)
 
 ### 🚀 Features
