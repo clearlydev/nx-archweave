@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/plugins.md)
 
-nx-archweave can **install, verify and record** a catalog plugin for your AI host. It only uses the host's own official installer, and only when you explicitly ask.
+The nx-archweave Nx plugin can **install, verify and record** a catalog plugin for your AI host. It only uses the host's own official installer, and only when you explicitly ask.
 
 > [!NOTE]
 > **Optional, and experimental.** Plugins extend the AI coding tool you use (the *host*). They aren't part of the workspace setup, and nothing on this page runs unless you ask.

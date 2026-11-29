@@ -2,7 +2,7 @@
 
 [English](../boundaries.md) | 한국어
 
-백엔드를 고르면 워크스페이스가 아래 모양으로 나와요. 화살표는 단순한 문서가 아니에요. nx-archweave가 태그를 붙인 프로젝트 사이에서는 **린트 에러**(`@nx/enforce-module-boundaries`)로 강제돼요.
+백엔드를 고르면 워크스페이스가 아래 모양으로 나와요. 화살표는 단순한 문서가 아니에요. nx-archweave Nx 플러그인이 태그를 붙인 프로젝트 사이에서는 **린트 에러**(`@nx/enforce-module-boundaries`)로 강제돼요.
 
 ```
 apps/

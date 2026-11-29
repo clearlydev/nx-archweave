@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/architecture.md)
 
-nx-archweave is an Nx monorepo of 7 projects: 5 internal (private) packages and 2 publishable packages.
+The nx-archweave repository, which builds the nx-archweave Nx plugin and its create CLI, is an Nx monorepo of 7 projects: 5 internal (private) packages and 2 publishable packages.
 
 ## Projects
 
