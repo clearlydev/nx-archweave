@@ -35,7 +35,7 @@
 
 - 저장소 하나에는 프로바이더 하나만 쓰세요. 네 워크플로는 잡 이름(그래서 필수 체크 `review`가 어느 쪽에도 맞아요), 대기열, 라운드 마커를 함께 써요.
 - 프로바이더 4종은 모두 같은 계약을 따르고 워크플로 골격 하나를 함께 써요. 그래서 어느 걸 골라도 아래 check는 똑같이 동작해요.
-- create-nx-archweave는 질문에서 `cursor`를 보여 주지 않아요(`--review-provider=cursor`로 지정). `add-review`는 `gemini`, `gpt`, `cursor`를 고르면, create-nx-archweave는 `cursor`를 고르면 아래 경고를 출력해요.
+- create-nx-archweave는 질문에서 `cursor`를 보여 주지 않아요(`--review-provider=cursor`로 지정). `add-review`는 어느 프로바이더를 골라도, create-nx-archweave는 `--review-provider=cursor`를 주면 아래 경고를 출력해요.
 
 ## 프로바이더 상태
 
