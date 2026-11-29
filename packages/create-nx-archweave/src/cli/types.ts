@@ -52,9 +52,9 @@ export const AI_HOST_CHOICES: readonly { id: CliAiHost; label: string; nxAgent: 
 /** The providers the review-provider question offers. `cursor` is left out: it is picked only
  * with --review-provider=cursor, which prints CURSOR_PROVIDER_WARNING. */
 export const REVIEW_PROVIDER_CHOICES: readonly { id: CliReviewProvider; label: string }[] = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'gemini', label: 'Gemini (beta)' },
-  { id: 'gpt', label: 'GPT (beta)' },
+  { id: 'claude', label: 'Claude (most tested)' },
+  { id: 'gemini', label: 'Gemini' },
+  { id: 'gpt', label: 'GPT' },
 ];
 
 /** The values --review-provider accepts. */
@@ -62,7 +62,7 @@ export const REVIEW_PROVIDER_VALUES: readonly CliReviewProvider[] = [...REVIEW_P
 
 /** Printed when --review-provider=cursor is passed. */
 export const CURSOR_PROVIDER_WARNING =
-  "Warning: the cursor review provider is in beta and hasn't been verified end to end. " +
+  "Warning: the cursor review provider hasn't been verified end to end yet, and AI PR review is in beta. " +
   "The AI review doesn't replace a person's code review: require a person's approval on every pull request.";
 
 export const AI_HOST_VALUES: readonly CliAiHost[] = AI_HOST_CHOICES.map((host) => host.id);
