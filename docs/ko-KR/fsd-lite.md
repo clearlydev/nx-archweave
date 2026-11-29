@@ -2,7 +2,7 @@
 
 [English](../fsd-lite.md) | 한국어
 
-nx-archweave는 프론트엔드 앱을 정식 [Feature-Sliced Design](https://feature-sliced.design) 기준으로 검사해요. FSD 레이어를 알아보는 린트 규칙이 FSD 규칙을 어기는 import를 보고하고, 슬라이스는 필요할 때 제너레이터로 만들어요. 레이어 폴더를 미리 만들지는 않아요. 이 문서는 레이어, `add-fsd-lite` 설정, 경계 린트 규칙, 슬라이스 제너레이터, 선택형 steiger 검사를 다뤄요.
+nx-archweave Nx 플러그인은 프론트엔드 앱을 정식 [Feature-Sliced Design](https://feature-sliced.design) 기준으로 검사해요. FSD 레이어를 알아보는 린트 규칙이 FSD 규칙을 어기는 import를 보고하고, 슬라이스는 필요할 때 제너레이터로 만들어요. 레이어 폴더를 미리 만들지는 않아요. 이 문서는 레이어, `add-fsd-lite` 설정, 경계 린트 규칙, 슬라이스 제너레이터, 선택형 steiger 검사를 다뤄요.
 
 > [!NOTE]
 > **"Lite"는 부분집합이지 변형이 아니에요.** 규칙, 폴더 모양, public API 관례는 정식 FSD 그대로예요. 기본으로 켜는 범위만 작아요.
@@ -78,11 +78,12 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
 
 ## 경계 규칙
 
-규칙이 보고하는 문제는 3가지예요.
+규칙이 보고하는 문제는 4가지예요.
 
 - 상위 레이어 import
 - 같은 레이어의 다른 슬라이스 import
 - public API 우회(다른 슬라이스나 shared 세그먼트의 내부 파일 직접 import)
+- 슬라이스 하나 대신 슬라이스 그룹 import(아래 슬라이스 그룹 참고)
 
 규칙이 검사하는 import:
 

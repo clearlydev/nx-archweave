@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/generators.md)
 
-This page covers all 16 generators and their options, plus the three presets that `init` turns into concrete defaults.
+This page covers all 16 generators and their options, plus the two presets (`quick-start` and `team`, with `solo` as an alias of `quick-start`) that `init` turns into concrete defaults.
 
 ## Generators
 
