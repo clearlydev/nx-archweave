@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/boundaries.md)
 
-When you pick a backend, the workspace comes out in this shape. The arrows aren't just documentation: between the projects nx-archweave tags, they're enforced as lint errors (`@nx/enforce-module-boundaries`):
+When you pick a backend, the workspace comes out in this shape. The arrows aren't just documentation: between the projects the nx-archweave Nx plugin tags, they're enforced as lint errors (`@nx/enforce-module-boundaries`):
 
 ```
 apps/

@@ -1,6 +1,8 @@
 # @clearlydev/nx-archweave
 
-Nx generators that get a workspace ready to work on with one preset:
+Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.
+
+Its generators get a workspace ready to work on with one preset:
 
 - an FSD Lite lint rule for the frontend app's layers (`warn` or `error` by preset), plus slice generators
 - frontend/backend boundaries as lint errors between the projects it tags, when there is a backend

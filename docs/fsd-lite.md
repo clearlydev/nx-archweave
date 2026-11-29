@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/fsd-lite.md)
 
-nx-archweave checks your frontend app against canonical [Feature-Sliced Design](https://feature-sliced.design): a lint rule that knows the FSD layers reports imports that break FSD's rules, and generators add slices when you need them. It creates no layer folders up front. This page covers the layers, the `add-fsd-lite` setup, the boundary lint rule, the slice generators and the optional steiger check.
+The nx-archweave Nx plugin checks your frontend app against canonical [Feature-Sliced Design](https://feature-sliced.design): a lint rule that knows the FSD layers reports imports that break FSD's rules, and generators add slices when you need them. It creates no layer folders up front. This page covers the layers, the `add-fsd-lite` setup, the boundary lint rule, the slice generators and the optional steiger check.
 
 > [!NOTE]
 > **"Lite" means a subset, never a variant.** The rules, the folder shape and the public-API convention are the canonical ones. Only the default scope is smaller.
@@ -78,11 +78,12 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
 
 ## The boundary rule
 
-The rule reports three kinds of problems:
+The rule reports four kinds of problems:
 
 - an import from a higher layer
 - an import of a sibling slice
 - a sidestep of a public API: importing another slice's or a shared segment's internal file
+- an import of a group of slices instead of one of its slices (see Slice groups below)
 
 Which imports the rule checks:
 

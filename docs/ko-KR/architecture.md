@@ -2,7 +2,7 @@
 
 [English](../architecture.md) | 한국어
 
-nx-archweave는 프로젝트 7개로 이루어진 Nx 모노레포예요. 내부(비공개) 패키지가 5개, 배포 대상 패키지가 2개예요.
+nx-archweave Nx 플러그인과 create CLI를 만드는 nx-archweave 저장소는 프로젝트 7개로 이루어진 Nx 모노레포예요. 내부(비공개) 패키지가 5개, 배포 대상 패키지가 2개예요.
 
 ## 프로젝트
 
