@@ -227,8 +227,11 @@ function buildFrameworkChecks(env: EnvironmentDetection): DoctorCheck[] {
   const dependencies = (env.rootPackageJson?.['dependencies'] ?? {}) as Record<string, string>;
   const devDependencies = (env.rootPackageJson?.['devDependencies'] ?? {}) as Record<string, string>;
   const allDeps = { ...dependencies, ...devDependencies };
-  const hasReactVite = Boolean(allDeps.vite && allDeps.react);
   const hasNext = Boolean(allDeps.next);
+  // A Next.js app tested with vitest brings vite (and @vitejs/plugin-react) into the root too, so
+  // next next to react + vite can't say whether a React + Vite app is there.
+  const reactViteDeps = Boolean(allDeps.vite && allDeps.react);
+  const hasReactVite = reactViteDeps && !hasNext;
 
   return [
     createDoctorCheck({
@@ -237,7 +240,9 @@ function buildFrameworkChecks(env: EnvironmentDetection): DoctorCheck[] {
       status: hasReactVite ? 'pass' : 'not-applicable',
       message: hasReactVite
         ? 'react + vite dependencies detected in the root package.json'
-        : 'Not detected in the root package.json (sub-packages are not scanned)',
+        : reactViteDeps
+          ? "next is in the root package.json too, so vite may come from its test runner — see each app's Frontend framework check"
+          : 'Not detected in the root package.json (sub-packages are not scanned)',
       evidence: hasReactVite ? ['package.json'] : [],
     }),
     createDoctorCheck({
