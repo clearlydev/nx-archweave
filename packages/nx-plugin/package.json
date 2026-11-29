@@ -1,7 +1,7 @@
 {
   "name": "@clearlydev/nx-archweave",
   "version": "0.5.1",
-  "description": "Nx generators for an FSD Lite lint rule, frontend/backend boundaries, AI agent rules, GitHub templates and optional AI PR review",
+  "description": "Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.",
   "license": "MIT",
   "author": "clearlydev (https://github.com/clearlydev)",
   "engines": {
@@ -19,17 +19,25 @@
   "keywords": [
     "nx",
     "nx-plugin",
-    "generators",
     "monorepo",
-    "scaffolding",
     "feature-sliced-design",
     "fsd",
-    "ai",
+    "eslint",
+    "eslint-rule",
+    "module-boundaries",
+    "frontend-architecture",
+    "steiger",
+    "generators",
+    "ai-agents",
+    "agents-md",
+    "claude-md",
     "code-review",
-    "claude",
-    "gemini",
-    "gpt",
-    "cursor"
+    "github-actions",
+    "react",
+    "nextjs",
+    "nestjs",
+    "express",
+    "typescript"
   ],
   "sideEffects": false,
   "publishConfig": {

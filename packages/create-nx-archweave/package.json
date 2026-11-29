@@ -1,7 +1,7 @@
 {
   "name": "create-nx-archweave",
   "version": "0.5.1",
-  "description": "Create a ready-to-work Nx workspace in one command: FSD Lite lint rule, boundaries, AI agent rules, templates and optional AI PR review",
+  "description": "Create an Nx monorepo set up for Feature-Sliced Design (FSD) in one command: frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices. AI PR review is optional.",
   "license": "MIT",
   "author": "clearlydev (https://github.com/clearlydev)",
   "engines": {
@@ -18,17 +18,23 @@
   },
   "keywords": [
     "nx",
+    "create-nx-workspace",
     "create",
-    "scaffold",
     "monorepo",
+    "scaffolding",
+    "starter",
     "feature-sliced-design",
     "fsd",
-    "ai",
-    "code-review",
-    "claude",
-    "gemini",
-    "gpt",
-    "cursor"
+    "eslint",
+    "module-boundaries",
+    "ai-agents",
+    "agents-md",
+    "claude-md",
+    "react",
+    "nextjs",
+    "nestjs",
+    "express",
+    "typescript"
   ],
   "sideEffects": false,
   "scripts": {

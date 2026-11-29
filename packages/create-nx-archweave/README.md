@@ -1,5 +1,7 @@
 # create-nx-archweave
 
+Create an Nx monorepo set up for Feature-Sliced Design (FSD) in one command: frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices. AI PR review is optional.
+
 One command takes you from an empty directory to a configured Nx workspace with:
 
 - an FSD Lite lint rule for the frontend app's layers (`warn` or `error` by preset), plus slice generators
