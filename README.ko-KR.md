@@ -1,17 +1,23 @@
-# nx-archweave
+# nx-archweave — Feature-Sliced Design을 위한 Nx 플러그인
 
 [![npm: @clearlydev/nx-archweave](https://img.shields.io/npm/v/@clearlydev/nx-archweave?label=%40clearlydev%2Fnx-archweave)](https://www.npmjs.com/package/@clearlydev/nx-archweave) [![npm: create-nx-archweave](https://img.shields.io/npm/v/create-nx-archweave?label=create-nx-archweave)](https://www.npmjs.com/package/create-nx-archweave) [![CI](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml/badge.svg)](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | 한국어
 
-> Nx를, JS 풀스택 개발자가 쉽게 쓸 수 있도록.
+Feature-Sliced Design(FSD)을 위한 Nx 플러그인: 프론트엔드·백엔드 모듈 경계, AI 에이전트 규칙, FSD 레이어·슬라이스 사이 import를 검사하는 ESLint 규칙을 Nx 모노레포에 설정해요. AI PR 리뷰는 선택 기능이에요.
+
+Nx를, JS 풀스택 개발자가 쉽게 쓸 수 있도록.
+
+**대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 23·24를 지원해요. CI는 Nx 24로 돌아요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
+
+**시작:** 새 워크스페이스는 `npx create-nx-archweave my-app`, 기존 워크스페이스는 [플러그인 추가](#빠른-시작).
 
 **nx-archweave**는 Nx 플러그인과 `create-*` CLI예요. 대부분의 팀이 결국 손으로 만들게 되는 Nx 워크스페이스 설정을 대신 해 줘요.
 
 ## 제공하는 것
 
-- 프런트엔드 앱의 FSD 레이어를 알아보고 레이어 사이 import를 검사하는 **Feature-Sliced Design (Lite) 린트 규칙**(quick-start는 `warn`, team은 `error`)
-- 백엔드를 고르면 **프런트엔드/백엔드 경계**: nx-archweave가 태그를 붙인 프런트엔드·백엔드 프로젝트 사이의 import가 린트 에러가 돼요
+- 프론트엔드 앱을 위한 Feature-Sliced Design(FSD Lite) **`archweave/fsd-boundaries` ESLint 규칙**(quick-start는 `warn`, team은 `error`). 위 레이어 import, 형제 슬라이스 import, 공개 API(`index.ts`) 대신 내부 파일 import, 슬라이스 그룹 import를 보고해요. import만 검사해요. `add-fsd-lite --steiger`는 Feature-Sliced Design 프로젝트의 린터인 steiger를 선택형 `fsd-check` 타깃으로 추가해요.
+- 백엔드를 고르면 **프론트엔드/백엔드 모듈 경계**: nx-archweave가 앱에 태그를 붙이고, Nx의 `@nx/enforce-module-boundaries` 규칙이 프론트엔드·백엔드 프로젝트 사이의 import를 린트 에러로 만들어요
 - 필요할 때 FSD 슬라이스와 세그먼트를 만드는 **제너레이터**
 
 각각 따로 켜고 끌 수 있는 선택 기능:
@@ -39,10 +45,32 @@ npm install -D @clearlydev/nx-archweave
 | [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | Nx 플러그인, 제너레이터 16종 |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | CLI: 빈 디렉터리에서 설정 완료된 워크스페이스까지 한 번에 |
 
-**요구 사항:** Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
+**요구 사항:** Nx 23 또는 24, Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
 
 > [!NOTE]
 > 도구의 리포트는 항상 영어로 출력돼요. `--locale` 옵션은 *생성되는 콘텐츠*(에이전트 규칙, 템플릿, 리뷰 프롬프트)의 언어를 정해요. CLI 출력은 바뀌지 않아요.
+
+## 자주 묻는 질문
+
+### Nx 워크스페이스에서 Feature-Sliced Design을 강제하려면?
+
+`@clearlydev/nx-archweave`를 설치하고 `init` 제너레이터를 실행하세요. 프론트엔드 앱에서 FSD 레이어·슬라이스 사이 import를 검사하는 `archweave/fsd-boundaries` ESLint 규칙을 설정해요. `--applyEslint`를 주면 앱의 `eslint.config.mjs`에 직접 쓰고, 아니면 붙여 넣을 줄을 출력해요(create-nx-archweave는 `--applyEslint`를 대신 넘겨요). `quick-start` 프리셋은 위반을 경고로, `team`은 에러로 보고해요.
+
+### Nx 모노레포에서 프론트엔드와 백엔드가 서로 import하지 못하게 하려면?
+
+백엔드를 고르세요. create-nx-archweave의 `--backend=express`나 `--backend=nest`, 또는 `add-backend` 제너레이터예요. nx-archweave Nx 플러그인이 프론트엔드 앱에 `scope:frontend`, api에 `scope:backend` 태그를 붙이고, Nx의 `@nx/enforce-module-boundaries` 규칙이 둘 사이의 import를 린트 에러로 보고해요.
+
+### AI 에이전트 규칙(CLAUDE.md, AGENTS.md)을 추가하려면?
+
+`add-agent-rules` 제너레이터를 실행하세요. Claude Code용 `CLAUDE.md`, Codex·Cursor·Gemini CLI용 `AGENTS.md`에 표시된 블록 하나를 쓰고, 그 블록만 갱신해요. 주변 글은 건드리지 않아요. `--dryRun`으로 미리 볼 수 있어요.
+
+### 기존 Nx 워크스페이스에도 쓸 수 있나요?
+
+네. 워크스페이스의 패키지 매니저로 `@clearlydev/nx-archweave`를 설치하고 커밋한 뒤 `init`을 실행하세요. 커밋하지 않은 변경이 있으면 `init`은 실행을 거절하고, `--dryRun`으로 먼저 미리 볼 수 있어요. Nx 23·24를 지원해요. CI는 Nx 24로 돌아요.
+
+### AI 프로바이더가 꼭 있어야 하나요?
+
+아니요. AI PR 리뷰는 선택 기능이에요. `quick-start`는 꺼 두고 `team`은 켜요. Claude를 지원하고, Gemini·GPT·Cursor는 beta예요. 사람의 리뷰를 대신하지는 않아요.
 
 ## 왜 만들었나
 

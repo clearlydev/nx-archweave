@@ -1,17 +1,23 @@
-# nx-archweave
+# nx-archweave — Nx plugin for Feature-Sliced Design
 
 [![npm: @clearlydev/nx-archweave](https://img.shields.io/npm/v/@clearlydev/nx-archweave?label=%40clearlydev%2Fnx-archweave)](https://www.npmjs.com/package/@clearlydev/nx-archweave) [![npm: create-nx-archweave](https://img.shields.io/npm/v/create-nx-archweave?label=create-nx-archweave)](https://www.npmjs.com/package/create-nx-archweave) [![CI](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml/badge.svg)](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 English | [한국어](README.ko-KR.md)
 
-> Nx, made approachable for JavaScript full-stack developers.
+Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.
+
+Nx, made approachable for JavaScript full-stack developers.
+
+**For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Supports Nx 23 and 24. CI runs on Nx 24. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
+
+**Start:** `npx create-nx-archweave my-app` for a new workspace, or [add the plugin to an existing one](#quick-start).
 
 **nx-archweave** is an Nx plugin plus a `create-*` CLI. Together they set up the parts of an Nx workspace that most teams end up building by hand.
 
 ## What you get
 
-- **Feature-Sliced Design (Lite) lint rule** that knows the FSD layers and checks imports between them in your frontend app (`warn` on quick-start, `error` on team)
-- **Frontend/backend boundaries** when you pick a backend: imports between the frontend and backend projects nx-archweave tags become lint errors
+- **`archweave/fsd-boundaries` ESLint rule** for Feature-Sliced Design (FSD Lite) in your frontend app (`warn` on quick-start, `error` on team). It reports an import from a higher layer, an import of a sibling slice, an import of an internal file instead of a slice's public API (`index.ts`), and an import of a group of slices. It checks imports only: `add-fsd-lite --steiger` adds steiger, the Feature-Sliced Design project's linter, as an opt-in `fsd-check` target.
+- **Frontend/backend module boundaries** when you pick a backend: nx-archweave tags the apps, and Nx's `@nx/enforce-module-boundaries` rule turns imports between the frontend and backend projects into lint errors
 - **Generators** that add FSD slices and segments as you need them
 
 Optional, each one on its own switch:
@@ -39,10 +45,32 @@ npm install -D @clearlydev/nx-archweave
 | [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | The Nx plugin, with 16 generators |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | The CLI: one command from nothing to a configured workspace |
 
-**Requirements:** Node >= 22.18, plus one of npm, pnpm >= 10, yarn (classic or berry) or bun. Use the latest patch release of your Node line: the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) is 22.23.5, 24.22.3 or 26.13.1.
+**Requirements:** Nx 23 or 24, Node >= 22.18, plus one of npm, pnpm >= 10, yarn (classic or berry) or bun. Use the latest patch release of your Node line: the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) is 22.23.5, 24.22.3 or 26.13.1.
 
 > [!NOTE]
 > The tools always print their reports in English. The `--locale` option sets the language of *generated content* (agent rules, templates, review prompts). It doesn't change the CLI output.
+
+## FAQ
+
+### How do I enforce Feature-Sliced Design in an Nx workspace?
+
+Add `@clearlydev/nx-archweave` and run its `init` generator. It sets up the `archweave/fsd-boundaries` ESLint rule, which checks imports between FSD layers and slices in the frontend app: with `--applyEslint` it writes the rule into the app's `eslint.config.mjs`, otherwise it prints the lines to paste (create-nx-archweave passes `--applyEslint` for you). The `quick-start` preset reports violations as warnings, `team` as errors.
+
+### How do I stop frontend and backend code from importing each other in an Nx monorepo?
+
+Pick a backend: `--backend=express` or `--backend=nest` in create-nx-archweave, or the `add-backend` generator. The nx-archweave Nx plugin tags the frontend app `scope:frontend` and the api `scope:backend`, and Nx's `@nx/enforce-module-boundaries` rule reports an import between the two as a lint error.
+
+### How do I add AI agent rules (CLAUDE.md, AGENTS.md) to an Nx workspace?
+
+Run the `add-agent-rules` generator. It writes one marked block into `CLAUDE.md` for Claude Code and `AGENTS.md` for Codex, Cursor and Gemini CLI, and updates only that block, never the text around it. Preview it with `--dryRun`.
+
+### Can I add nx-archweave to an existing Nx workspace?
+
+Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, commit the install, then run `init`: it refuses to run on a working tree with uncommitted changes, and `--dryRun` previews everything first. It supports Nx 23 and 24; CI runs on Nx 24.
+
+### Do I need an AI provider?
+
+No. AI PR review is optional: `quick-start` leaves it off and `team` turns it on. Claude is supported; Gemini, GPT and Cursor are beta. It doesn't replace a person's review.
 
 ## Why
 
