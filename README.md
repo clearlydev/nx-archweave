@@ -1,12 +1,12 @@
-# nx-archweave — Nx plugin for Feature-Sliced Design
+# nx-archweave — architecture setup for Nx workspaces
 
 [![npm: @clearlydev/nx-archweave](https://img.shields.io/npm/v/@clearlydev/nx-archweave?label=%40clearlydev%2Fnx-archweave)](https://www.npmjs.com/package/@clearlydev/nx-archweave) [![npm: create-nx-archweave](https://img.shields.io/npm/v/create-nx-archweave?label=create-nx-archweave)](https://www.npmjs.com/package/create-nx-archweave) [![CI](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml/badge.svg)](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 English | [한국어](README.ko-KR.md)
 
-Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.
+Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional and in beta.
 
-Nx, made approachable for JavaScript full-stack developers.
+> Nx, made approachable for JavaScript full-stack developers.
 
 **For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Supports Nx 23 and 24. CI runs on Nx 24. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
 
@@ -24,7 +24,7 @@ Optional, each one on its own switch:
 
 - **AI agent rule files** for the AI coding tools you use
 - **GitHub issue and PR templates**
-- **Automated PR review** with the AI provider you choose: Claude is supported, Gemini, GPT and Cursor are in beta. The create CLI leaves it off unless you ask (the `team` preset turns it on)
+- **Automated PR review (beta)** with the AI provider you choose. Claude is the most tested provider; Gemini, GPT and Cursor less so (see [Provider status](docs/pr-review.md#provider-status)). The create CLI leaves it off unless you ask (the `team` preset turns it on)
 
 ## Quick start
 
@@ -52,6 +52,10 @@ npm install -D @clearlydev/nx-archweave
 
 ## FAQ
 
+### How is nx-archweave different from Nx?
+
+nx-archweave runs on top of Nx and doesn't replace it. create-nx-archweave creates the workspace with Nx's own `create-nx-workspace` and adds the apps with Nx's generators; the plugin's generators then add configuration to that workspace: an ESLint rule for FSD imports, project tags and rules for Nx's `@nx/enforce-module-boundaries`, agent rule files, GitHub templates and, optionally, an AI PR review workflow. Building, testing and linting still go through Nx (`nx run-many -t build,lint`).
+
 ### How do I enforce Feature-Sliced Design in an Nx workspace?
 
 Add `@clearlydev/nx-archweave` and run its `init` generator. It sets up the `archweave/fsd-boundaries` ESLint rule, which checks imports between FSD layers and slices in the frontend app: with `--applyEslint` it writes the rule into the app's `eslint.config.mjs`, otherwise it prints the lines to paste (create-nx-archweave passes `--applyEslint` for you). The `quick-start` preset reports violations as warnings, `team` as errors.
@@ -70,7 +74,7 @@ Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, co
 
 ### Do I need an AI provider?
 
-No. AI PR review is optional: `quick-start` leaves it off and `team` turns it on. Claude is supported; Gemini, GPT and Cursor are beta. It doesn't replace a person's review.
+No. AI PR review is optional and in beta: `quick-start` leaves it off and `team` turns it on. Claude is its most tested provider. It doesn't replace a person's review.
 
 ## Why
 

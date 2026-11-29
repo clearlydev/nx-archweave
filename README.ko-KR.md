@@ -1,12 +1,12 @@
-# nx-archweave — Feature-Sliced Design을 위한 Nx 플러그인
+# nx-archweave — Nx 워크스페이스의 아키텍처 규칙을 대신 설정해 주는 플러그인
 
 [![npm: @clearlydev/nx-archweave](https://img.shields.io/npm/v/@clearlydev/nx-archweave?label=%40clearlydev%2Fnx-archweave)](https://www.npmjs.com/package/@clearlydev/nx-archweave) [![npm: create-nx-archweave](https://img.shields.io/npm/v/create-nx-archweave?label=create-nx-archweave)](https://www.npmjs.com/package/create-nx-archweave) [![CI](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml/badge.svg)](https://github.com/clearlydev/nx-archweave/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | 한국어
 
-Feature-Sliced Design(FSD)을 위한 Nx 플러그인: 프론트엔드·백엔드 모듈 경계, AI 에이전트 규칙, FSD 레이어·슬라이스 사이 import를 검사하는 ESLint 규칙을 Nx 모노레포에 설정해요. AI PR 리뷰는 선택 기능이에요.
+Feature-Sliced Design(FSD) import 린트, 프론트엔드·백엔드 모듈 경계, AI 에이전트 규칙 파일을 설정해요. AI PR 리뷰는 선택 기능이고 beta예요.
 
-Nx를, JS 풀스택 개발자가 쉽게 쓸 수 있도록.
+> Nx, JavaScript 풀스택 개발자가 쉽게 쓸 수 있도록.
 
 **대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 23·24를 지원해요. CI는 Nx 24로 돌아요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
 
@@ -24,7 +24,7 @@ Nx를, JS 풀스택 개발자가 쉽게 쓸 수 있도록.
 
 - 사용하는 AI 코딩 도구를 위한 **AI 에이전트 규칙 파일**
 - **GitHub 이슈/PR 템플릿**
-- 원하는 AI 프로바이더로 동작하는 **자동 PR 리뷰**. Claude를 지원하고, Gemini·GPT·Cursor는 beta예요. create CLI는 요청하지 않으면 꺼 둬요(`team` 프리셋은 켜요)
+- 원하는 AI 프로바이더로 동작하는 **자동 PR 리뷰(beta)**. 가장 많이 검증된 프로바이더는 Claude이고, Gemini·GPT·Cursor는 그보다 덜 검증됐어요([프로바이더 상태](docs/ko-KR/pr-review.md#프로바이더-상태)). create CLI는 요청하지 않으면 꺼 둬요(`team` 프리셋은 켜요)
 
 ## 빠른 시작
 
@@ -52,6 +52,10 @@ npm install -D @clearlydev/nx-archweave
 
 ## 자주 묻는 질문
 
+### nx-archweave는 Nx와 무엇이 다른가요?
+
+nx-archweave는 Nx 위에서 동작하고, Nx를 대신하지 않아요. create-nx-archweave는 Nx의 `create-nx-workspace`로 워크스페이스를 만들고 Nx 제너레이터로 앱을 추가해요. 그다음 플러그인의 제너레이터가 그 워크스페이스에 설정을 더해요. FSD import ESLint 규칙, Nx의 `@nx/enforce-module-boundaries`가 쓰는 프로젝트 태그와 규칙, 에이전트 규칙 파일, GitHub 템플릿, 그리고 선택으로 AI PR 리뷰 워크플로예요. 빌드, 테스트, 린트는 그대로 Nx로 돌려요(`nx run-many -t build,lint`).
+
 ### Nx 워크스페이스에서 Feature-Sliced Design을 강제하려면?
 
 `@clearlydev/nx-archweave`를 설치하고 `init` 제너레이터를 실행하세요. 프론트엔드 앱에서 FSD 레이어·슬라이스 사이 import를 검사하는 `archweave/fsd-boundaries` ESLint 규칙을 설정해요. `--applyEslint`를 주면 앱의 `eslint.config.mjs`에 직접 쓰고, 아니면 붙여 넣을 줄을 출력해요(create-nx-archweave는 `--applyEslint`를 대신 넘겨요). `quick-start` 프리셋은 위반을 경고로, `team`은 에러로 보고해요.
@@ -70,7 +74,7 @@ npm install -D @clearlydev/nx-archweave
 
 ### AI 프로바이더가 꼭 있어야 하나요?
 
-아니요. AI PR 리뷰는 선택 기능이에요. `quick-start`는 꺼 두고 `team`은 켜요. Claude를 지원하고, Gemini·GPT·Cursor는 beta예요. 사람의 리뷰를 대신하지는 않아요.
+아니요. AI PR 리뷰는 선택 기능이고 beta예요. `quick-start`는 꺼 두고 `team`은 켜요. 가장 많이 검증된 프로바이더는 Claude예요. 사람의 리뷰를 대신하지는 않아요.
 
 ## 왜 만들었나
 
