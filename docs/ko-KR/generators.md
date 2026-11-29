@@ -2,7 +2,7 @@
 
 [English](../generators.md) | 한국어
 
-제너레이터 16종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`. `solo`는 `quick-start`의 별칭)을 정리했어요.
+제너레이터 16종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
 
 ## 제너레이터
 
