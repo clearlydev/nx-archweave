@@ -1,3 +1,11 @@
+## 0.5.2 (2026-11-29)
+
+### 🩹 Fixes
+
+- report what to add instead of failing when nx.json lists lint target defaults ([#54](https://github.com/clearlydev/nx-archweave/pull/54))
+- stop doctor reporting React + Vite in a Next.js workspace ([#55](https://github.com/clearlydev/nx-archweave/pull/55))
+- mark AI PR review as beta in create's questions and add-review's report ([#56](https://github.com/clearlydev/nx-archweave/pull/56))
+
 ## 0.5.1 (2026-11-28)
 
 ### 🩹 Fixes
