@@ -72,9 +72,6 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 const PROVIDERS = ['claude', 'gemini', 'gpt', 'cursor'] as const;
-/** Providers whose workflow hasn't finished a review end to end on GitHub Actions yet
- * (docs/pr-review.md's provider status). */
-const BETA_PROVIDERS: readonly string[] = ['gemini', 'gpt', 'cursor'];
 const MODES = ['fast', 'standard', 'thorough'] as const;
 
 /** The review settings add-review / init recorded, each only when it is a known value. */
@@ -136,6 +133,7 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
       configError: config.error,
       dependabot: 'not-applied',
       dependabotProposal: null,
+      reviewProvider: provider,
     };
   }
 
@@ -222,7 +220,7 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
     dependabot,
     dependabotProposal: dependabot === 'proposed' ? dependabotFile.content : null,
     ...(packageManagerNote !== undefined ? { packageManagerNote } : {}),
-    ...(BETA_PROVIDERS.includes(provider) ? { betaProvider: provider } : {}),
+    reviewProvider: provider,
   };
 }
 
