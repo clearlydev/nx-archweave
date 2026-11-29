@@ -1,6 +1,6 @@
 # @clearlydev/nx-archweave
 
-Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.
+Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional (beta).
 
 Its generators get a workspace ready to work on with one preset:
 
@@ -11,7 +11,7 @@ and, each one optional:
 
 - AI agent rules
 - GitHub templates
-- AI PR review with the provider you choose (Claude supported; Gemini, GPT and Cursor in beta)
+- AI PR review (beta) with the provider you choose; Claude is the most tested provider
 
 Starting a brand-new workspace instead? Use [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave). It creates the workspace, installs this plugin, and runs `init`, all in one command.
 
@@ -213,9 +213,9 @@ Options: `--packages`\*, `--apply`
 
 Explicit flags always win over preset defaults. `solo` is an alias of `quick-start`: it still works and gets quick-start's defaults. Turning review off never removes a review workflow a workspace already has; update it with `add-review`.
 
-## AI PR review (optional)
+## AI PR review (optional, beta)
 
-`add-review` adds a GitHub Actions workflow that reviews each pull request with the provider you pick: `claude` (default) is supported; `gemini`, `gpt` and `cursor` are beta.
+`add-review` adds a GitHub Actions workflow that reviews each pull request with the provider you pick. The feature is in beta; `claude` (default) is the most tested provider.
 
 - Off: no review files at all.
 - On: until you register the provider's secret, the `review` check ends green with a notice. After that, it fails on a blocking finding (P0/P1) or when the review leaves no verdict it can read, so it can be a required check.

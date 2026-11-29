@@ -29,24 +29,24 @@
 | 프로바이더 | 워크플로 파일 | 필요한 시크릿 | 시크릿 받는 곳 |
 | --- | --- | --- | --- |
 | `claude` (기본) | `.github/workflows/claude-code-review.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code OAuth 토큰, 그리고 저장소에 [Claude GitHub App](https://github.com/apps/claude) 설치 |
-| `gemini` (beta) | `.github/workflows/gemini-code-review.yml` | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com) → **Get API key** |
-| `gpt` (beta) | `.github/workflows/gpt-code-review.yml` | `OPENAI_API_KEY` | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
-| `cursor` (beta) | `.github/workflows/cursor-code-review.yml` | `CURSOR_API_KEY` | [cursor.com/dashboard/api](https://cursor.com/dashboard/api). Free 요금제에서는 대시보드 메뉴에 보이지 않으니 주소로 직접 들어가세요 |
+| `gemini` | `.github/workflows/gemini-code-review.yml` | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com) → **Get API key** |
+| `gpt` | `.github/workflows/gpt-code-review.yml` | `OPENAI_API_KEY` | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
+| `cursor` | `.github/workflows/cursor-code-review.yml` | `CURSOR_API_KEY` | [cursor.com/dashboard/api](https://cursor.com/dashboard/api). Free 요금제에서는 대시보드 메뉴에 보이지 않으니 주소로 직접 들어가세요 |
 
 - 저장소 하나에는 프로바이더 하나만 쓰세요. 네 워크플로는 잡 이름(그래서 필수 체크 `review`가 어느 쪽에도 맞아요), 대기열, 라운드 마커를 함께 써요.
 - 프로바이더 4종은 모두 같은 계약을 따르고 워크플로 골격 하나를 함께 써요. 그래서 어느 걸 골라도 아래 check는 똑같이 동작해요.
-- create-nx-archweave는 질문에서 `cursor`를 보여 주지 않아요(`--review-provider=cursor`로 지정). create-nx-archweave와 `add-review` 모두 beta 프로바이더를 고르면 아래 경고를 출력해요.
+- create-nx-archweave는 질문에서 `cursor`를 보여 주지 않아요(`--review-provider=cursor`로 지정). `add-review`는 `gemini`, `gpt`, `cursor`를 고르면, create-nx-archweave는 `cursor`를 고르면 아래 경고를 출력해요.
 
 ## 프로바이더 상태
 
-`claude`가 기본이에요. `gemini`, `gpt`, `cursor`는 **beta**예요. 워크플로는 GitHub Actions에서 실제로 돌았지만, 무료 등급이나 API 잔액 부족으로 리뷰 대부분이 중간에 멈췄어요([문제 해결](#문제-해결) 참고). 각각 유료 등급에서 전체 실행을 확인한 뒤 표시를 뗄 거예요.
+AI PR 리뷰는 **beta**예요. `claude`가 기본이고 가장 많이 검증된 프로바이더예요. `gemini`, `gpt`, `cursor`는 그보다 덜 검증됐어요. 워크플로는 GitHub Actions에서 실제로 돌았지만, 무료 등급이나 API 잔액 부족으로 리뷰 대부분이 중간에 멈췄어요([문제 해결](#문제-해결) 참고). 각각 유료 등급에서 전체 실행을 확인한 뒤 표시를 뗄 거예요.
 
 > [!WARNING]
-> `gemini`, `gpt`, `cursor`는 beta라 아직 처음부터 끝까지 확인되지 않았어요(아래 표 참고). 어떤 프로바이더든 AI 리뷰는 사람의 코드 리뷰를 대신하지 않아요. 모든 pull request에 사람의 승인을 필수로 두고([AI verdict 없이 커밋 머지하기](#ai-verdict-없이-커밋-머지하기) 참고), **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**는 꺼 두세요.
+> AI PR 리뷰는 beta이고, `gemini`, `gpt`, `cursor`는 아직 처음부터 끝까지 확인되지 않았어요(아래 표 참고). 어떤 프로바이더든 AI 리뷰는 사람의 코드 리뷰를 대신하지 않아요. 모든 pull request에 사람의 승인을 필수로 두고([AI verdict 없이 커밋 머지하기](#ai-verdict-없이-커밋-머지하기) 참고), **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**는 꺼 두세요.
 
 | 프로바이더 | 상태 | GitHub Actions 확인 결과 | 비용 |
 | --- | --- | --- | --- |
-| `claude` (기본) | — | 확인: 시크릿이 없으면 green-skip, Claude GitHub App 없이 토큰만 있으면 `401 … Claude Code is not installed on this repository`로 실패하고 `review`가 red, 깨끗한 pull request에서 요약·APPROVE verdict 코멘트·green `review`(처음부터 끝까지 약 1분 45초). 보안 결함 pull request가 BLOCK과 red `review`, 실패한 잡만 재실행해도 red 유지, 이후 라운드는 verdict 코멘트 하나를 수정, 요약을 남기지 않은 리뷰는 red(0.3.0). 라운드 한도 이후 커밋과 플러그인이 없는 워크스페이스의 리뷰가 필수 `review`를 red로 만들고 머지를 막음. 시크릿이 없을 때와 Dependabot pull request는 여전히 green이고 각각 안내가 남음(0.4.0). 요약은 `claude[bot]`으로 게시되고, 내용이 리뷰어에게 지시하는 pull request는 P1 `instructions-in-content` finding과 BLOCK(0.4.2) | Claude 구독. 깨끗한 리뷰 한 번에 약 $0.05 |
+| `claude` (기본) | beta | 확인: 시크릿이 없으면 green-skip, Claude GitHub App 없이 토큰만 있으면 `401 … Claude Code is not installed on this repository`로 실패하고 `review`가 red, 깨끗한 pull request에서 요약·APPROVE verdict 코멘트·green `review`(처음부터 끝까지 약 1분 45초). 보안 결함 pull request가 BLOCK과 red `review`, 실패한 잡만 재실행해도 red 유지, 이후 라운드는 verdict 코멘트 하나를 수정, 요약을 남기지 않은 리뷰는 red(0.3.0). 라운드 한도 이후 커밋과 플러그인이 없는 워크스페이스의 리뷰가 필수 `review`를 red로 만들고 머지를 막음. 시크릿이 없을 때와 Dependabot pull request는 여전히 green이고 각각 안내가 남음(0.4.0). 요약은 `claude[bot]`으로 게시되고, 내용이 리뷰어에게 지시하는 pull request는 P1 `instructions-in-content` finding과 BLOCK(0.4.2) | Claude 구독. 깨끗한 리뷰 한 번에 약 $0.05 |
 | `gemini` | beta | 확인: 시크릿이 없으면 green-skip, AI 리뷰가 실패하면 `review`가 red, 깨끗한 pull request에서 별도 게시 스텝이 올린 요약·APPROVE·green `review`(0.4.2). 미확인: BLOCK, 라운드, 재실행, 셸 차단(아래) | 한도가 있는 무료 등급. 모델이 붐비면 503으로 실패하거나, 일일 할당량에서 멈출 수 있어요 |
 | `gpt` | beta | 확인: 시크릿이 없으면 green-skip, AI 리뷰 실패(API 한도) 시 `review`가 red. 미확인: 리뷰 완료 | ChatGPT 구독과 별개인 OpenAI API 크레딧. pull request에서 `@codex`를 멘션하는 건 별개의 ChatGPT 기능(Codex 커넥터)이에요. 이 워크플로를 실행하지 않고, 체크를 만들지 않으며, verdict 게이트도 거치지 않아요 |
 | `cursor` | beta | 확인: 시크릿이 없으면 green-skip, AI 리뷰가 실패하면 `review`가 red. 미확인: 리뷰 완료, BLOCK, 라운드, 재실행 | Cursor 요금제의 에이전트 사용량. Free 요금제는 첫 리뷰에서 한도에 걸렸어요 |

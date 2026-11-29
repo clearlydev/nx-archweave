@@ -1,6 +1,8 @@
 # create-nx-archweave
 
-Create an Nx monorepo set up for Feature-Sliced Design (FSD) in one command: frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices. AI PR review is optional.
+Create an Nx workspace with Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files in one command. AI PR review is optional (beta).
+
+It sets up the Nx plugin [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave), and the full documentation is in the [repository](https://github.com/clearlydev/nx-archweave).
 
 One command takes you from an empty directory to a configured Nx workspace with:
 
@@ -11,7 +13,7 @@ and, each one optional:
 
 - AI agent rules
 - GitHub templates
-- AI PR review with the provider you choose (Claude supported; Gemini, GPT and Cursor in beta), off unless you ask for it (`team` turns it on)
+- AI PR review (beta) with the provider you choose, off unless you ask for it (`team` turns it on); Claude is the most tested provider
 
 ```bash
 # npm
