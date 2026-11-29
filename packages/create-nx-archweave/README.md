@@ -1,6 +1,6 @@
 # create-nx-archweave
 
-Create an Nx workspace with Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files in one command. AI PR review is optional and in beta.
+Create an Nx workspace with Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files in one command. AI PR review is optional (beta).
 
 It sets up the Nx plugin [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave), and the full documentation is in the [repository](https://github.com/clearlydev/nx-archweave).
 

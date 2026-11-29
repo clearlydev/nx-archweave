@@ -4,7 +4,7 @@
 
 English | [한국어](README.ko-KR.md)
 
-Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional and in beta.
+Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional (beta).
 
 > Nx, made approachable for JavaScript full-stack developers.
 

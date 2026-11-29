@@ -4,7 +4,7 @@
 
 [English](README.md) | 한국어
 
-Feature-Sliced Design(FSD) import 린트, 프론트엔드·백엔드 모듈 경계, AI 에이전트 규칙 파일을 설정해요. AI PR 리뷰는 선택 기능이고 beta예요.
+Feature-Sliced Design(FSD) import 린트, 프론트엔드·백엔드 모듈 경계, AI 에이전트 규칙 파일을 설정해요. AI PR 리뷰는 선택 기능이에요(beta).
 
 > Nx, JavaScript 풀스택 개발자가 쉽게 쓸 수 있도록.
 

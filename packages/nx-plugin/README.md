@@ -1,6 +1,6 @@
 # @clearlydev/nx-archweave
 
-Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional and in beta.
+Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional (beta).
 
 Its generators get a workspace ready to work on with one preset:
 
