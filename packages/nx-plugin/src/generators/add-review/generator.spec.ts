@@ -415,29 +415,27 @@ describe('runAddReview — Dependabot keeps the pinned actions moving', () => {
   });
 });
 
-describe('runAddReview — providers still in beta', () => {
-  it.each(['gemini', 'gpt', 'cursor'] as const)("%s: the report warns that the AI review doesn't replace a person's code review", (provider) => {
-    const text = renderAddReviewReport(runAddReview(createTreeWithEmptyWorkspace(), { provider }));
+describe('runAddReview — AI PR review is in beta', () => {
+  it.each(['claude', 'gemini', 'gpt', 'cursor'] as const)("%s: the report says AI PR review is in beta, links the provider status and warns that it doesn't replace a person's review", (provider) => {
+    const report = runAddReview(createTreeWithEmptyWorkspace(), { provider });
+    expect(report.reviewProvider).toBe(provider);
+    const text = renderAddReviewReport(report);
+    expect(text).toContain('Note: AI PR review is in beta');
+    expect(text).toContain('docs/pr-review.md#provider-status');
     expect(text).toContain("Warning: the AI review doesn't replace a person's code review. Require a person's approval on every pull");
   });
 
-  it('claude: no beta warning', () => {
-    expect(renderAddReviewReport(runAddReview(createTreeWithEmptyWorkspace(), { provider: 'claude' }))).not.toContain("doesn't replace a person's code review");
-  });
-
-  it.each(['gemini', 'gpt', 'cursor'] as const)('%s: the report says it is in beta and links the provider status', (provider) => {
-    const tree = createTreeWithEmptyWorkspace();
-    const report = runAddReview(tree, { provider });
-    expect(report.betaProvider).toBe(provider);
+  it('claude (the default): named as the most tested provider', () => {
+    const report = runAddReview(createTreeWithEmptyWorkspace(), {});
+    expect(report.reviewProvider).toBe('claude');
     const text = renderAddReviewReport(report);
-    expect(text).toContain(`Note: the ${provider} provider is in beta`);
-    expect(text).toContain('docs/pr-review.md#provider-status');
+    expect(text).toContain('claude is its most tested provider');
+    expect(text).not.toContain("hasn't been verified end to end");
   });
 
-  it('claude (the default): no beta note', () => {
-    const tree = createTreeWithEmptyWorkspace();
-    const report = runAddReview(tree, {});
-    expect(report.betaProvider).toBeUndefined();
-    expect(renderAddReviewReport(report)).not.toContain('is in beta');
+  it.each(['gemini', 'gpt', 'cursor'] as const)("%s: the report says the provider hasn't been verified end to end", (provider) => {
+    const text = renderAddReviewReport(runAddReview(createTreeWithEmptyWorkspace(), { provider }));
+    expect(text).toContain(`the ${provider} provider hasn't been verified end to end yet`);
+    expect(text).not.toContain('most tested');
   });
 });
