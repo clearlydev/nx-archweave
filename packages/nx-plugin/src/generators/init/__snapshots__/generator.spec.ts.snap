@@ -40,6 +40,10 @@ add-agent-rules:
   .github/dependabot.yml: created — Dependabot proposes newer pins for the workflow's actions
 
 Note: the review workflow stays green-skipped until you register the CLAUDE_CODE_OAUTH_TOKEN secret.
+Note: AI PR review is in beta — claude is its most tested provider.
+Status, costs and known issues: https://github.com/clearlydev/nx-archweave/blob/main/docs/pr-review.md#provider-status
+Warning: the AI review doesn't replace a person's code review. Require a person's approval on every pull
+request.
 Note: this workflow runs with elevated permissions only after it is merged to the default branch —
 merging is the first real validation.
 
