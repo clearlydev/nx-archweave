@@ -1,7 +1,7 @@
 {
   "name": "@clearlydev/nx-archweave",
   "version": "0.5.1",
-  "description": "Nx plugin for Feature-Sliced Design (FSD): frontend/backend module boundaries, AI agent rules, and an ESLint rule that checks imports between FSD layers and slices, for your Nx monorepo. AI PR review is optional.",
+  "description": "Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files. AI PR review is optional and in beta.",
   "license": "MIT",
   "author": "clearlydev (https://github.com/clearlydev)",
   "engines": {
