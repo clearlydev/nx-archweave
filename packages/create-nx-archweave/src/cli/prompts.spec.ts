@@ -58,7 +58,7 @@ describe('collectMissingInputs', () => {
       Q_FRONTEND,
       Q_BACKEND,
       Q_LOCALE,
-      'Enable AI PR review? (y/N): ',
+      'Enable AI PR review (beta)? (y/N): ',
       reviewProviderQuestion('claude-code'),
     ]);
     expect(result).toEqual({ preset: 'quick-start', frontend: 'react-vite', backend: 'none', locale: 'en', aiHosts: ['claude-code'], review: true });
@@ -108,7 +108,7 @@ describe('collectMissingInputs', () => {
   it('solo with a terminal asks the review question like quick-start', async () => {
     const { ask, calls } = scriptedAsk(['n']);
     const result = await collectMissingInputs({ ...allMissing, preset: 'solo', frontend: 'next', backend: 'none', locale: 'en', aiHosts: ['codex'], interactive: true }, ask);
-    expect(calls).toEqual(['Enable AI PR review? (y/N): ']);
+    expect(calls).toEqual(['Enable AI PR review (beta)? (y/N): ']);
     expect(result).toMatchObject({ preset: 'quick-start', review: false });
   });
 
@@ -187,7 +187,7 @@ describe('collectMissingInputs — AI hosts', () => {
     expect(calls[3]).toBe(
       '? AI coding tools you use (choose one or more)\n  1) Claude Code\n  2) Codex\n  3) Cursor\n  4) Gemini CLI\nChoose, e.g. 1,3 [1]: ',
     );
-    expect(calls[4]).toBe('Enable AI PR review? (y/N): ');
+    expect(calls[4]).toBe('Enable AI PR review (beta)? (y/N): ');
     expect(result.aiHosts).toEqual(['claude-code', 'cursor']);
   });
 
@@ -256,12 +256,21 @@ describe('aiHostsQuestion — what the host probes found', () => {
   });
 });
 
+describe('preset descriptions', () => {
+  it('mark AI review as beta wherever they mention it', () => {
+    expect(PRESET_OPTIONS.map((option) => option.description)).toEqual([
+      'trying it out, or your own project; AI review (beta) if you ask',
+      'a shared repo: stricter FSD rule, issue templates, AI review (beta)',
+    ]);
+  });
+});
+
 describe('review provider question', () => {
   const base: PromptInput = { ...allMissing, preset: 'team', frontend: 'next', backend: 'none', locale: 'en', aiHosts: ['codex'], interactive: true };
 
   it("is numbered, with the first AI tool's provider as the default", () => {
     expect(reviewProviderQuestion('codex')).toBe(
-      ['? AI PR review provider', '  1) Claude', '  2) Gemini (beta)', '  3) GPT (beta)  (default — Codex)', 'Choose 1-3 [3]: '].join('\n'),
+      ['? AI PR review provider (beta)', '  1) Claude (most tested)', '  2) Gemini', '  3) GPT  (default — Codex)', 'Choose 1-3 [3]: '].join('\n'),
     );
   });
 
@@ -358,7 +367,7 @@ describe('numbered questions', () => {
   it('Enter through every question gives quick-start, react-vite, no backend and en', async () => {
     const io = scriptedAsk(['', '', '', '', '', '']);
     const result = await collectMissingInputs({ ...allMissing, aiHosts: ['claude-code'], interactive: true }, io.ask);
-    expect(io.calls).toEqual([Q_PRESET, Q_FRONTEND, Q_BACKEND, Q_LOCALE, 'Enable AI PR review? (y/N): ']);
+    expect(io.calls).toEqual([Q_PRESET, Q_FRONTEND, Q_BACKEND, Q_LOCALE, 'Enable AI PR review (beta)? (y/N): ']);
     expect(result).toEqual({ preset: 'quick-start', frontend: 'react-vite', backend: 'none', locale: 'en', aiHosts: ['claude-code'], review: false });
   });
 

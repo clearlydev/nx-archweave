@@ -13,6 +13,7 @@ function report(overrides: Partial<AddReviewReport> = {}): AddReviewReport {
     configError: null,
     dependabot: 'present',
     dependabotProposal: null,
+    reviewProvider: 'claude',
     ...overrides,
   };
 }

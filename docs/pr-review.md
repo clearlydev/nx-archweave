@@ -35,7 +35,7 @@ Until the secret is registered, the workflow ends green with a notice that the A
 
 - Use one provider per repository. The four workflows share their job names (so a required `review` check would match either), their queue and their round marker.
 - All four follow the same contract and share one workflow skeleton, so the checks below work the same whichever one you pick.
-- create-nx-archweave doesn't offer `cursor` in its questions (pass `--review-provider=cursor`). `add-review` prints the warning below for `gemini`, `gpt` and `cursor`, and create-nx-archweave prints it for `cursor`.
+- create-nx-archweave doesn't offer `cursor` in its questions (pass `--review-provider=cursor`). `add-review` prints the warning below whichever provider you pick, and create-nx-archweave prints it when you pass `--review-provider=cursor`.
 
 ## Provider status
 

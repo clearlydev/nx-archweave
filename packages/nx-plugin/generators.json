@@ -19,7 +19,7 @@
     "add-review": {
       "factory": "./dist/generators/add-review/generator",
       "schema": "./src/generators/add-review/schema.json",
-      "description": "Install the Claude PR review workflow"
+      "description": "Add an AI PR review workflow (beta)"
     },
     "add-backend": {
       "factory": "./dist/generators/add-backend/generator",

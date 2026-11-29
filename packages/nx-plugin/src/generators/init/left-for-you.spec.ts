@@ -70,6 +70,7 @@ function review(over: Partial<AddReviewReport> = {}): InitSection {
     configError: null,
     dependabot: 'created',
     dependabotProposal: null,
+    reviewProvider: 'claude',
     ...over,
   };
   return { id: 'review', enabled: true, report: { kind: 'review', report } };

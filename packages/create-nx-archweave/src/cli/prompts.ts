@@ -62,8 +62,8 @@ export interface ChoiceOption<T extends string> {
 }
 
 export const PRESET_OPTIONS: readonly ChoiceOption<CliPreset>[] = [
-  { value: 'quick-start', description: 'trying it out, or your own project; AI review if you ask' },
-  { value: 'team', description: 'a shared repo: stricter FSD rule, issue templates, AI review' },
+  { value: 'quick-start', description: 'trying it out, or your own project; AI review (beta) if you ask' },
+  { value: 'team', description: 'a shared repo: stricter FSD rule, issue templates, AI review (beta)' },
 ];
 export const FRONTEND_OPTIONS: readonly ChoiceOption<CliFrontend>[] = [
   { value: 'react-vite', description: 'a React app built with Vite, in apps/web' },
@@ -221,7 +221,7 @@ export async function collectMissingInputs(input: PromptInput, ask: Ask, log: (l
 
   let review = input.review;
   if (review === undefined && preset === 'quick-start' && input.interactive) {
-    const answer = await ask('Enable AI PR review? (y/N): ');
+    const answer = await ask('Enable AI PR review (beta)? (y/N): ');
     review = parseYesNo(answer);
   }
   // Off unless asked for; team keeps init's default (see the note above).
@@ -260,7 +260,7 @@ export function reviewProviderQuestion(firstHost: CliAiHost): string {
   const host = AI_HOST_CHOICES.find((choice) => choice.id === firstHost);
   const defaultIndex = REVIEW_PROVIDER_CHOICES.findIndex((provider) => provider.id === host?.reviewProvider);
   return [
-    '? AI PR review provider',
+    '? AI PR review provider (beta)',
     ...REVIEW_PROVIDER_CHOICES.map(
       (provider, index) => `  ${index + 1}) ${provider.label}${index === defaultIndex ? `  (default — ${host?.label})` : ''}`,
     ),
