@@ -65,6 +65,39 @@ describe('runDoctorChecks', () => {
   });
 });
 
+describe('framework checks on the root package.json', () => {
+  const frameworkChecks = (deps: Record<string, string>, devDeps: Record<string, string> = {}) => {
+    const root = mkdtempSync(join(tmpdir(), 'framework-'));
+    writeFileSync(join(root, 'nx.json'), '{}\n');
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ dependencies: deps, devDependencies: { nx: '24.1.0', ...devDeps } }, null, 2));
+    const report = runDoctorChecks(root);
+    return {
+      reactVite: report.checks.find((c) => c.id === 'framework-react-vite'),
+      next: report.checks.find((c) => c.id === 'framework-next'),
+    };
+  };
+
+  it('Next with vite (from its test runner): React + Vite is not claimed, and the message points to the per-app check', () => {
+    const { reactVite, next } = frameworkChecks({ next: '~16.4.1', react: '^19.0.0' }, { vite: '^8.0.0', vitest: '^4.0.0', '@vitejs/plugin-react': '^6.0.0' });
+    expect(reactVite?.status).toBe('not-applicable');
+    expect(reactVite?.message).toBe("next is in the root package.json too, so vite may come from its test runner — see each app's Frontend framework check");
+    expect(next?.status).toBe('pass');
+  });
+
+  it('React + Vite without next: React + Vite passes', () => {
+    const { reactVite, next } = frameworkChecks({ react: '^19.0.0' }, { vite: '^8.0.0' });
+    expect(reactVite?.status).toBe('pass');
+    expect(next?.status).toBe('not-applicable');
+  });
+
+  it('Next only: Next passes and React + Vite is not detected', () => {
+    const { reactVite, next } = frameworkChecks({ next: '~16.4.1', react: '^19.0.0' });
+    expect(reactVite?.status).toBe('not-applicable');
+    expect(reactVite?.message).toBe('Not detected in the root package.json (sub-packages are not scanned)');
+    expect(next?.status).toBe('pass');
+  });
+});
+
 describe('nx-version range judgment', () => {
   const mkWorkspace = (nxVersion?: string) => {
     const root = mkdtempSync(join(tmpdir(), 'nxver-'));
