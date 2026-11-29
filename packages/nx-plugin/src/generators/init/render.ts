@@ -243,6 +243,8 @@ function renderLintInputs(outcome: LintInputsOutcome, dryRun: boolean): string[]
     'not-first-run': 'init writes nx.json only when it sets a workspace up for the first time',
     'no-plugin': "@nx/eslint/plugin is not registered, so targetDefaults would replace the lint targets' inputs",
     'own-targets': `${(outcome.ownTargets ?? []).join(', ')} write their own ${outcome.target} target, which keeps only what targetDefaults lists`,
+    'list-defaults': `targetDefaults.${outcome.target} is a list of entries, and the input belongs in each one that covers an FSD project`,
+    'unreadable-defaults': `targetDefaults.${outcome.target} is neither an object nor a list of entries`,
     'existing-inputs': `targetDefaults already gives ${outcome.target} inputs of its own`,
   }[outcome.reason ?? 'not-first-run'];
   return [
