@@ -1,13 +1,20 @@
 import { getProjects, type Tree } from '@nx/devkit';
 import { parse } from 'jsonc-parser';
-import { ESLINT_CONFIG_CANDIDATES, lintInputsProjectSnippet, lintInputsTargetDefaultsSnippet, TOOLKIT_CONFIG_INPUT } from '@nx-archweave/template-engine';
+import {
+  ESLINT_CONFIG_CANDIDATES,
+  lintInputsListSnippet,
+  lintInputsProjectSnippet,
+  lintInputsTargetDefaultsSnippet,
+  readTargetDefaults,
+  TOOLKIT_CONFIG_INPUT,
+} from '@nx-archweave/template-engine';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 
 const ESLINT_PLUGIN = '@nx/eslint/plugin';
 const ESLINT_EXECUTOR = '@nx/eslint:lint';
 
 /** Why init printed the snippet instead of writing nx.json. */
-export type LintInputsReason = 'not-first-run' | 'no-plugin' | 'own-targets' | 'existing-inputs';
+export type LintInputsReason = 'not-first-run' | 'no-plugin' | 'own-targets' | 'list-defaults' | 'unreadable-defaults' | 'existing-inputs';
 
 /** What init did about toolkit.config.json in lint's inputs (the FSD rule reads that file, so
  * without it Nx can replay a cached lint result after the fsd policy changes). */
@@ -60,6 +67,12 @@ export function applyLintInputs(
       return Array.isArray(named) && named.includes(TOOLKIT_CONFIG_INPUT);
     });
   if (defaultsInputs !== undefined && carries(defaultsInputs)) return { action: 'present', target };
+  // A list of filtered entries can't take the input with one edit: each entry that covers an FSD
+  // project needs it, so init writes nothing and the report says where it goes.
+  const lintDefaults = readTargetDefaults(targetDefaults, target);
+  if (lintDefaults.shape === 'list' && lintDefaults.entries.length > 0 && lintDefaults.entries.every((entry) => entry.inputs !== undefined && carries(entry.inputs))) {
+    return { action: 'present', target };
+  }
 
   const projects = getProjects(tree);
   const ownTarget = (name: string) => {
@@ -79,9 +92,13 @@ export function applyLintInputs(
       ? 'no-plugin'
       : ownTargets.length > 0
         ? 'own-targets'
-        : defaultsInputs !== undefined
-          ? 'existing-inputs'
-          : undefined;
+        : lintDefaults.shape === 'list'
+          ? 'list-defaults'
+          : lintDefaults.shape === 'other'
+            ? 'unreadable-defaults'
+            : defaultsInputs !== undefined
+              ? 'existing-inputs'
+              : undefined;
 
   if (reason === undefined) {
     if (!input.dryRun) tree.write('nx.json', applyJsonEdits(raw, [[['targetDefaults', target, 'inputs'], ['...', TOOLKIT_CONFIG_INPUT]]]));
@@ -93,7 +110,11 @@ export function applyLintInputs(
     reason === 'existing-inputs' && defaultsKey !== undefined
       ? [`Add "${TOOLKIT_CONFIG_INPUT}" to targetDefaults["${defaultsKey}"].inputs in nx.json.`]
       : plugin !== undefined && ownTargets.length === 0
-        ? lintInputsTargetDefaultsSnippet(target)
+        ? lintDefaults.shape === 'list'
+          ? lintInputsListSnippet(target)
+          : lintDefaults.shape === 'other'
+            ? [`Replace targetDefaults["${target}"] in nx.json with an object, then:`, ...lintInputsTargetDefaultsSnippet(target)]
+            : lintInputsTargetDefaultsSnippet(target)
         : fsdProjects.flatMap((name) => {
             const root = projects.get(name)?.root ?? '';
             const own = ownTarget(name);

@@ -12,6 +12,20 @@ export function lintInputsTargetDefaultsSnippet(target: string): string[] {
   ];
 }
 
+/** For a workspace whose lint targets @nx/eslint/plugin infers, when targetDefaults lists the
+ * lint target as filtered entries: the input goes into each entry that covers an FSD project. */
+export function lintInputsListSnippet(target: string): string[] {
+  return [
+    `targetDefaults.${target} in nx.json is a list of entries, each for the projects its filter picks. Add`,
+    `"${TOOLKIT_CONFIG_INPUT}" to every entry that covers an FSD project:`,
+    `  an entry with inputs: add it to its "inputs"`,
+    `  an entry without inputs: "inputs": ["...", "${TOOLKIT_CONFIG_INPUT}"]`,
+    'Keep "...": it stands for the inputs @nx/eslint/plugin infers (the sources, the ESLint config). Without it',
+    'they are dropped, and lint is served from the cache after a source change. A lint target written in a',
+    'project file keeps only what targetDefaults lists ("..." has nothing to keep there): give it its own inputs.',
+  ];
+}
+
 /** For a workspace where some project writes its own lint target: targetDefaults would leave that
  * target with the policy file alone ("..." has nothing to keep there), so each FSD project gets
  * its inputs written out in full. */
