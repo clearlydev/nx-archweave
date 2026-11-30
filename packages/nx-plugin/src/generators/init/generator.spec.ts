@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import type { Tree } from '@nx/devkit';
 import { buildPresetConfig, composeAgentRules, renderAgentRulesBlock, rulesFilesFor } from '@nx-archweave/template-engine';
@@ -990,5 +991,31 @@ describe('runInit — missing input stops with the message alone (no stack, so n
     const error = thrown(run);
     expect(error.message).toContain(message);
     expect(error.stack).toBe('');
+  });
+});
+
+describe('runInit — --dependabot=false reaches add-review', () => {
+  it("schema.json gives dependabot no default: nx g would otherwise pass true to add-review on every run", () => {
+    const schema = JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf-8'));
+    expect(schema.properties.dependabot).toBeDefined();
+    expect(schema.properties.dependabot).not.toHaveProperty('default');
+  });
+
+  const config = (tree: Tree) => JSON.parse(tree.read('toolkit.config.json', 'utf-8') as string) as { review: Record<string, unknown> };
+
+  it('review on: the workflow without dependabot.yml, and review.dependabot recorded as false', () => {
+    const tree = appTree();
+    const report = runInit(tree, { preset: 'team', frontend: 'react-vite', dependabot: false }, CLEAN);
+    expect(tree.exists('.github/workflows/claude-code-review.yml')).toBe(true);
+    expect(tree.exists('.github/dependabot.yml')).toBe(false);
+    expect(config(tree).review['dependabot']).toBe(false);
+    expect(renderInitReport(report)).toContain('.github/dependabot.yml: not created — Dependabot updates are off (--dependabot=false)');
+  });
+
+  it('review off: nothing happens', () => {
+    const tree = appTree();
+    runInit(tree, { preset: 'solo', frontend: 'react-vite', dependabot: false }, CLEAN);
+    expect(tree.exists('.github/dependabot.yml')).toBe(false);
+    expect(config(tree)).not.toHaveProperty(["review", "dependabot"]);
   });
 });
