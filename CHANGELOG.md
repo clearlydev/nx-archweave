@@ -1,3 +1,11 @@
+## 0.5.3 (2026-11-30)
+
+### 🩹 Fixes
+
+- write dependabot.yml only when add-review writes the review workflow ([#59](https://github.com/clearlydev/nx-archweave/pull/59))
+- drop the "Pass --verbose" line from missing-input errors ([#60](https://github.com/clearlydev/nx-archweave/pull/60))
+- resolve lint's targetDefaults key the way Nx does and migrate existing workspaces ([#61](https://github.com/clearlydev/nx-archweave/pull/61))
+
 ## 0.5.2 (2026-11-29)
 
 ### 🩹 Fixes
