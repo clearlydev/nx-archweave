@@ -307,6 +307,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
       // The first AI host's provider — buildPresetConfig
       // resolved it; claude when no host was picked.
       provider: config.review.provider,
+      ...(options.dependabot !== undefined ? { dependabot: options.dependabot } : {}),
     });
     sections.push({ id: 'review', enabled: true, report: { kind: 'review', report } });
   } else {

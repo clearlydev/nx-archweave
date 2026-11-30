@@ -71,6 +71,10 @@
       "type": "boolean",
       "description": "Toggle add-review. Defaults to the preset's review.enabled default (quick-start and solo: off, team: on). Off never removes review files a workspace already has"
     },
+    "dependabot": {
+      "type": "boolean",
+      "description": "With review on, passed to add-review. false: no .github/dependabot.yml for the review workflow's pinned actions (an existing one is left alone), recorded as review.dependabot in toolkit.config.json. true clears that record. Omitted: the record, else true"
+    },
     "dryRun": {
       "type": "boolean",
       "default": false,

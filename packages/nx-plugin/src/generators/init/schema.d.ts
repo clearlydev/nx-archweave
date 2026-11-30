@@ -10,6 +10,7 @@ export interface InitGeneratorSchema {
   agentRules?: boolean;
   githubTemplates?: boolean;
   review?: boolean;
+  dependabot?: boolean;
   dryRun?: boolean;
   allowDirty?: boolean;
   /** Internal: the dirty tree is the caller's own doing, so the report omits the earlier-changes note. Never affects the refusal. */
