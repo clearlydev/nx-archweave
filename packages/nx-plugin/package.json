@@ -105,7 +105,7 @@
     }
   },
   "dependencies": {
-    "@nx/devkit": "^23.1.0",
+    "@nx/devkit": "^24.1.0",
     "jsonc-parser": "^3.3.1"
   },
   "devDependencies": {

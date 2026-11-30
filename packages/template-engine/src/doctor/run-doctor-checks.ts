@@ -112,7 +112,7 @@ export function runDoctorChecks(root: string, projects?: DoctorProject[], nxSupp
 
 /** Majors the toolkit's own E2E validated: 23.x (the create CLI's pin until 0.3.0, so
  * workspaces it made earlier) and 24.x (its pin since). Kept as its own list, not derived
- * from @nx/devkit's ±1 majors: devkit support means "may work" (nx 22 included), this means
+ * from @nx/devkit's ±1 majors: devkit support means "may work" (nx 25 included), this means
  * "measured". Outside devkit's majors the installed-nx error above applies instead. */
 const VALIDATED_NX_MAJORS = [23, 24];
 const VALIDATED_RANGE_TEXT = `${VALIDATED_NX_MAJORS[0]}.x–${VALIDATED_NX_MAJORS[VALIDATED_NX_MAJORS.length - 1]}.x`;
