@@ -1,3 +1,10 @@
+## 0.6.0 (2026-11-30)
+
+### 🚀 Features
+
+- support Nx 23 to 25 by moving @nx/devkit to ^24 ([#62](https://github.com/clearlydev/nx-archweave/pull/62))
+- add --dependabot=false to add-review and init ([#63](https://github.com/clearlydev/nx-archweave/pull/63))
+
 ## 0.5.3 (2026-11-30)
 
 ### 🩹 Fixes
