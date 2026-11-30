@@ -112,7 +112,7 @@ Generates GitHub Issue Forms, a PR template and CODEOWNERS.
 
 #### `add-review`
 
-Installs the automated PR review workflow and the `review` field in `toolkit.config.json`. When it writes the workflow and `.github/dependabot.yml` doesn't exist yet, it also writes that file for the workflow's pinned actions. A run that leaves the workflow as it is (a proposed change, `--onConflict=skip`, or an unchanged workflow) doesn't create it and shows the file to add instead; an existing file is left alone and the report shows the entry to add.
+Installs the automated PR review workflow and the `review` field in `toolkit.config.json`. When it writes the workflow and `.github/dependabot.yml` doesn't exist yet, it also writes that file for the workflow's pinned actions. A run that leaves the workflow as it is (a proposed change, `--onConflict=skip`, or an unchanged workflow) doesn't create it and shows the file to add instead; an existing file is left alone and the report shows the entry to add. `--dependabot=false` (also on `init`) skips the file and records `review.dependabot: false`, so later runs keep it off; an existing file is still left alone. `--dependabot=true` clears the record and creates the file next to a workflow that is already up to date.
 
 - `--provider`, `--mode`, `--maxRounds` — when you leave one out: the value already recorded, else `claude` / `standard` / `3`
 - `--onConflict`, `--locale`, `--dryRun`
