@@ -206,7 +206,8 @@ jobs:
 
   # A workspace nx-archweave did not create: Nx's own Expo preset makes it, the packed plugin is
   # added, and init detects the framework. It covers what the create flow cannot reach (the CLI
-  # does not offer Expo). One leg (pnpm, Linux): the package manager matrix is e2e's job. Runs
+  # does not offer Expo). pnpm on Linux only: the package manager matrix is e2e's job. A second
+  # leg builds the workspace on Nx 23, the oldest major the plugin's @nx/devkit supports. Runs
   # where the full e2e matrix runs; a private copy's pull requests skip it, and a Windows-only
   # manual rerun leaves it out.
   e2e-existing:
@@ -217,7 +218,11 @@ jobs:
       fail-fast: false
       matrix:
         frontend: [expo]
-    name: e2e-existing (${{ matrix.frontend }})
+        nx: ['']
+        include:
+          - frontend: expo
+            nx: 23.3.3
+    name: e2e-existing (${{ matrix.frontend }}${{ matrix.nx && format(' nx {0}', matrix.nx) || '' }})
     steps:
       - uses: actions/checkout@v7
         with:
@@ -247,7 +252,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: github.event_name != 'pull_request' || steps.filter.outputs.run == 'true'
 
-      - run: node tools/e2e-existing.mjs --frontend=${{ matrix.frontend }}
+      - run: node tools/e2e-existing.mjs --frontend=${{ matrix.frontend }} ${{ matrix.nx && format('--nx={0}', matrix.nx) || '' }}
         if: github.event_name != 'pull_request' || steps.filter.outputs.run == 'true'
 
   # The path a user takes with no flags: `npx create-nx-archweave@<version>` resolves the CLI by

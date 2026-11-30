@@ -3,7 +3,11 @@
 // the packed plugin is added and init detects the framework on its own. It covers what the
 // create flow cannot reach — today Expo, which create-nx-archweave does not offer.
 //
-//   node tools/e2e-existing.mjs --frontend=expo
+//   node tools/e2e-existing.mjs --frontend=expo [--nx=<version>]
+//
+// --nx picks the create-nx-workspace version, so the plugin is also checked on an older Nx major
+// its @nx/devkit supports (CI runs one leg on Nx 23). Without it, the version the create CLI is
+// validated against.
 //
 // Every failure exits 1. The first line says whose failure it is: "upstream" for
 // create-nx-workspace, "ours" for everything else (pack, plugin install, init, the generated
@@ -32,9 +36,9 @@ import { fileURLToPath } from 'node:url';
 import { createStepLog } from './e2e-steps.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const extraArgs = process.argv.slice(2).filter((a) => !a.startsWith('--frontend='));
+const extraArgs = process.argv.slice(2).filter((a) => !a.startsWith('--frontend=') && !a.startsWith('--nx='));
 if (extraArgs.length > 0) {
-  console.error(`e2e-existing: unknown arguments: ${extraArgs.join(' ')} (accepted: --frontend=expo)`);
+  console.error(`e2e-existing: unknown arguments: ${extraArgs.join(' ')} (accepted: --frontend=expo, --nx=<version>)`);
   process.exit(2);
 }
 const frontendArg = process.argv.find((a) => a.startsWith('--frontend='));
@@ -44,10 +48,15 @@ if (frontend !== 'expo') {
   process.exit(2);
 }
 
-// The create-nx-workspace version the create CLI is validated against, so both e2e scripts
-// build on the same Nx.
+// --nx, else the create-nx-workspace version the create CLI is validated against, so both e2e
+// scripts build on the same Nx.
 const planSource = readFileSync(join(repoRoot, 'packages/create-nx-archweave/src/cli/plan.ts'), 'utf-8');
-const nxVersion = /VALIDATED_CREATE_NX_WORKSPACE_VERSION = '([^']+)'/.exec(planSource)?.[1];
+const nxArg = process.argv.find((a) => a.startsWith('--nx='))?.slice('--nx='.length);
+if (nxArg !== undefined && !/^\d+\.\d+\.\d+$/.test(nxArg)) {
+  console.error(`e2e-existing: --nx takes an exact version (e.g. 23.3.3), not "${nxArg}"`);
+  process.exit(2);
+}
+const nxVersion = nxArg ?? /VALIDATED_CREATE_NX_WORKSPACE_VERSION = '([^']+)'/.exec(planSource)?.[1];
 if (!nxVersion) {
   console.error('e2e-existing: VALIDATED_CREATE_NX_WORKSPACE_VERSION not found in plan.ts');
   process.exit(2);

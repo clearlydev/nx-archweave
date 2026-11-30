@@ -31,6 +31,11 @@ describe('readNxSupport', () => {
     expect(readNxSupport('/w', { devkitVersion: () => 'latest', installedNx: () => '25.0.0' })).toBeUndefined();
   });
 
+  it('the plugin runs on @nx/devkit 24: Nx 23 to 25 are supported, Nx 22 is outside', () => {
+    expect(readNxSupport('/w', { installedNx: () => '23.3.3' })).toMatchObject({ supportedMajors: { min: 23, max: 25 }, inRange: true });
+    expect(readNxSupport('/w', { installedNx: () => '22.7.12' })).toMatchObject({ supportedMajors: { min: 23, max: 25 }, inRange: false });
+  });
+
   it('by default reads the @nx/devkit the plugin itself resolves', () => {
     const own = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@nx/devkit/package.json'), 'utf-8')) as { version: string };
     expect(readNxSupport('/nowhere')).toMatchObject({ devkitVersion: own.version, installedVersion: undefined, inRange: undefined });
