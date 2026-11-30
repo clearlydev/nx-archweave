@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import type { Tree } from '@nx/devkit';
 import { composeReviewSetup } from '@nx-archweave/template-engine';
@@ -386,7 +387,7 @@ describe('runAddReview — Dependabot keeps the pinned actions moving', () => {
 
   it('says what the created file turns on and how to turn it off', () => {
     const text = renderAddReviewReport(runAddReview(tree, {}));
-    expect(text).toContain("Delete this file if you don't want those pull requests.");
+    expect(text).toContain("Delete this file and pass --dependabot=false from then on if you don't want those pull requests.");
   });
 
   it('leaves a file that already updates github-actions alone', () => {
@@ -515,5 +516,131 @@ describe('runAddReview — AI PR review is in beta', () => {
     const text = renderAddReviewReport(runAddReview(createTreeWithEmptyWorkspace(), { provider }));
     expect(text).toContain(`the ${provider} provider hasn't been verified end to end yet`);
     expect(text).not.toContain('most tested');
+  });
+});
+
+describe('runAddReview — --dependabot=false: no Dependabot updates for the workflow\'s pins', () => {
+  const DEPENDABOT = '.github/dependabot.yml';
+  let tree: Tree;
+  beforeEach(() => {
+    tree = createTreeWithEmptyWorkspace();
+  });
+  const recorded = () => (JSON.parse(tree.read(CONFIG_PATH, 'utf-8') as string) as { review: Record<string, unknown> }).review;
+
+  it('writes the workflow without dependabot.yml, records the choice, and says so', () => {
+    const report = runAddReview(tree, { dependabot: false });
+    expect(report.workflowAction).toBe('created');
+    expect(report.dependabot).toBe('off');
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+    expect(recorded()['dependabot']).toBe(false);
+    const text = renderAddReviewReport(report);
+    expect(text).toContain(`${DEPENDABOT}: not created — Dependabot updates are off (--dependabot=false)`);
+    expect(text).not.toContain('package-ecosystem: github-actions');
+  });
+
+  it('a dry run reports the same outcome and writes nothing', () => {
+    const dry = runAddReview(tree, { dependabot: false, dryRun: true });
+    expect(dry.dependabot).toBe('off');
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+    expect(tree.exists(CONFIG_PATH)).toBe(false);
+    expect(dry.configSnippetJson).toContain('"dependabot": false');
+  });
+
+  it('leaves an existing dependabot.yml alone, with or without a github-actions entry', () => {
+    tree.write(DEPENDABOT, 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n');
+    expect(runAddReview(tree, { dependabot: false }).dependabot).toBe('present');
+    const other = createTreeWithEmptyWorkspace();
+    other.write(DEPENDABOT, 'version: 2\nupdates:\n  - package-ecosystem: npm\n    directory: /\n');
+    const report = runAddReview(other, { dependabot: false });
+    expect(report.dependabot).toBe('off');
+    expect(report.dependabotProposal).toBeNull();
+    expect(other.read(DEPENDABOT, 'utf-8')).toContain('package-ecosystem: npm');
+  });
+
+  it('a rerun without the option keeps it off: the record decides, and the config stays unchanged', () => {
+    runAddReview(tree, { dependabot: false });
+    tree.delete(WORKFLOW_PATH);
+    const rerun = runAddReview(tree, {});
+    expect(rerun.workflowAction).toBe('created');
+    expect(rerun.dependabot).toBe('off');
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+    expect(rerun.configAction).toBe('unchanged');
+    expect(recorded()['dependabot']).toBe(false);
+    expect(renderAddReviewReport(rerun)).toContain('review.dependabot is false in toolkit.config.json');
+  });
+
+  it('recorded false, then --dependabot=true: creates the file (the workflow is unchanged) and clears the record', () => {
+    runAddReview(tree, { dependabot: false });
+    const report = runAddReview(tree, { dependabot: true });
+    expect(report.workflowAction).toBe('unchanged');
+    expect(report.dependabot).toBe('created');
+    expect(tree.exists(DEPENDABOT)).toBe(true);
+    expect(report.configAction).toBe('updated');
+    expect(recorded()).not.toHaveProperty('dependabot');
+  });
+
+  it('the default records nothing: no dependabot key', () => {
+    runAddReview(tree, {});
+    expect(recorded()).not.toHaveProperty('dependabot');
+    runAddReview(tree, { dependabot: true });
+    expect(recorded()).not.toHaveProperty('dependabot');
+  });
+
+  it('a workflow left alone (only proposed) does not touch the record either', () => {
+    runAddReview(tree, { maxRounds: 3 });
+    const before = tree.read(CONFIG_PATH, 'utf-8');
+    const report = runAddReview(tree, { maxRounds: 5, dependabot: false });
+    expect(report.workflowAction).toBe('proposed');
+    expect(report.dependabot).toBe('present');
+    expect(tree.read(CONFIG_PATH, 'utf-8')).toBe(before);
+    expect(renderAddReviewReport(report)).toContain('--dependabot=false was not applied because the workflow was only proposed');
+  });
+
+  it.each([
+    ['only proposed', {}, 'was only proposed'],
+    ['skipped', { onConflict: 'skip' as const }, 'was skipped'],
+  ])('the workflow %s: an explicit --dependabot=true is not applied either, and the report says so', (_case, options, says) => {
+    runAddReview(tree, { maxRounds: 3, dependabot: false });
+    const before = tree.read(CONFIG_PATH, 'utf-8');
+    const report = runAddReview(tree, { maxRounds: 5, dependabot: true, ...options });
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+    expect(tree.read(CONFIG_PATH, 'utf-8')).toBe(before);
+    expect(renderAddReviewReport(report)).toContain(`--dependabot=true was not applied because the workflow ${says}`);
+  });
+
+  it('written under another name: the option decides dependabot.yml, and the report says it was not recorded', () => {
+    runAddReview(tree, { maxRounds: 3 });
+    tree.delete(DEPENDABOT);
+    const before = tree.read(CONFIG_PATH, 'utf-8');
+    const report = runAddReview(tree, { maxRounds: 5, onConflict: 'alternate-filename', dependabot: false });
+    expect(report.dependabot).toBe('off');
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+    expect(tree.read(CONFIG_PATH, 'utf-8')).toBe(before);
+    expect(renderAddReviewReport(report)).toContain('--dependabot=false was not recorded because the workflow was written under another name');
+  });
+
+  it('no line about the option when it was not given', () => {
+    runAddReview(tree, { maxRounds: 3 });
+    expect(renderAddReviewReport(runAddReview(tree, { maxRounds: 5 }))).not.toContain('was not applied');
+  });
+
+  it('workflow unchanged and --dependabot=false: recorded, so a later overwrite creates no file', () => {
+    runAddReview(tree, {});
+    tree.delete(DEPENDABOT);
+    const report = runAddReview(tree, { dependabot: false });
+    expect(report.workflowAction).toBe('unchanged');
+    expect(report.configAction).toBe('updated');
+    expect(recorded()['dependabot']).toBe(false);
+    tree.write(WORKFLOW_PATH, (tree.read(WORKFLOW_PATH, 'utf-8') as string) + '# edited by hand\n');
+    const overwrite = runAddReview(tree, { onConflict: 'overwrite' });
+    expect(overwrite.workflowAction).toBe('overwritten');
+    expect(overwrite.dependabot).toBe('off');
+    expect(tree.exists(DEPENDABOT)).toBe(false);
+  });
+
+  it('schema.json gives dependabot no default: nx g would otherwise pass true and clear the record on every run', () => {
+    const schema = JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf-8'));
+    expect(schema.properties.dependabot).toBeDefined();
+    expect(schema.properties.dependabot).not.toHaveProperty('default');
   });
 });
