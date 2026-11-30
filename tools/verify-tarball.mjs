@@ -11,6 +11,8 @@
 //      (proves the esbuild bundle inlined @nx-archweave/* correctly and the
 //      dist/generators/<name>/generator.js paths generators.json points at
 //      are exactly where tools/bundle.mjs wrote them)
+//   3. package.json registers migrations.json, and every migration's
+//      implementation ships and loads with a default export
 //
 // Before that, it also packs create-nx-archweave and checks both packed
 // manifests against tools/tarball-policy.json: no install scripts, no
@@ -155,7 +157,15 @@ try {
   log('checking that every shipped .js file is a bundle entry or a shared chunk');
   const installedManifest = JSON.parse(readFileSync(path.join(installedPkgDir, 'package.json'), 'utf8'));
   const migrationsPath = path.join(installedPkgDir, 'migrations.json');
-  const installedMigrations = existsSync(migrationsPath) ? JSON.parse(readFileSync(migrationsPath, 'utf8')) : {};
+  // `nx migrate` finds the migrations through package.json's nx-migrations: the file has to ship,
+  // and every entry has to point at a bundle that ships too.
+  if (installedManifest['nx-migrations']?.migrations !== './migrations.json') throw new Error('package.json does not register ./migrations.json under nx-migrations');
+  if (!existsSync(migrationsPath)) throw new Error('migrations.json is missing from the tarball');
+  const installedMigrations = JSON.parse(readFileSync(migrationsPath, 'utf8'));
+  const migrationFiles = Object.values(installedMigrations.generators ?? {}).map(({ implementation }) => `${implementation}.js`);
+  if (migrationFiles.length === 0) throw new Error('migrations.json lists no migrations');
+  const missingMigrations = migrationFiles.filter((file) => !existsSync(path.join(installedPkgDir, file)));
+  if (missingMigrations.length > 0) throw new Error(`migration implementations missing from the tarball:\n  ${missingMigrations.join('\n  ')}`);
   const entries = new Set(
     [
       ...Object.values(generatorsJson.generators ?? {}).map(({ factory }) => `${factory}.js`),
