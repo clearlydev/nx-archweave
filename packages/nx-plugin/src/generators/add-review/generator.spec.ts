@@ -384,6 +384,11 @@ describe('runAddReview — Dependabot keeps the pinned actions moving', () => {
     expect(renderAddReviewReport(report)).toContain(DEPENDABOT_PATH);
   });
 
+  it('says what the created file turns on and how to turn it off', () => {
+    const text = renderAddReviewReport(runAddReview(tree, {}));
+    expect(text).toContain("Delete this file if you don't want those pull requests.");
+  });
+
   it('leaves a file that already updates github-actions alone', () => {
     const existing = 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directory: "/"\n    schedule:\n      interval: daily\n';
     tree.write(DEPENDABOT_PATH, existing);
@@ -412,6 +417,79 @@ describe('runAddReview — Dependabot keeps the pinned actions moving', () => {
     const report = runAddReview(tree, {});
     expect(report.dependabot).toBe('not-applied');
     expect(tree.exists(DEPENDABOT_PATH)).toBe(false);
+  });
+
+  describe('only together with the workflow', () => {
+    /** A repository whose review workflow differs from what add-review would write, without dependabot.yml. */
+    function ownWorkflowNoDependabot(): Tree {
+      runAddReview(tree, { maxRounds: 3 });
+      tree.delete(DEPENDABOT_PATH);
+      return tree;
+    }
+
+    it.each([
+      ['no onConflict (the workflow is only proposed)', {}],
+      ['onConflict: skip', { onConflict: 'skip' as const }],
+    ])('%s: does not create dependabot.yml, and shows the file to add', (_case, options) => {
+      ownWorkflowNoDependabot();
+      const report = runAddReview(tree, { maxRounds: 5, ...options });
+      expect(report.dependabot).toBe('withheld');
+      expect(tree.exists(DEPENDABOT_PATH)).toBe(false);
+      const text = renderAddReviewReport(report);
+      expect(text).toContain(`${DEPENDABOT_PATH}: not created — the workflow wasn't written this run`);
+      expect(text).toContain('package-ecosystem: github-actions');
+    });
+
+    it('workflow unchanged: does not create dependabot.yml either, it only shows the file', () => {
+      runAddReview(tree, {});
+      tree.delete(DEPENDABOT_PATH);
+      const report = runAddReview(tree, {});
+      expect(report.workflowAction).toBe('unchanged');
+      expect(report.dependabot).toBe('withheld');
+      expect(tree.exists(DEPENDABOT_PATH)).toBe(false);
+      expect(renderAddReviewReport(report)).toContain('package-ecosystem: github-actions');
+    });
+
+    it.each([
+      ['onConflict: overwrite', 'overwritten', { onConflict: 'overwrite' as const }],
+      ['onConflict: alternate-filename', 'alternate', { onConflict: 'alternate-filename' as const }],
+    ])('%s: writes the workflow, so it creates dependabot.yml too', (_case, action, options) => {
+      ownWorkflowNoDependabot();
+      const report = runAddReview(tree, { maxRounds: 5, ...options });
+      expect(report.workflowAction).toBe(action);
+      expect(report.dependabot).toBe('created');
+      expect(tree.exists(DEPENDABOT_PATH)).toBe(true);
+    });
+
+    it.each([
+      ['no workflow yet', 'created', () => createTreeWithEmptyWorkspace()],
+      [
+        'a workflow that differs',
+        'withheld',
+        () => {
+          const t = createTreeWithEmptyWorkspace();
+          runAddReview(t, { maxRounds: 3 });
+          t.delete(DEPENDABOT_PATH);
+          return t;
+        },
+      ],
+    ])('%s: the dry run reports what the real run does (%s)', (_case, expected, makeTree) => {
+      const dry = makeTree();
+      const dryReport = runAddReview(dry, { maxRounds: 5, dryRun: true });
+      expect(dry.exists(DEPENDABOT_PATH)).toBe(false);
+      const real = makeTree();
+      const realReport = runAddReview(real, { maxRounds: 5 });
+      expect(dryReport.dependabot).toBe(expected);
+      expect(realReport.dependabot).toBe(expected);
+      expect(real.exists(DEPENDABOT_PATH)).toBe(expected === 'created');
+    });
+
+    it('a dry run of a proposed workflow says it would not create dependabot.yml', () => {
+      ownWorkflowNoDependabot();
+      const report = runAddReview(tree, { maxRounds: 5, dryRun: true });
+      expect(report.dependabot).toBe('withheld');
+      expect(tree.exists(DEPENDABOT_PATH)).toBe(false);
+    });
   });
 });
 

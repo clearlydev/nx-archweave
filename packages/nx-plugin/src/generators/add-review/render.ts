@@ -9,9 +9,9 @@ export type WorkflowAction =
   | 'alternate'
   | 'aborted';
 export type ConfigAction = 'created' | 'updated' | 'unchanged' | 'not-updated' | 'aborted';
-/** `.github/dependabot.yml`: written only when absent; an existing file is the user's and is
- * only shown what to add. */
-export type DependabotAction = 'created' | 'present' | 'proposed' | 'not-applied';
+/** `.github/dependabot.yml`: written only when absent and the workflow is written in the same run;
+ * an existing file is the user's and is only shown what to add. */
+export type DependabotAction = 'created' | 'present' | 'proposed' | 'withheld' | 'not-applied';
 export const DEPENDABOT_PATH = '.github/dependabot.yml';
 
 const MOST_TESTED_PROVIDER = 'claude';
@@ -32,7 +32,8 @@ export interface AddReviewReport {
   /** The chosen provider. */
   reviewProvider: string;
   dependabot: DependabotAction;
-  /** The generated dependabot.yml, shown when the existing file lacks a github-actions entry. */
+  /** The generated dependabot.yml, shown when the existing file lacks a github-actions entry or
+   * when the file is missing and this run didn't write the workflow. */
   dependabotProposal: string | null;
 }
 
@@ -128,11 +129,17 @@ export function renderAddReviewReport(report: AddReviewReport): string {
 
   if (report.dependabot === 'created') {
     lines.push(`  ${DEPENDABOT_PATH}: created — Dependabot proposes newer pins for the workflow's actions`);
+    lines.push("  Delete this file if you don't want those pull requests.");
   } else if (report.dependabot === 'present') {
     lines.push(`  ${DEPENDABOT_PATH}: already updates github-actions`);
   } else if (report.dependabot === 'proposed') {
     lines.push(`  ${DEPENDABOT_PATH}: NOT changed — it has no github-actions entry. The workflow pins each action`);
     lines.push('  to a commit SHA; add this entry under `updates:` so those pins get update pull requests:');
+    lines.push('');
+    lines.push(report.dependabotProposal ?? '');
+  } else if (report.dependabot === 'withheld') {
+    lines.push(`  ${DEPENDABOT_PATH}: not created — the workflow wasn't written this run. To get update pull requests`);
+    lines.push('  for its pinned actions, add this file:');
     lines.push('');
     lines.push(report.dependabotProposal ?? '');
   }

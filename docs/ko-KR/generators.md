@@ -112,7 +112,7 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 
 #### `add-review`
 
-자동 PR 리뷰 워크플로와 `toolkit.config.json`의 `review` 필드를 설치해요. `.github/dependabot.yml`이 없으면 워크플로의 고정된 액션을 갱신하도록 이 파일도 만들어요. 이미 있으면 건드리지 않고, 추가할 항목을 리포트에 보여 줘요.
+자동 PR 리뷰 워크플로와 `toolkit.config.json`의 `review` 필드를 설치해요. 워크플로를 쓰는 실행에서 `.github/dependabot.yml`이 없으면, 워크플로의 고정된 액션을 갱신하도록 이 파일도 만들어요. 워크플로를 그대로 두는 실행(변경 제안, `--onConflict=skip`, 바뀐 게 없는 워크플로)에서는 만들지 않고 추가할 파일을 보여 줘요. 이미 있으면 건드리지 않고, 추가할 항목을 리포트에 보여 줘요.
 
 - `--provider`, `--mode`, `--maxRounds` — 생략하면 각각 이미 기록된 값, 없으면 `claude` / `standard` / `3`
 - `--onConflict`, `--locale`, `--dryRun`
