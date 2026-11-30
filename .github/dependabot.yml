@@ -2,7 +2,19 @@ version: 2
 updates:
   # Covers this repository's workflows and pinned-actions.yml, which mirrors the SHAs the
   # generated review workflows use (packages/template-engine/src/review/action-pins.ts).
+  # Minor and patch updates arrive once a month in one pull request, at least 7 days after
+  # their release; a major update gets a pull request of its own. Security updates don't
+  # follow this schedule.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
