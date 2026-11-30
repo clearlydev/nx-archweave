@@ -2,6 +2,7 @@ import type { Tree } from '@nx/devkit';
 import type { ToolkitAiHost, ToolkitFrontend } from '@nx-archweave/shared';
 import { DEFAULT_AI_HOSTS, detectWorkspacePackageManager, isAiHost } from '@nx-archweave/template-engine';
 import { applyJsonEdits } from './json-edit.ts';
+import { messageOnlyError } from './message-only-error.ts';
 
 export const TOOLKIT_CONFIG_PATH = 'toolkit.config.json';
 
@@ -67,10 +68,10 @@ export function resolveFrontendOption(
 ): ToolkitFrontend {
   const frontend = option ?? recordedChoice(config, 'frontend', RECORDED_FRONTENDS);
   if (frontend === undefined) {
-    throw new Error(`${generator}: pass --frontend=react-vite|next|expo|generic (toolkit.config.json records none — init writes it).`);
+    throw messageOnlyError(`${generator}: pass --frontend=react-vite|next|expo|generic (toolkit.config.json records none — init writes it).`);
   }
   if (frontend === 'none') {
-    throw new Error(
+    throw messageOnlyError(
       `${generator}: this is a backend-only workspace (toolkit.config.json frontend: none) — FSD structures a frontend app. Pass --frontend=react-vite|next|expo|generic if you added one.`,
     );
   }
@@ -84,7 +85,7 @@ export function resolveInitFrontend(
 ): (typeof RECORDED_FRONTENDS)[number] {
   const frontend = option ?? recordedChoice(config, 'frontend', RECORDED_FRONTENDS);
   if (frontend === undefined) {
-    throw new Error('init: pass --frontend=react-vite|next|expo|generic|none (toolkit.config.json records none — init writes it).');
+    throw messageOnlyError('init: pass --frontend=react-vite|next|expo|generic|none (toolkit.config.json records none — init writes it).');
   }
   return frontend;
 }
