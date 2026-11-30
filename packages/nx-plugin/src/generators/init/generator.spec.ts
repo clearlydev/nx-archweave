@@ -971,3 +971,24 @@ describe('runInit — the nx commands it prints follow the package manager, npx 
     expect(runInit(appTree(), { preset: 'solo', frontend: 'react-vite', packageManager: 'npm' }, CLEAN).runNx).toBe('npm exec nx --');
   });
 });
+
+describe('runInit — missing input stops with the message alone (no stack, so no "Pass --verbose" line)', () => {
+  function thrown(run: () => unknown): Error {
+    try {
+      run();
+    } catch (error) {
+      return error as Error;
+    }
+    throw new Error('expected a throw');
+  }
+
+  it.each([
+    ['no preset recorded', () => runInit(appTree(), {}, CLEAN), 'init: pass --preset='],
+    ['no frontend recorded or found', () => runInit(createTreeWithEmptyWorkspace(), { preset: 'solo' }, CLEAN), 'init: pass --frontend='],
+    ['frontend none without a backend', () => runInit(appTree(), { preset: 'solo', frontend: 'none' }, CLEAN), '--backend=express|nest'],
+  ])('%s', (_case, run, message) => {
+    const error = thrown(run);
+    expect(error.message).toContain(message);
+    expect(error.stack).toBe('');
+  });
+});

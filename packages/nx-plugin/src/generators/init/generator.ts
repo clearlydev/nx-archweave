@@ -16,6 +16,7 @@ import { createProcessExec, runPostInitValidation } from './validation.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
 import { resolveFrontendApp } from '../shared/frontend-app.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
+import { messageOnlyError } from '../shared/message-only-error.ts';
 import {
   readToolkitConfigFile,
   recordedFrontends,
@@ -157,7 +158,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
   const preset = options.preset ?? recordedChoice(recorded, 'preset', RECORDED_PRESETS);
   if (preset === undefined) {
     // Missing input, like a missing required flag — not a precondition this run reports.
-    throw new Error('init: pass --preset=quick-start|solo|team (toolkit.config.json records none).');
+    throw messageOnlyError('init: pass --preset=quick-start|solo|team (toolkit.config.json records none).');
   }
   // option > recorded > the framework found in the workspace's one frontend app (only a
   // recognised one — an unknown framework is the user's call: generic or none).
@@ -167,7 +168,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
   // option > the recorded backend (add-backend records it) > none: a bare rerun keeps it.
   const backend = options.backend ?? recordedChoice(recorded, 'backend', RECORDED_BACKENDS) ?? 'none';
   if (frontend === 'none' && backend === 'none') {
-    throw new Error('init: --frontend=none is a backend-only workspace — pass --backend=express|nest.');
+    throw messageOnlyError('init: --frontend=none is a backend-only workspace — pass --backend=express|nest.');
   }
   const dryRun = options.dryRun ?? false;
   // option > toolkit.config.json's locale > en: every later generator (slices, templates,
@@ -437,14 +438,6 @@ function initFailure(report: InitReport, strict: boolean): string | null {
   return count === 0 ? null : `init --strict: init couldn't do everything you asked for (${count} ${count === 1 ? 'item' : 'items'}) — see the report above.`;
 }
 
-/** An error without a stack: Nx prints a stack only with --verbose and otherwise adds a
- * "Pass --verbose" line under the message, so the message stays the last line. */
-function reportedFailure(message: string): Error {
-  const error = new Error(message);
-  error.stack = '';
-  return error;
-}
-
 /** Workflow files (relative to `tree.root`) this run actually wrote — the only sub-call
  * that ever touches `.github/workflows/*.yml` is add-review's. Used to scope the
  * post-flush actionlint validation to files this run is responsible for, not every
@@ -480,7 +473,7 @@ export async function initGenerator(
   // would discard what the other sections wrote, so a real run fails from the callback, which
   // Nx runs after writing the files; a dry or refused run has nothing to keep.
   const message = initFailure(report, options.strict === true);
-  const failure = message === null ? null : reportedFailure(message);
+  const failure = message === null ? null : messageOnlyError(message);
   if (failure !== null && (report.dryRun || report.refused)) throw failure;
 
   if (report.dryRun || report.refused) return;
