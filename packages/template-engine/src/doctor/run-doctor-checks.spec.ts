@@ -332,8 +332,8 @@ describe('runDoctorChecks — a workspace with its own boundary tags', () => {
 
 describe('nx-version against the nx majors the plugin\'s @nx/devkit supports', () => {
   const support = (installedVersion: string | undefined, inRange: boolean | undefined) => ({
-    devkitVersion: '23.3.1',
-    supportedMajors: { min: 22, max: 24 },
+    devkitVersion: '24.1.0',
+    supportedMajors: { min: 23, max: 25 },
     installedVersion,
     inRange,
   });
@@ -349,23 +349,23 @@ describe('nx-version against the nx majors the plugin\'s @nx/devkit supports', (
   };
 
   it('an installed nx outside them is an error that names both versions, the majors and the way out', () => {
-    withWorkspace('25.0.0', (root) => {
-      const report = runDoctorChecks(root, undefined, support('25.0.0', false));
+    withWorkspace('22.7.12', (root) => {
+      const report = runDoctorChecks(root, undefined, support('22.7.12', false));
       const check = report.checks.find((c) => c.id === 'nx-version');
       expect(check?.status).toBe('error');
-      expect(check?.message).toContain('Nx 25.0.0 is installed, outside the majors');
-      expect(check?.message).toContain('@nx/devkit 23.3.1');
-      expect(check?.message).toContain('nx 22.x–24.x');
-      expect(check?.suggestedAction).toContain('built for Nx 25.x');
+      expect(check?.message).toContain('Nx 22.7.12 is installed, outside the majors');
+      expect(check?.message).toContain('@nx/devkit 24.1.0');
+      expect(check?.message).toContain('nx 23.x–25.x');
+      expect(check?.suggestedAction).toContain('built for Nx 22.x');
       expect(report.overallStatus).not.toBe('safe');
     });
   });
 
-  it('inside them, the validated-major judgment still applies (nx 22: a warning, not an error)', () => {
-    withWorkspace('22.6.0', (root) => {
-      const check = runDoctorChecks(root, undefined, support('22.6.0', true)).checks.find((c) => c.id === 'nx-version');
+  it('inside them, the validated-major judgment still applies (nx 25: a warning, not an error)', () => {
+    withWorkspace('25.0.0', (root) => {
+      const check = runDoctorChecks(root, undefined, support('25.0.0', true)).checks.find((c) => c.id === 'nx-version');
       expect(check?.status).toBe('warning');
-      expect(check?.message).toContain('below the toolkit-validated range (23.x–24.x)');
+      expect(check?.message).toContain('above the toolkit-validated range (23.x–24.x)');
     });
   });
 
