@@ -122,6 +122,9 @@ A second script covers a workspace nx-archweave did not create. Nx's own Expo pr
 
 ```bash
 node tools/e2e-existing.mjs --frontend=expo
+
+# on another Nx version (CI runs one leg on Nx 23)
+node tools/e2e-existing.mjs --frontend=expo --nx=23.3.3
 ```
 
 Both scripts print how long each step took when they finish (and the steps that passed when one fails). In CI the same table lands in the job summary, so a slow leg shows where its time goes. The create step is broken down further: with `CREATE_NX_ARCHWEAVE_TIMINGS=1` set, as `e2e-create.mjs` sets it, the CLI prints how long each of its own steps took.

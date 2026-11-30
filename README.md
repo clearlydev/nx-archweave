@@ -8,7 +8,7 @@ Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, fronte
 
 > Nx, made approachable for JavaScript full-stack developers.
 
-**For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Supports Nx 23 and 24. CI runs on Nx 24. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
+**For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Supports Nx 23 and 24. CI runs on Nx 23 and 24. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
 
 **Start:** `npx create-nx-archweave my-app` for a new workspace, or [add the plugin to an existing one](#quick-start).
 
@@ -70,7 +70,7 @@ Run the `add-agent-rules` generator. It writes one marked block into `CLAUDE.md`
 
 ### Can I add nx-archweave to an existing Nx workspace?
 
-Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, commit the install, then run `init`: it refuses to run on a working tree with uncommitted changes, and `--dryRun` previews everything first. It supports Nx 23 and 24; CI runs on Nx 24.
+Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, commit the install, then run `init`: it refuses to run on a working tree with uncommitted changes, and `--dryRun` previews everything first. It supports Nx 23 and 24; CI runs on Nx 23 and 24.
 
 ### Do I need an AI provider?
 
