@@ -101,10 +101,10 @@ describe('runInit — lint inputs: only the snippet, with the reason', () => {
     expect(output).toContain('--skip-nx-cache');
   });
 
-  it.each(['lint', '@nx/eslint:lint'])('when targetDefaults["%s"] already has inputs', (key) => {
+  it('when targetDefaults.lint already has inputs', () => {
     const tree = inferredTree();
     const config = nxJson(tree);
-    config.targetDefaults[key] = { inputs: ['default', '^default'] };
+    config.targetDefaults.lint = { inputs: ['default', '^default'] };
     tree.write('nx.json', JSON.stringify(config, null, 2));
     const before = tree.read('nx.json', 'utf-8');
     const report = runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN);
@@ -235,5 +235,104 @@ describe('runInit — lint inputs only follow the FSD section', () => {
     tree.write('toolkit.config.json', JSON.stringify({ preset: 'solo', frontend: 'react-vite' }));
     const report = runInit(tree, {}, CLEAN);
     expect(leftForYou(report)).toEqual({ kept: [], manual: [] });
+  });
+});
+
+describe('runInit — lint inputs follow the targetDefaults key Nx applies to the inferred lint target', () => {
+  /** The empty workspace's targetDefaults has lint: { cache: true }, which comes before any glob key. */
+  function withDefaults(targetDefaults: Record<string, unknown>, plugins?: unknown[], keepLint = true): Tree {
+    const tree = inferredTree();
+    const config = nxJson(tree);
+    const { lint, ...rest } = config.targetDefaults;
+    config.targetDefaults = { ...rest, ...(keepLint ? { lint } : {}), ...targetDefaults };
+    if (plugins !== undefined) config.plugins = plugins;
+    tree.write('nx.json', JSON.stringify(config, null, 2));
+    return tree;
+  }
+
+  it('a @nx/eslint:lint key does not reach an inferred target (it runs with nx:run-commands): init adds the input', () => {
+    const tree = withDefaults({ '@nx/eslint:lint': { inputs: ['...', TOOLKIT] } });
+    const report = runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN);
+    expect(report.lintInputs).toMatchObject({ action: 'added' });
+    expect(nxJson(tree).targetDefaults.lint.inputs).toEqual(['...', TOOLKIT]);
+  });
+
+  it('a nx:run-commands key comes before targetDefaults.lint: only the snippet, for that key', () => {
+    const tree = withDefaults({ 'nx:run-commands': { cache: true } });
+    const before = tree.read('nx.json', 'utf-8');
+    const report = runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN);
+    expect(report.lintInputs).toMatchObject({ action: 'snippet', reason: 'run-commands-defaults', key: 'nx:run-commands' });
+    expect(tree.read('nx.json', 'utf-8')).toBe(before);
+    expect(renderInitReport(report)).toContain('targetDefaults["nx:run-commands"]');
+  });
+
+  it('a nx:run-commands key whose entries pick no lint target still keeps init from writing', () => {
+    const tree = withDefaults({ 'nx:run-commands': [{ filter: { projects: ['api'] }, cache: true }] });
+    const before = tree.read('nx.json', 'utf-8');
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ reason: 'run-commands-defaults' });
+    expect(tree.read('nx.json', 'utf-8')).toBe(before);
+  });
+
+  it('a nx:run-commands key that lists the input is found', () => {
+    const tree = withDefaults({ 'nx:run-commands': { inputs: ['...', TOOLKIT] } });
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'present' });
+  });
+
+  it('a glob key Nx applies to lint: only the snippet, for that key; one that lists the input is found', () => {
+    const tree = withDefaults({ 'l*': { inputs: ['default'] } }, undefined, false);
+    const report = runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN);
+    expect(report.lintInputs).toMatchObject({ action: 'snippet', reason: 'other-key', key: 'l*' });
+    expect(renderInitReport(report)).toContain('targetDefaults["l*"]');
+    const listed = withDefaults({ 'l*': { inputs: ['...', TOOLKIT] } }, undefined, false);
+    expect(runInit(withDefaults({ 'l*': { inputs: ['...', TOOLKIT] } }), { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'added' });
+    expect(runInit(listed, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'present' });
+  });
+
+  it('a list entry whose filter picks the FSD project and lists the input is found', () => {
+    const tree = withDefaults({ lint: [{ filter: { projects: ['web'] }, inputs: ['...', TOOLKIT] }, { filter: { projects: ['api'] }, inputs: ['default'] }] });
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'present' });
+  });
+
+  it('@nx/eslint/plugin registered more than once: only the snippet', () => {
+    const plugin = { plugin: '@nx/eslint/plugin', options: { targetName: 'lint' } };
+    const tree = withDefaults({}, [{ ...plugin, include: ['apps/**'] }, { ...plugin, include: ['libs/**'] }]);
+    const before = tree.read('nx.json', 'utf-8');
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'snippet', reason: 'several-plugins' });
+    expect(tree.read('nx.json', 'utf-8')).toBe(before);
+  });
+
+  it('the "..." snippet says it needs Nx 23 or later', () => {
+    const tree = inferredTree();
+    tree.write('toolkit.config.json', JSON.stringify({ preset: 'solo', frontend: 'react-vite' }));
+    expect(renderInitReport(runInit(tree, {}, CLEAN))).toContain('Add to nx.json (Nx 23+):');
+  });
+});
+
+describe('runInit — lint inputs: what a project writes itself, and a list that picks no project', () => {
+  it("the FSD project's own lint target lists the input: found, no snippet", () => {
+    const tree = inferredTree();
+    tree.write(
+      'apps/web/package.json',
+      JSON.stringify({ name: 'web', private: true, nx: { projectType: 'application', targets: { lint: { executor: '@nx/eslint:lint', inputs: ['default', TOOLKIT] } } } }, null, 2),
+    );
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'present' });
+  });
+
+  it("the FSD project's own lint target without the input: still the per-project snippet", () => {
+    const tree = inferredTree();
+    tree.write(
+      'apps/web/package.json',
+      JSON.stringify({ name: 'web', private: true, nx: { projectType: 'application', targets: { lint: { executor: '@nx/eslint:lint', inputs: ['default'] } } } }, null, 2),
+    );
+    const report = runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN);
+    expect(report.lintInputs).toMatchObject({ action: 'snippet', reason: 'own-targets' });
+    expect(renderInitReport(report)).toContain('to the inputs of the lint target in apps/web/package.json');
+  });
+
+  it('targetDefaults.lint as a list whose entries pick no FSD project: nothing written (an object would replace the list)', () => {
+    const tree = listTree([{ filter: { projects: ['api'] }, inputs: ['default'] }]);
+    const before = tree.read('nx.json', 'utf-8');
+    expect(runInit(tree, { preset: 'solo', frontend: 'react-vite' }, CLEAN).lintInputs).toMatchObject({ action: 'snippet', reason: 'list-defaults' });
+    expect(tree.read('nx.json', 'utf-8')).toBe(before);
   });
 });

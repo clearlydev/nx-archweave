@@ -52,6 +52,9 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "generators": "./generators.json",
+  "nx-migrations": {
+    "migrations": "./migrations.json"
+  },
   "bin": {
     "archweave-review-verdict": "dist/bin/review-verdict.js"
   },
@@ -73,10 +76,12 @@
   "files": [
     "dist",
     "generators.json",
+    "migrations.json",
     "src/generators/*/schema.json",
     "!**/*.tsbuildinfo",
     "!**/*.d.ts.map",
     "!dist/generators/**/*.d.ts",
+    "!dist/migrations/**/*.d.ts",
     "!dist/runtime/**/*.d.ts",
     "!dist/bin/**/*.d.ts"
   ],

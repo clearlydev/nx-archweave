@@ -2,13 +2,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import { ESLINT_CONFIG_CANDIDATES } from '../backend/eslint-boundaries.ts';
-import { lintInputsProjectSnippet, lintInputsTargetDefaultsSnippet, TOOLKIT_CONFIG_INPUT } from '../fsd/lint-cache-inputs.ts';
+import { lintInputsKeySnippet, lintInputsProjectSnippet, lintInputsTargetDefaultsSnippet, TOOLKIT_CONFIG_INPUT } from '../fsd/lint-cache-inputs.ts';
+import { resolveTargetDefaults, type ResolvedTargetDefaults } from '../fsd/lint-target-defaults.ts';
 import { detectWorkspacePackageManager, runNxCommand, type SupportedPackageManager } from '../environment/package-manager.ts';
 import { appliedFsdConfigs } from './fsd-enforcement-check.ts';
 import { projectPrefix, type DoctorProject } from './doctor-projects.ts';
 
 const ESLINT_PLUGIN = '@nx/eslint/plugin';
-const ESLINT_EXECUTOR = '@nx/eslint:lint';
+// What Nx runs a lint target @nx/eslint/plugin infers with.
+const INFERRED_EXECUTOR = 'nx:run-commands';
 
 type Json = Record<string, unknown>;
 type Input = string | Json;
@@ -27,6 +29,12 @@ interface OwnLintTarget {
   file: string;
   executor: string | undefined;
   inputs: Input[] | undefined;
+}
+
+interface ListedProject {
+  name: string;
+  root: string;
+  tags: string[];
 }
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -56,9 +64,9 @@ function readLintSetup(root: string): LintSetup | null {
 
 /** Project roots doctor was given, or the conventional apps/ and libs/ folders (one level) that
  * hold a project.json or package.json. */
-function projectList(root: string, projects?: DoctorProject[]): { name: string; root: string }[] {
-  if (projects !== undefined) return projects.map((project) => ({ name: project.name, root: project.root }));
-  const found: { name: string; root: string }[] = [];
+function projectList(root: string, projects?: DoctorProject[]): ListedProject[] {
+  if (projects !== undefined) return projects.map((project) => ({ name: project.name, root: project.root, tags: project.tags }));
+  const found: ListedProject[] = [];
   for (const folder of ['apps', 'libs']) {
     let entries: string[] = [];
     try {
@@ -72,7 +80,8 @@ function projectList(root: string, projects?: DoctorProject[]): { name: string; 
       const dir = `${folder}/${name}`;
       const config = readJson(join(root, dir, 'project.json')) ?? readJson(join(root, dir, 'package.json'));
       if (config === null) continue;
-      found.push({ name: typeof config['name'] === 'string' ? config['name'] : name, root: dir });
+      const tags = Array.isArray(config['tags']) ? config['tags'] : isObject(config['nx']) && Array.isArray(config['nx']['tags']) ? config['nx']['tags'] : [];
+      found.push({ name: typeof config['name'] === 'string' ? config['name'] : name, root: dir, tags: tags.map(String) });
     }
   }
   return found;
@@ -81,7 +90,7 @@ function projectList(root: string, projects?: DoctorProject[]): { name: string; 
 /** The lint target a project writes itself (project.json `targets`, else package.json
  * `nx.targets`, else a package.json script of that name, which Nx runs with nx:run-script), as
  * opposed to one @nx/eslint/plugin infers. Each one takes the inferred target's place. */
-function ownLintTarget(root: string, project: { name: string; root: string }, target: string): OwnLintTarget | null {
+function ownLintTarget(root: string, project: ListedProject, target: string): OwnLintTarget | null {
   const prefix = projectPrefix(project.root);
   const candidates: [string, (config: Json) => unknown][] = [
     [`${prefix}project.json`, (config) => (isObject(config['targets']) ? config['targets'][target] : undefined)],
@@ -112,12 +121,20 @@ function configFileOf(root: string, projectRoot: string): string {
   return existsSync(join(root, `${prefix}project.json`)) ? `${prefix}project.json` : `${prefix}package.json`;
 }
 
-function defaultsInputs(setup: LintSetup, executor: string | undefined): Input[] | undefined {
-  for (const key of [executor ?? ESLINT_EXECUTOR, setup.target]) {
-    const entry = setup.targetDefaults[key];
-    if (isObject(entry) && Array.isArray(entry['inputs'])) return entry['inputs'] as Input[];
-  }
-  return undefined;
+/** The targetDefaults entry Nx applies to the project's lint target: one it writes itself runs
+ * with its own executor (nx:run-commands when it names none and the plugin infers the rest),
+ * one the plugin infers with nx:run-commands. */
+function resolveDefaults(setup: LintSetup, project: ListedProject, own: OwnLintTarget | null): ResolvedTargetDefaults {
+  const executor = own === null ? INFERRED_EXECUTOR : (own.executor ?? (setup.pluginRegistered ? INFERRED_EXECUTOR : undefined));
+  return resolveTargetDefaults(setup.targetDefaults, setup.target, {
+    executor,
+    plugin: own === null && setup.pluginRegistered ? ESLINT_PLUGIN : undefined,
+    project: { name: project.name, root: project.root, tags: project.tags },
+  });
+}
+
+function defaultsInputs(resolved: ResolvedTargetDefaults): Input[] | undefined {
+  return resolved.kind === 'found' ? (resolved.inputs as Input[] | undefined) : undefined;
 }
 
 function carriesToolkitConfig(inputs: Input[], namedInputs: Json): boolean {
@@ -179,7 +196,7 @@ export function buildLintCacheCheck(root: string, projects?: DoctorProject[]): D
   const missing = fsdProjects.filter((project) => {
     if (projectPrefix(project.root) === '') return false;
     const own = ownLintTarget(root, project, setup.target);
-    const inputs = own?.inputs ?? defaultsInputs(setup, own?.executor);
+    const inputs = own?.inputs ?? defaultsInputs(resolveDefaults(setup, project, own));
     return inputs === undefined || !carriesToolkitConfig(inputs, setup.namedInputs);
   });
   if (missing.length === 0) {
@@ -189,9 +206,18 @@ export function buildLintCacheCheck(root: string, projects?: DoctorProject[]): D
   // targetDefaults only helps when no project writes its own lint target: "..." would have
   // nothing to keep in one, and the snippet would leave that target with toolkit.config.json alone.
   const ownTargets = all.map((project) => ownLintTarget(root, project, setup.target)).filter((own) => own !== null);
+  // Nx applies one key per target: when that is another key than the target's name (the
+  // executor's, or a glob), the input has to go there.
+  const otherKeys = new Map<string, boolean>();
+  for (const project of missing) {
+    const resolved = resolveDefaults(setup, project, null);
+    if (resolved.kind === 'found' && resolved.key !== setup.target) otherKeys.set(resolved.key, resolved.inputs !== undefined);
+  }
   const lines =
     setup.pluginRegistered && ownTargets.length === 0
-      ? lintInputsTargetDefaultsSnippet(setup.target)
+      ? otherKeys.size > 0
+        ? [...otherKeys].flatMap(([key, hasInputs]) => lintInputsKeySnippet(key, setup.target, hasInputs))
+        : lintInputsTargetDefaultsSnippet(setup.target)
       : missing.flatMap((project) => {
           const own = ownLintTarget(root, project, setup.target);
           return lintInputsProjectSnippet({
@@ -229,7 +255,7 @@ export function buildLintInputsSpreadCheck(root: string, projects?: DoctorProjec
   const affected = projectList(root, projects).filter((project) => {
     const own = ownLintTarget(root, project, setup.target);
     if (own === null || own.inputs !== undefined) return false;
-    const inputs = defaultsInputs(setup, own.executor);
+    const inputs = defaultsInputs(resolveDefaults(setup, project, own));
     return inputs !== undefined && inputs.includes('...') && !namesOwnFiles(inputs);
   });
   if (affected.length === 0) {

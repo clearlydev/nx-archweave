@@ -231,7 +231,7 @@ export function renderInitReport(report: InitReport): string {
   return lines.join('\n');
 }
 
-function renderLintInputs(outcome: LintInputsOutcome, dryRun: boolean): string[] {
+export function renderLintInputs(outcome: LintInputsOutcome, dryRun: boolean): string[] {
   if (outcome.action === 'present') return [`  ${outcome.target} inputs already include toolkit.config.json`];
   if (outcome.action === 'added') {
     return [
@@ -242,7 +242,10 @@ function renderLintInputs(outcome: LintInputsOutcome, dryRun: boolean): string[]
   const reason = {
     'not-first-run': 'init writes nx.json only when it sets a workspace up for the first time',
     'no-plugin': "@nx/eslint/plugin is not registered, so targetDefaults would replace the lint targets' inputs",
+    'several-plugins': `@nx/eslint/plugin is registered more than once, so which ${outcome.target} targets it infers is up to each registration`,
     'own-targets': `${(outcome.ownTargets ?? []).join(', ')} write their own ${outcome.target} target, which keeps only what targetDefaults lists`,
+    'run-commands-defaults': `targetDefaults["nx:run-commands"] comes before targetDefaults.${outcome.target} for the inferred ${outcome.target} targets`,
+    'other-key': `targetDefaults["${outcome.key ?? ''}"] is the entry Nx applies to ${outcome.target}, ahead of targetDefaults.${outcome.target}`,
     'list-defaults': `targetDefaults.${outcome.target} is a list of entries, and the input belongs in each one that covers an FSD project`,
     'unreadable-defaults': `targetDefaults.${outcome.target} is neither an object nor a list of entries`,
     'existing-inputs': `targetDefaults already gives ${outcome.target} inputs of its own`,

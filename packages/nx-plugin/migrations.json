@@ -1,0 +1,9 @@
+{
+  "generators": {
+    "add-toolkit-config-lint-input": {
+      "version": "0.5.3",
+      "description": "Add toolkit.config.json to the inputs of the lint targets @nx/eslint/plugin infers, so Nx re-runs lint after the FSD policy changes",
+      "implementation": "./dist/migrations/update-0.5.3/add-toolkit-config-lint-input"
+    }
+  }
+}
