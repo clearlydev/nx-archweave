@@ -16,7 +16,9 @@
   },
   "scripts": {
     "release": "nx release --skip-publish",
-    "sync-pins": "node tools/sync-pins.mjs"
+    "sync-pins": "node tools/sync-pins.mjs",
+    "dependabot:sync": "node tools/dependabot-sync.mjs",
+    "test": "node --test tools/dependabot-sync.test.mjs"
   },
   "private": true,
   "devDependencies": {
@@ -47,6 +49,6 @@
     "typescript-eslint": "^8.58.0"
   },
   "nx": {
-    "includedScripts": []
+    "includedScripts": ["test"]
   }
 }
