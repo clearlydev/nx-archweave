@@ -11,7 +11,7 @@ export type WorkflowAction =
 export type ConfigAction = 'created' | 'updated' | 'unchanged' | 'not-updated' | 'aborted';
 /** `.github/dependabot.yml`: written only when absent and the workflow is written in the same run;
  * an existing file is the user's and is only shown what to add. */
-export type DependabotAction = 'created' | 'present' | 'proposed' | 'withheld' | 'not-applied';
+export type DependabotAction = 'created' | 'present' | 'proposed' | 'withheld' | 'off' | 'not-applied';
 export const DEPENDABOT_PATH = '.github/dependabot.yml';
 
 const MOST_TESTED_PROVIDER = 'claude';
@@ -35,6 +35,10 @@ export interface AddReviewReport {
   /** The generated dependabot.yml, shown when the existing file lacks a github-actions entry or
    * when the file is missing and this run didn't write the workflow. */
   dependabotProposal: string | null;
+  /** Why it is off (dependabot 'off'): the option this run, or toolkit.config.json's record. */
+  dependabotOff?: 'option' | 'recorded';
+  /** The --dependabot value this run was given but could not apply: the main workflow was left alone. */
+  dependabotNotApplied?: boolean;
 }
 
 /** Line-level LCS diff — small generated files, no diff library. CRLF and a leading BOM are
@@ -129,7 +133,7 @@ export function renderAddReviewReport(report: AddReviewReport): string {
 
   if (report.dependabot === 'created') {
     lines.push(`  ${DEPENDABOT_PATH}: created — Dependabot proposes newer pins for the workflow's actions`);
-    lines.push("  Delete this file if you don't want those pull requests.");
+    lines.push("  Delete this file and pass --dependabot=false from then on if you don't want those pull requests.");
   } else if (report.dependabot === 'present') {
     lines.push(`  ${DEPENDABOT_PATH}: already updates github-actions`);
   } else if (report.dependabot === 'proposed') {
@@ -137,11 +141,26 @@ export function renderAddReviewReport(report: AddReviewReport): string {
     lines.push('  to a commit SHA; add this entry under `updates:` so those pins get update pull requests:');
     lines.push('');
     lines.push(report.dependabotProposal ?? '');
+  } else if (report.dependabot === 'off') {
+    lines.push(
+      report.dependabotOff === 'recorded'
+        ? `  ${DEPENDABOT_PATH}: not created — review.dependabot is false in toolkit.config.json (--dependabot=true turns it on)`
+        : `  ${DEPENDABOT_PATH}: not created — Dependabot updates are off (--dependabot=false)`,
+    );
   } else if (report.dependabot === 'withheld') {
     lines.push(`  ${DEPENDABOT_PATH}: not created — the workflow wasn't written this run. To get update pull requests`);
     lines.push('  for its pinned actions, add this file:');
     lines.push('');
     lines.push(report.dependabotProposal ?? '');
+  }
+
+  if (report.dependabotNotApplied !== undefined) {
+    // Next to an alternate file the option still decides dependabot.yml; only the record waits.
+    lines.push(
+      report.workflowAction === 'alternate'
+        ? `  --dependabot=${report.dependabotNotApplied} was not recorded because the workflow was written under another name; toolkit.config.json keeps its review settings.`
+        : `  --dependabot=${report.dependabotNotApplied} was not applied because the workflow ${report.workflowAction === 'skipped' ? 'was skipped' : 'was only proposed'}; toolkit.config.json keeps its review settings.`,
+    );
   }
 
   if (report.workflowAction === 'alternate') {

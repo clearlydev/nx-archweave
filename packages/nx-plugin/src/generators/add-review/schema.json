@@ -52,6 +52,10 @@
       ],
       "description": "How to resolve an existing, differing workflow file. Omit to get a merge proposal (diff printed, nothing written)"
     },
+    "dependabot": {
+      "type": "boolean",
+      "description": "false: no .github/dependabot.yml for the review workflow's pinned actions (an existing one is left alone), recorded as review.dependabot in toolkit.config.json. true clears that record. Omitted: the record, else true"
+    },
     "dryRun": {
       "type": "boolean",
       "default": false,
