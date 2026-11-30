@@ -384,6 +384,11 @@ describe('runAddReview — Dependabot keeps the pinned actions moving', () => {
     expect(renderAddReviewReport(report)).toContain(DEPENDABOT_PATH);
   });
 
+  it('says what the created file turns on and how to turn it off', () => {
+    const text = renderAddReviewReport(runAddReview(tree, {}));
+    expect(text).toContain("Delete this file if you don't want those pull requests.");
+  });
+
   it('leaves a file that already updates github-actions alone', () => {
     const existing = 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directory: "/"\n    schedule:\n      interval: daily\n';
     tree.write(DEPENDABOT_PATH, existing);

@@ -129,6 +129,7 @@ export function renderAddReviewReport(report: AddReviewReport): string {
 
   if (report.dependabot === 'created') {
     lines.push(`  ${DEPENDABOT_PATH}: created — Dependabot proposes newer pins for the workflow's actions`);
+    lines.push("  Delete this file if you don't want those pull requests.");
   } else if (report.dependabot === 'present') {
     lines.push(`  ${DEPENDABOT_PATH}: already updates github-actions`);
   } else if (report.dependabot === 'proposed') {
