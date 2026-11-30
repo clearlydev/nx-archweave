@@ -79,6 +79,8 @@ export function recordedReview(config: Record<string, unknown> | null): {
   provider?: (typeof PROVIDERS)[number];
   mode?: (typeof MODES)[number];
   maxRounds?: 1 | 2 | 3 | 4 | 5;
+  /** Recorded only as false (--dependabot=false); absent means on. */
+  dependabot?: false;
 } {
   const review = config?.['review'];
   if (typeof review !== 'object' || review === null || Array.isArray(review)) return {};
@@ -90,6 +92,7 @@ export function recordedReview(config: Record<string, unknown> | null): {
     provider: pick(record['provider'], PROVIDERS),
     mode: pick(record['mode'], MODES),
     maxRounds: rounds === 1 || rounds === 2 || rounds === 3 || rounds === 4 || rounds === 5 ? rounds : undefined,
+    ...(record['dependabot'] === false ? { dependabot: false as const } : {}),
   };
 }
 
@@ -182,16 +185,20 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
 
   // Config outcome (atomicity invariant): update only when the main file matches.
   let configAction: ConfigAction;
+  // Option > toolkit.config.json's review.dependabot (written only as false) > on. The record
+  // goes with the review config, so it changes only when that does.
+  const dependabotOn = options.dependabot ?? recordedReview(config.parsed).dependabot !== false;
+  const reviewConfig = dependabotOn ? plan.configSnippet : { ...plan.configSnippet, dependabot: false };
   let newConfigContent: string | null = null;
   if (!mainFileMatchesOptions) {
     configAction = 'not-updated';
   } else {
     const existingReview = config.parsed?.['review'];
-    if (deepEqual(existingReview, plan.configSnippet)) {
+    if (deepEqual(existingReview, reviewConfig)) {
       configAction = 'unchanged';
     } else {
       configAction = config.raw === null ? 'created' : 'updated';
-      newConfigContent = applyJsonEdits(config.raw, [[['review'], plan.configSnippet]]);
+      newConfigContent = applyJsonEdits(config.raw, [[['review'], reviewConfig]]);
     }
   }
 
@@ -199,14 +206,20 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
   const existingDependabot = tree.read(DEPENDABOT_PATH, 'utf-8');
   // dependabot.yml keeps the written workflow's pins moving, so a run that leaves the workflow
   // alone (proposed, skipped, unchanged) leaves a missing dependabot.yml missing too.
+  // An explicit --dependabot=true also creates it next to a workflow that is already ours
+  // (unchanged): the user asked for the updates.
   const dependabot: DependabotAction =
     existingDependabot !== null
       ? /github-actions/.test(existingDependabot)
         ? 'present'
-        : 'proposed'
-      : writeWorkflowTo !== null
-        ? 'created'
-        : 'withheld';
+        : dependabotOn
+          ? 'proposed'
+          : 'off'
+      : !dependabotOn
+        ? 'off'
+        : writeWorkflowTo !== null || (options.dependabot === true && workflowAction === 'unchanged')
+          ? 'created'
+          : 'withheld';
 
   const dryRun = options.dryRun ?? false;
   if (!dryRun) {
@@ -223,10 +236,14 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
     requiredSecretName: plan.requiredSecretName,
     diff,
     workflowYaml: dryRun ? plan.workflowYaml : null,
-    configSnippetJson: dryRun ? JSON.stringify(plan.configSnippet, null, 2) : null,
+    configSnippetJson: dryRun ? JSON.stringify(reviewConfig, null, 2) : null,
     configError: null,
     dependabot,
     dependabotProposal: dependabot === 'proposed' || dependabot === 'withheld' ? dependabotFile.content : null,
+    ...(dependabot === 'off' ? { dependabotOff: options.dependabot === false ? ('option' as const) : ('recorded' as const) } : {}),
+    // An explicit --dependabot goes with the review config, which a run that leaves the main
+    // workflow alone doesn't touch: say the option wasn't applied.
+    ...(options.dependabot !== undefined && !mainFileMatchesOptions ? { dependabotNotApplied: options.dependabot } : {}),
     ...(packageManagerNote !== undefined ? { packageManagerNote } : {}),
     reviewProvider: provider,
   };

@@ -5,5 +5,6 @@ export interface AddReviewGeneratorSchema {
   maxRounds?: 1 | 2 | 3 | 4 | 5;
   onConflict?: 'overwrite' | 'skip' | 'alternate-filename';
   packageManager?: 'pnpm' | 'npm' | 'yarn' | 'bun';
+  dependabot?: boolean;
   dryRun?: boolean;
 }
