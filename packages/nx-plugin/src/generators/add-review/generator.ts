@@ -197,8 +197,16 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
 
   const [dependabotFile] = renderTemplateFiles(generatorFilesDir('add-review', import.meta.url), '.github', {});
   const existingDependabot = tree.read(DEPENDABOT_PATH, 'utf-8');
+  // dependabot.yml keeps the written workflow's pins moving, so a run that leaves the workflow
+  // alone (proposed, skipped, unchanged) leaves a missing dependabot.yml missing too.
   const dependabot: DependabotAction =
-    existingDependabot === null ? 'created' : /github-actions/.test(existingDependabot) ? 'present' : 'proposed';
+    existingDependabot !== null
+      ? /github-actions/.test(existingDependabot)
+        ? 'present'
+        : 'proposed'
+      : writeWorkflowTo !== null
+        ? 'created'
+        : 'withheld';
 
   const dryRun = options.dryRun ?? false;
   if (!dryRun) {
@@ -218,7 +226,7 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
     configSnippetJson: dryRun ? JSON.stringify(plan.configSnippet, null, 2) : null,
     configError: null,
     dependabot,
-    dependabotProposal: dependabot === 'proposed' ? dependabotFile.content : null,
+    dependabotProposal: dependabot === 'proposed' || dependabot === 'withheld' ? dependabotFile.content : null,
     ...(packageManagerNote !== undefined ? { packageManagerNote } : {}),
     reviewProvider: provider,
   };
