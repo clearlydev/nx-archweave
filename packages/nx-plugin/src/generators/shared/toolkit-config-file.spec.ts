@@ -1,5 +1,13 @@
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
-import { detectIndent, readToolkitConfig, readToolkitConfigFile, resolveLocaleOption, TOOLKIT_CONFIG_PATH } from './toolkit-config-file.ts';
+import {
+  detectIndent,
+  readToolkitConfig,
+  readToolkitConfigFile,
+  resolveFrontendOption,
+  resolveInitFrontend,
+  resolveLocaleOption,
+  TOOLKIT_CONFIG_PATH,
+} from './toolkit-config-file.ts';
 
 describe('detectIndent', () => {
   it('returns the first indentation unit found: spaces, tabs, or the two-space default', () => {
@@ -42,5 +50,28 @@ describe('resolveLocaleOption', () => {
     expect(resolveLocaleOption(undefined, { locale: 'ko' })).toBe('ko');
     expect(resolveLocaleOption(undefined, { locale: 'fr' })).toBe('en');
     expect(resolveLocaleOption(undefined, null)).toBe('en');
+  });
+});
+
+/** The error a call throws. Nx adds "Pass --verbose to see the stacktrace." under an error that
+ * has a stack, so an error about the user's input carries none. */
+function thrown(run: () => unknown): Error {
+  try {
+    run();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error('expected a throw');
+}
+
+describe('missing-input errors carry no stack, so Nx prints only the message', () => {
+  it.each([
+    ['a generator with no frontend recorded', () => resolveFrontendOption(undefined, null, 'page'), 'page: pass --frontend='],
+    ['a generator in a backend-only workspace', () => resolveFrontendOption(undefined, { frontend: 'none' }, 'page'), 'page: this is a backend-only workspace'],
+    ['init with no frontend recorded', () => resolveInitFrontend(undefined, null), 'init: pass --frontend='],
+  ])('%s', (_case, run, message) => {
+    const error = thrown(run);
+    expect(error.message).toContain(message);
+    expect(error.stack).toBe('');
   });
 });
