@@ -106,6 +106,14 @@ describe('buildLintCacheCheck — the FSD rule reads toolkit.config.json; does l
     expect(check.suggestedAction).toContain('Add "{workspaceRoot}/toolkit.config.json" to the inputs of the lint target in apps/web/package.json');
   });
 
+  it("a project's own lint inputs that list it pass, whatever targetDefaults says", () => {
+    const dir = workspace(
+      { plugins: [ESLINT_PLUGIN] },
+      { 'apps/web/package.json': JSON.stringify({ name: 'web', nx: { targets: { lint: { executor: '@nx/eslint:lint', inputs: ['default', '{workspaceRoot}/toolkit.config.json'] } } } }) },
+    );
+    expect(buildLintCacheCheck(dir, [WEB]).suggestedAction).toBeUndefined();
+  });
+
   it('a project at the workspace root already has toolkit.config.json among its files', () => {
     const dir = workspace({ plugins: [ESLINT_PLUGIN] }, { 'eslint.config.mjs': FSD_CONFIG });
     const check = buildLintCacheCheck(dir, [{ name: 'app', root: '.', sourceRoot: 'src', tags: [] }]);
@@ -197,5 +205,54 @@ describe('buildLintInputsSpreadCheck — "..." with nothing to keep', () => {
     writeFileSync(join(dir, 'nx.json'), '{ not json');
     expect(buildLintInputsSpreadCheck(dir, [WEB]).status).toBe('not-applicable');
     expect(buildLintCacheCheck(dir, [WEB]).status).toBe('not-applicable');
+  });
+});
+
+describe('buildLintCacheCheck — the targetDefaults key Nx applies, as Nx picks it', () => {
+
+  it('an inferred lint target runs with nx:run-commands, so a @nx/eslint:lint key does not reach it', () => {
+    const dir = workspace({ plugins: [ESLINT_PLUGIN], targetDefaults: { '@nx/eslint:lint': { inputs: SPREAD } } });
+    const check = buildLintCacheCheck(dir, [WEB]);
+    expect(check.evidence).toEqual(['web']);
+    expect(check.suggestedAction).toBeDefined();
+  });
+
+  it('a nx:run-commands key comes before the target name and takes the inferred target', () => {
+    const dir = workspace({ plugins: [ESLINT_PLUGIN], targetDefaults: { lint: { inputs: SPREAD }, 'nx:run-commands': { inputs: ['...'] } } });
+    const check = buildLintCacheCheck(dir, [WEB]);
+    expect(check.evidence).toEqual(['web']);
+    expect(check.suggestedAction).toContain('targetDefaults["nx:run-commands"]');
+  });
+
+  it('a nx:run-commands key that lists the input passes', () => {
+    const dir = workspace({ plugins: [ESLINT_PLUGIN], targetDefaults: { 'nx:run-commands': { inputs: SPREAD } } });
+    expect(buildLintCacheCheck(dir, [WEB]).suggestedAction).toBeUndefined();
+  });
+
+  it('a glob key applies when no executor or name key does, the longest first', () => {
+    expect(buildLintCacheCheck(workspace({ plugins: [ESLINT_PLUGIN], targetDefaults: { 'l*': { inputs: SPREAD } } }), [WEB]).suggestedAction).toBeUndefined();
+    const shadowed = buildLintCacheCheck(workspace({ plugins: [ESLINT_PLUGIN], targetDefaults: { 'l*': { inputs: SPREAD }, 'li*': { inputs: ['...'] } } }), [WEB]);
+    expect(shadowed.evidence).toEqual(['web']);
+    expect(shadowed.suggestedAction).toContain('targetDefaults["li*"]');
+  });
+
+  it('a list entry whose filter picks the project counts; one for another project does not', () => {
+    const entry = (projects: string[]) => ({ plugins: [ESLINT_PLUGIN], targetDefaults: { lint: [{ filter: { projects }, inputs: SPREAD }] } });
+    expect(buildLintCacheCheck(workspace(entry(['web'])), [WEB]).suggestedAction).toBeUndefined();
+    expect(buildLintCacheCheck(workspace(entry(['api'])), [WEB]).evidence).toEqual(['web']);
+  });
+
+  it('marks the "..." snippets as needing Nx 23 or later', () => {
+    expect(buildLintCacheCheck(workspace({ plugins: [ESLINT_PLUGIN] }), [WEB]).suggestedAction).toContain('Add to nx.json (Nx 23+):');
+  });
+});
+
+describe('buildLintInputsSpreadCheck — the key Nx applies to a lint target a project writes', () => {
+  it('a "..." in the target-name key reaches an own @nx/eslint:lint target only when no @nx/eslint:lint key is there', () => {
+    const files = { 'apps/api/project.json': JSON.stringify({ name: 'api', targets: { lint: { executor: '@nx/eslint:lint' } } }) };
+    const spread = { lint: { inputs: ['...', '{workspaceRoot}/x'] } };
+    expect(buildLintInputsSpreadCheck(workspace({ targetDefaults: spread }, files), [API]).status).toBe('warning');
+    const executorKey = { ...spread, '@nx/eslint:lint': { inputs: ['default', '^default'] } };
+    expect(buildLintInputsSpreadCheck(workspace({ targetDefaults: executorKey }, files), [API]).status).toBe('pass');
   });
 });

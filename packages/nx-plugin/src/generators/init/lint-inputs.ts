@@ -2,19 +2,33 @@ import { getProjects, type Tree } from '@nx/devkit';
 import { parse } from 'jsonc-parser';
 import {
   ESLINT_CONFIG_CANDIDATES,
+  lintInputsKeySnippet,
   lintInputsListSnippet,
   lintInputsProjectSnippet,
   lintInputsTargetDefaultsSnippet,
   readTargetDefaults,
+  resolveTargetDefaults,
   TOOLKIT_CONFIG_INPUT,
+  type ResolvedTargetDefaults,
 } from '@nx-archweave/template-engine';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 
 const ESLINT_PLUGIN = '@nx/eslint/plugin';
-const ESLINT_EXECUTOR = '@nx/eslint:lint';
+// What Nx runs a lint target @nx/eslint/plugin infers with: targetDefaults["nx:run-commands"]
+// comes before targetDefaults.<lint> for it.
+const INFERRED_EXECUTOR = 'nx:run-commands';
 
 /** Why init printed the snippet instead of writing nx.json. */
-export type LintInputsReason = 'not-first-run' | 'no-plugin' | 'own-targets' | 'list-defaults' | 'unreadable-defaults' | 'existing-inputs';
+export type LintInputsReason =
+  | 'not-first-run'
+  | 'no-plugin'
+  | 'several-plugins'
+  | 'own-targets'
+  | 'run-commands-defaults'
+  | 'other-key'
+  | 'list-defaults'
+  | 'unreadable-defaults'
+  | 'existing-inputs';
 
 /** What init did about toolkit.config.json in lint's inputs (the FSD rule reads that file, so
  * without it Nx can replay a cached lint result after the fsd policy changes). */
@@ -24,6 +38,8 @@ export interface LintInputsOutcome {
   /** The lint target's name: @nx/eslint/plugin's targetName, `lint` by default. */
   target: string;
   reason?: LintInputsReason;
+  /** The targetDefaults key Nx applies instead of the target's name (reasons 'run-commands-defaults', 'other-key'). */
+  key?: string;
   /** The projects that write their own lint target (reason 'own-targets'). */
   ownTargets?: string[];
   /** What to add by hand (action 'snippet'). */
@@ -40,11 +56,18 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  * safe and expected: init sets the workspace up for the first time, @nx/eslint/plugin infers the
  * lint targets, no project writes its own (there "..." has nothing to keep, and its inputs would
  * become toolkit.config.json alone — a source change would come back from the cache), and
- * targetDefaults has no lint inputs yet. Otherwise the report gets the snippet that fits.
+ * the key Nx applies to the lint target is targetDefaults.<lint> without inputs (or none at all:
+ * no nx:run-commands key, which comes first for an inferred target, and no glob key that would
+ * still win). Otherwise the report gets the snippet that fits.
  */
 export function applyLintInputs(
   tree: Tree,
-  input: { firstRun: boolean; fsdProjects: string[]; dryRun: boolean; runNx: string },
+  input: {
+    firstRun: boolean;
+    fsdProjects: string[];
+    dryRun: boolean;
+    runNx: string;
+  },
 ): LintInputsOutcome | undefined {
   const raw = tree.read('nx.json', 'utf-8');
   if (raw === null) return undefined;
@@ -52,13 +75,13 @@ export function applyLintInputs(
   if (!isObject(nxJson)) return undefined;
 
   const plugins = Array.isArray(nxJson['plugins']) ? nxJson['plugins'] : [];
-  const plugin = plugins.find((entry) => entry === ESLINT_PLUGIN || (isObject(entry) && entry['plugin'] === ESLINT_PLUGIN));
+  const registrations = plugins.filter((entry) => entry === ESLINT_PLUGIN || (isObject(entry) && entry['plugin'] === ESLINT_PLUGIN));
+  const plugin = registrations[0];
   const options = isObject(plugin) && isObject(plugin['options']) ? plugin['options'] : {};
   const target = typeof options['targetName'] === 'string' ? options['targetName'] : 'lint';
   const targetDefaults = isObject(nxJson['targetDefaults']) ? nxJson['targetDefaults'] : {};
   const namedInputs = isObject(nxJson['namedInputs']) ? nxJson['namedInputs'] : {};
-  const defaultsKey = [target, ESLINT_EXECUTOR].find((key) => isObject(targetDefaults[key]) && Array.isArray(targetDefaults[key]['inputs']));
-  const defaultsInputs = defaultsKey === undefined ? undefined : ((targetDefaults[defaultsKey] as Json)['inputs'] as unknown[]);
+  const lintDefaults = readTargetDefaults(targetDefaults, target);
 
   const carries = (inputs: unknown[]) =>
     inputs.some((entry) => {
@@ -66,50 +89,82 @@ export function applyLintInputs(
       const named = typeof entry === 'string' ? namedInputs[entry.replace(/^\^/, '')] : undefined;
       return Array.isArray(named) && named.includes(TOOLKIT_CONFIG_INPUT);
     });
-  if (defaultsInputs !== undefined && carries(defaultsInputs)) return { action: 'present', target };
-  // A list of filtered entries can't take the input with one edit: each entry that covers an FSD
-  // project needs it, so init writes nothing and the report says where it goes.
-  const lintDefaults = readTargetDefaults(targetDefaults, target);
-  if (lintDefaults.shape === 'list' && lintDefaults.entries.length > 0 && lintDefaults.entries.every((entry) => entry.inputs !== undefined && carries(entry.inputs))) {
-    return { action: 'present', target };
-  }
 
   const projects = getProjects(tree);
   const ownTarget = (name: string) => {
     const project = projects.get(name);
     if (project === undefined) return undefined;
-    if (isObject(project.targets?.[target])) return { file: projectFile(tree, project.root), inputs: project.targets?.[target]?.inputs };
+    const written = project.targets?.[target];
+    if (isObject(written)) return { file: projectFile(tree, project.root), executor: typeof written.executor === 'string' ? written.executor : undefined, inputs: written.inputs };
     // A package.json script of that name is a target too (Nx runs it with nx:run-script).
     const pkg = readJson(tree, `${prefix(project.root)}package.json`);
-    if (isObject(pkg) && isObject(pkg['scripts']) && typeof pkg['scripts'][target] === 'string') return { file: `${prefix(project.root)}package.json`, inputs: undefined };
+    if (isObject(pkg) && isObject(pkg['scripts']) && typeof pkg['scripts'][target] === 'string') {
+      return { file: `${prefix(project.root)}package.json`, executor: 'nx:run-script', inputs: undefined };
+    }
     return undefined;
   };
   const ownTargets = [...projects.keys()].filter((name) => ownTarget(name) !== undefined).sort();
 
+  // The targetDefaults key Nx applies to each FSD project's lint target. With no FSD project
+  // named, an unnamed one stands in: the keys and the entries without a filter still decide.
+  const resolveFor = (name: string): ResolvedTargetDefaults => {
+    const project = projects.get(name);
+    const own = ownTarget(name);
+    return resolveTargetDefaults(targetDefaults, target, {
+      executor: own === undefined ? INFERRED_EXECUTOR : (own.executor ?? (plugin === undefined ? undefined : INFERRED_EXECUTOR)),
+      plugin: own === undefined && plugin !== undefined ? ESLINT_PLUGIN : undefined,
+      project: { name, root: project?.root ?? '', tags: project?.tags ?? [] },
+    });
+  };
+  const checked = input.fsdProjects.length > 0 ? input.fsdProjects : [''];
+  const resolved = checked.map((name) => ({ name, resolved: resolveFor(name), own: ownTarget(name) }));
+  const inputsOf = ({ resolved: r, own }: (typeof resolved)[number]) => (own?.inputs as unknown[] | undefined) ?? (r.kind === 'found' ? r.inputs : undefined);
+  const listed = resolved.every((entry) => {
+    const inputs = inputsOf(entry);
+    return inputs !== undefined && carries(inputs);
+  });
+  if (listed) return { action: 'present', target };
+
+  // Nx applies one key per target. Another key than the target's name — a glob, or the executor's
+  // (nx:run-commands for an inferred target) — would keep applying after init wrote lint's.
+  const otherKey = resolved.map((entry) => entry.resolved).find((r): r is Exclude<ResolvedTargetDefaults, { kind: 'none' }> => r.kind !== 'none' && r.key !== target);
+  const lintEntry = resolved.map((entry) => entry.resolved).find((r) => r.kind === 'found' && r.key === target);
+  const defaultsInputs = lintEntry?.kind === 'found' ? lintEntry.inputs : undefined;
+
   const reason: LintInputsReason | undefined = !input.firstRun
     ? 'not-first-run'
-    : plugin === undefined
+    : registrations.length === 0
       ? 'no-plugin'
-      : ownTargets.length > 0
-        ? 'own-targets'
-        : lintDefaults.shape === 'list'
-          ? 'list-defaults'
-          : lintDefaults.shape === 'other'
-            ? 'unreadable-defaults'
-            : defaultsInputs !== undefined
-              ? 'existing-inputs'
-              : undefined;
+      : registrations.length > 1
+        ? 'several-plugins'
+        : ownTargets.length > 0
+          ? 'own-targets'
+          : INFERRED_EXECUTOR in targetDefaults
+            ? 'run-commands-defaults'
+            : lintDefaults.shape === 'list'
+              ? 'list-defaults'
+              : lintDefaults.shape === 'other'
+                ? 'unreadable-defaults'
+                : otherKey !== undefined
+                  ? 'other-key'
+                  : defaultsInputs !== undefined
+                    ? 'existing-inputs'
+                    : undefined;
 
   if (reason === undefined) {
     if (!input.dryRun) tree.write('nx.json', applyJsonEdits(raw, [[['targetDefaults', target, 'inputs'], ['...', TOOLKIT_CONFIG_INPUT]]]));
     return { action: 'added', target };
   }
 
+  const keyed = reason === 'run-commands-defaults' ? INFERRED_EXECUTOR : (otherKey?.key ?? INFERRED_EXECUTOR);
+  const keyedInputs = otherKey?.kind === 'found' && otherKey.key === keyed ? otherKey.inputs !== undefined : isObject(targetDefaults[keyed]) && Array.isArray(targetDefaults[keyed]['inputs']);
   const fsdProjects = input.fsdProjects.filter((name) => prefix(projects.get(name)?.root ?? '') !== '');
   const snippet =
-    reason === 'existing-inputs' && defaultsKey !== undefined
-      ? [`Add "${TOOLKIT_CONFIG_INPUT}" to targetDefaults["${defaultsKey}"].inputs in nx.json.`]
-      : plugin !== undefined && ownTargets.length === 0
+    reason === 'existing-inputs'
+      ? [`Add "${TOOLKIT_CONFIG_INPUT}" to targetDefaults["${target}"].inputs in nx.json.`]
+      : reason === 'run-commands-defaults' || reason === 'other-key'
+        ? lintInputsKeySnippet(keyed, target, keyedInputs)
+        : plugin !== undefined && ownTargets.length === 0
         ? lintDefaults.shape === 'list'
           ? lintInputsListSnippet(target)
           : lintDefaults.shape === 'other'
@@ -130,6 +185,7 @@ export function applyLintInputs(
     target,
     reason,
     ...(reason === 'own-targets' ? { ownTargets } : {}),
+    ...(reason === 'run-commands-defaults' || reason === 'other-key' ? { key: keyed } : {}),
     snippet,
     skipCache: fsdProjects.map((name) => `${input.runNx} ${target} ${name} --skip-nx-cache`),
   };
