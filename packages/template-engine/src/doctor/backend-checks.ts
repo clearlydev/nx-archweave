@@ -152,7 +152,7 @@ export function buildBackendChecks(root: string, projects?: DoctorProject[]): Do
     );
   } else {
     // dependency detection, root package.json only
-    let hasDependency = false;
+    let hasDependency: boolean;
     try {
       const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8')) as {
         dependencies?: Record<string, string>;
