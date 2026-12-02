@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "cli": "nx",
+  "id": "AddTailwind",
+  "title": "Add Tailwind CSS v4 to a React (Vite) or Next.js app, wired to the FSD layers",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The frontend app to add Tailwind to. Omitted: the workspace's one frontend app (or the one toolkit.config.json's frontends records); with more than one, the run is refused with the candidates listed"
+    },
+    "dryRun": {
+      "type": "boolean",
+      "default": false,
+      "description": "Print the report without writing anything"
+    }
+  }
+}
