@@ -258,7 +258,7 @@ function splitConcatenatedJson(stdout: string): unknown[] | null {
 
 /* The thin entrypoint: everything above is exercised by tests through an
  * injected exec; this guard only fires when invoked as the installed bin. */
-let invokedAsBin = false;
+let invokedAsBin: boolean;
 try {
   // npm/yarn expose the bin as a symlink named after the command, so argv[1]
   // must be realpath'd before comparing.

@@ -68,7 +68,7 @@ function projectList(root: string, projects?: DoctorProject[]): ListedProject[] 
   if (projects !== undefined) return projects.map((project) => ({ name: project.name, root: project.root, tags: project.tags }));
   const found: ListedProject[] = [];
   for (const folder of ['apps', 'libs']) {
-    let entries: string[] = [];
+    let entries: string[];
     try {
       entries = readdirSync(join(root, folder), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
