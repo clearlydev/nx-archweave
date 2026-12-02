@@ -4,6 +4,8 @@
 // shows which step it spends its time in.
 
 import { appendFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 export function createStepLog() {
   const names = [];
@@ -54,4 +56,15 @@ export function createStepLog() {
       }
     },
   };
+}
+
+/** The ESLint version installed in the workspace at `dir`, resolved the way the workspace's own
+ * tools resolve it, or why it couldn't be read. Nx picks the major when it scaffolds lint, so the
+ * e2e logs say which one each leg runs on. */
+export function workspaceEslintVersion(dir) {
+  try {
+    return createRequire(join(dir, 'package.json'))('eslint/package.json').version;
+  } catch (error) {
+    return `not found (${error.code ?? error.message})`;
+  }
 }

@@ -38,7 +38,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStepLog } from './e2e-steps.mjs';
+import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
@@ -214,6 +214,7 @@ for (const marker of [
 stepLog.record('create output markers');
 
 const demoDir = join(work, demo);
+console.log(`workspace eslint: ${workspaceEslintVersion(demoDir)}`);
 
 // 3'. the api is a webpack app. Neither @nx/express nor @nx/nest takes a bundler option: both
 // pick webpack themselves (24.0.1), while @nx/node's own default moved to tsc/rolldown in Nx 24.

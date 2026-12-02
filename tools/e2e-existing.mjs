@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStepLog } from './e2e-steps.mjs';
+import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv.slice(2).filter((a) => !a.startsWith('--frontend=') && !a.startsWith('--nx='));
@@ -110,6 +110,7 @@ run(
   { cwd: work, env: { ...process.env, ...gitIdentity } },
 );
 const demoDir = join(work, demo);
+console.log(`workspace eslint: ${workspaceEslintVersion(demoDir)}`);
 // The refusal check below assumes the workspace starts committed, so the plugin install is the
 // only change.
 const initialCommit = spawnSync('git', ['log', '--oneline', '-1'], { cwd: demoDir, encoding: 'utf-8' });
@@ -188,6 +189,9 @@ const write = (rel, text) => {
 };
 write('src/entities/device/index.ios.ts', 'export const device = 1;\n');
 write('src/features/e2e-probe/model/device.ts', "import { device } from '../../../entities/device';\nexport const probeDevice = device;\n");
+// Again just before the first lint: nothing between create-nx-workspace and here should install
+// ESLint, so the two lines match.
+console.log(`workspace eslint before lint: ${workspaceEslintVersion(demoDir)}`);
 const lint = () => run('fsd lint', 'pnpm', ['nx', 'lint', project, '--skip-nx-cache'], { cwd: demoDir }).output;
 const cleanLint = lint();
 if (cleanLint.includes('archweave/fsd-boundaries')) fail('fsd lint', 'a slice with only index.ios.ts was not taken as its public API', cleanLint);
