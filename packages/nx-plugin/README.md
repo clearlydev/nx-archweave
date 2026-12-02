@@ -76,7 +76,7 @@ pnpm nx g @clearlydev/nx-archweave:init --preset=quick-start --frontend=next --a
 | `add-review` | AI PR review workflow |
 | `add-backend` | Wires a backend app in |
 | `add-tailwind` | Tailwind CSS v4 for a React (Vite) or Next.js app |
-| `add-storybook` | Finishes an app's Nx Storybook setup for FSD |
+| `add-storybook` | Finishes an app's or a library's Nx Storybook setup for FSD |
 | `page` / `widget` / `feature` / `entity` / `shared` | Scaffold an FSD slice or segment |
 | `add-integration` | Previews a catalog plugin's install flow |
 | `install-integration` | Installs a catalog plugin (with `--apply`) |
@@ -105,7 +105,7 @@ A read-only diagnosis. `doctor` never writes. It checks:
 - review consistency
 - drift states
 - the Tailwind setup of each app `add-tailwind` recorded
-- the Storybook setup of each app `add-storybook` recorded
+- the Storybook setup of each app and library `add-storybook` recorded
 
 Options: `--liveIntegrations`, `--json`
 
@@ -178,9 +178,11 @@ Finishes Nx's Storybook setup (`@nx/storybook:configuration`, which runs first) 
 - for an app add-tailwind recorded, the preview imports the app's Tailwind stylesheet first
 - `--example`: a Button, its story and the `shared/ui` public API
 
-Without Nx's setup it writes nothing and lists the commands, including the pnpm 11 × Next.js core-js-pure step. The app is recorded in `toolkit.config.json` so `doctor` can check it. Libraries are not supported yet.
+Without Nx's setup it writes nothing and lists the commands, including the pnpm 11 × Next.js core-js-pure step. The app is recorded in `toolkit.config.json` so `doctor` can check it.
 
-Options: `--project`, `--example`, `--applyEslint`, `--dryRun`
+A React (Vite) library is taken when named with `--project` (its `.storybook/main` on `@storybook/react-vite`, or naming no framework; `@storybook/nextjs` is refused with the steps that switch it, any other framework is refused). `--tailwind` loads Tailwind in the library's Storybook (the Vite plugin in `viteFinal`, in the Vite config `viteConfigPath` names, or else in the library's one `vite.config`, a `.storybook/tailwind.css`, the preview import) and records it under `storybook.tailwind`; a rerun keeps those lines, so taking Tailwind out is by hand. `--example` is for apps.
+
+Options: `--project`, `--example`, `--tailwind`, `--applyEslint`, `--dryRun`
 
 ### `page` / `widget` / `feature` / `entity` / `shared`
 

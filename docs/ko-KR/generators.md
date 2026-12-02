@@ -74,7 +74,7 @@
 - nx-archweave가 만들지 않은 리뷰 워크플로, 두 공급자의 리뷰 워크플로가 함께 있는 경우, `packageManager`가 있는데 pnpm 버전을 고정한 경우
 - 0.2.2 이전에 생성된 리뷰 워크플로(error). AI 리뷰가 요약을 게시하지 않아도 `review` check가 통과해요(fail-open). `add-review --onConflict=overwrite`를 다시 실행하세요
 - `add-tailwind`가 기록한 앱(`tailwind.projects`)마다: Vite plugin이나 PostCSS 설정, 앱이 불러오는 스타일 파일의 `@import "tailwindcss"`(React + Vite는 모듈이 import하거나 `index.html`이 링크하는 스타일 파일이면 어느 것이든 인정해서, 손으로 붙인 Tailwind도 통과해요), 그 파일 안에 앱 밖에 있는 워크스페이스 라이브러리를 쓰면 그 라이브러리를 가리키는 `@source` 줄(`tailwind-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요. 앱이 쓰는 라이브러리는 `package.json`의 의존 목록으로만 찾기 때문에, tsconfig `paths`로만 연결된 라이브러리는 `@source` 밖에 있어도 검사하지 못해요
-- `add-storybook`이 기록한 앱(`storybook.projects`)마다: Nx의 `.storybook/main`, 소스 루트 전체에 닿는 stories 범위, 앱 ESLint 설정의 `eslint-plugin-storybook`과 `storybook-static` ignore, 그리고 `add-tailwind`도 기록한 앱이면 preview가 앱의 Tailwind 스타일 파일을 import하는지(`storybook-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요
+- `add-storybook`이 기록한 앱이나 라이브러리(`storybook.projects`)마다: Nx의 `.storybook/main`, 소스 루트 전체에 닿는 stories 범위, 프로젝트 ESLint 설정의 `eslint-plugin-storybook`과 `storybook-static` ignore, 그리고 `add-tailwind`도 기록한 앱이면 preview가 앱의 Tailwind 스타일 파일을 import하는지. 라이브러리는 `@storybook/react-vite`여야 하고, `storybook.tailwind`에 있으면 Storybook이 Vite 플러그인을 가져오는 곳(`viteFinal`, `viteConfigPath`가 가리키는 Vite 설정, 둘 다 없으면 라이브러리의 `vite.config` 하나)의 Tailwind Vite 플러그인, `../src`를 읽는 `.storybook/tailwind.css`, 그 파일을 import하는 preview도 봐요(`storybook-setup`). 기록된 프로젝트가 없어졌으면 warning을 내고 나머지는 계속 검사해요
 
 ### 배선
 
@@ -86,7 +86,7 @@
 | `add-review` | 자동 PR 리뷰 워크플로 설치 |
 | `add-backend` | 워크스페이스에 백엔드 앱 배선 |
 | `add-tailwind` | React(Vite)나 Next.js 앱에 Tailwind CSS v4 추가 |
-| `add-storybook` | 앱의 Nx Storybook 설정을 FSD에 맞게 마무리 |
+| `add-storybook` | 앱이나 라이브러리의 Nx Storybook 설정을 FSD에 맞게 마무리 |
 
 #### `add-fsd-lite`
 
@@ -153,10 +153,11 @@ React(Vite)나 Next.js 앱 하나에 Tailwind CSS v4를 붙여요.
 
 #### `add-storybook`
 
-React(Vite)나 Next.js 앱 하나에서 Nx가 해 둔 Storybook 설정을 FSD에 맞게 마무리해요. Nx의 설정이 먼저이고, add-storybook이 그 일을 다시 구현하지는 않아요.
+React(Vite)나 Next.js 앱 하나, 또는 React(Vite) 라이브러리 하나에서 Nx가 해 둔 Storybook 설정을 FSD에 맞게 마무리해요. Nx의 설정이 먼저이고, add-storybook이 그 일을 다시 구현하지는 않아요.
 
-- `--project` — 생략하면 유일한 프론트엔드 앱(`frontends`에 기록된 앱, 없으면 감지한 앱)
-- `--example` — 예시 Button, 그 스토리, `shared/ui` public API도 추가(기본값: 꺼짐)
+- `--project` — 생략하면 유일한 프론트엔드 앱(`frontends`에 기록된 앱, 없으면 감지한 앱). 라이브러리는 여기에 이름을 줄 때만 받아요
+- `--example` — 예시 Button, 그 스토리, `shared/ui` public API도 추가(앱 전용, 기본값: 꺼짐)
+- `--tailwind` — 라이브러리의 Storybook에서 Tailwind를 불러와요(기본값: 꺼짐. 앱은 `tailwind.projects`를 따라서, 앱에 주면 아무것도 쓰지 않고 리포트에 그렇게 적어요)
 - `--applyEslint` — ESLint 줄을 직접 써요(없으면 붙여 넣을 줄을 보여 줘요)
 - `--dryRun`
 
@@ -170,7 +171,14 @@ Nx 설정 뒤에 하는 일:
 - `--example`: `shared/ui/button/button.tsx`, CSF3 스토리(제목 `shared/ui/Button`), `shared/ui/index.ts`. 하나라도 이미 있으면 하나도 쓰지 않고 그 파일들을 리포트에 적어요.
 - 앱을 `toolkit.config.json`(`storybook.projects`)에 기록하고, doctor의 `storybook-setup`이 점검해요.
 
-파일마다 필요한 줄만 넣고, 모르는 모양은 고치지 않고 넣을 줄을 보여 주며, 두 번째 실행은 아무것도 바꾸지 않아요. Nx의 interaction tests는 Nx 기본값(켜짐)을 따르고, 그때 생기는 `test-storybook` 타깃은 `test`에 들어가지 않아요. 라이브러리는 아직 거절해요(다음 pull request에서 추가해요).
+파일마다 필요한 줄만 넣고, 모르는 모양은 고치지 않고 넣을 줄을 보여 주며, 두 번째 실행은 아무것도 바꾸지 않아요. Nx의 interaction tests는 Nx 기본값(켜짐)을 따르고, 그때 생기는 `test-storybook` 타깃은 `test`에 들어가지 않아요.
+
+라이브러리(`--project=<lib>`)는 백엔드가 아니고 `.storybook/main`의 framework가 `@storybook/react-vite`이거나 framework 이름이 아예 없을 때 받아요. `toolkit.config.json`의 `frontends`와는 상관없어요. `.storybook/main`이 없으면 `--uiFramework=@storybook/react-vite`로 Nx 설정을 하는 명령과 `--project`를 붙인 재실행 명령을 보여 줘요. 라이브러리에도 위의 스토리 범위와 ESLint 단계를 하고, 그 밖에:
+
+- 스토리 범위: Nx의 라이브러리 glob은 `src/lib/**`만 봐요. add-storybook이 `src/**`로 넓혀요.
+- `--tailwind`: 라이브러리의 Storybook이 Vite 플러그인을 가져오는 곳에서 `react()` 뒤에 `tailwindcss()`(와 그 import) — `.storybook/main`의 `viteFinal` plugins(번들러 없는 라이브러리의 Nx 설정), 또는 `.storybook/main`이 `viteConfigPath`로 가리키는 라이브러리 자체 Vite 설정(Vite로 빌드하는 라이브러리의 Nx 설정. Tailwind를 import하는 건 `.storybook/tailwind.css`뿐이라 라이브러리 빌드는 달라지지 않아요), 둘 다 없으면 Storybook이 기본으로 불러오는 라이브러리의 `vite.config` 하나. `vite.config`가 없거나 여러 개면 넣을 줄을 리포트에 적어요 — `@import "tailwindcss";`와 `@source "../src";`가 든 `.storybook/tailwind.css`, preview 맨 앞의 `./tailwind.css` import, 루트 devDependencies의 `tailwindcss`와 `@tailwindcss/vite`, 그리고 `storybook.tailwind` 기록. `--tailwind` 없이 다시 실행해도 이 줄들은 그대로 두고, 빠진 줄이 있으면 다시 넣어요. 라이브러리 Storybook에서 Tailwind를 빼려면 손으로 지워요: `viteFinal`이나 Vite 설정의 `tailwindcss()`와 그 import, `.storybook/tailwind.css`, preview의 `import './tailwind.css';`, `storybook.tailwind`의 그 라이브러리.
+- `@vitejs/plugin-react`: Next.js 워크스페이스에서 Nx의 라이브러리 설정은 `.storybook/main`에서 이 패키지를 import하지만 추가하지는 않아요. 어느 package.json에도 없으면 add-storybook이 `^5.2.0`을 넣어요(6.x는 Vite 8이 필요하고, 거기서 Nx는 Vite 6을 설치해요).
+- 다른 Storybook framework의 라이브러리는 거절해요. `@storybook/nextjs`는 이미 있는 `.storybook/` 위에 Nx 설정을 다시 돌리면 아무것도 바뀌지 않아서 리포트에 바꾸는 순서를 적어요: `.storybook/`에서 직접 고친 내용 옮겨 두기, `<lib>/.storybook/`와 `<lib>/tsconfig.storybook.json` 지우기, `nx g @nx/storybook:configuration <lib> --uiFramework=@storybook/react-vite`, Nx가 `<lib>/tsconfig.json`의 references에 한 번 더 넣는 `./tsconfig.storybook.json` 지우기(지우기 전에는 typecheck가 실패해요), 스토리 타입을 `@storybook/react-vite`에서 가져오기, add-storybook 다시 실행.
 
 ### 슬라이스
 
