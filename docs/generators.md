@@ -102,7 +102,7 @@ Writes nx-archweave's rules as one marked block into the file each AI host reads
 - `--teamRules`, `--locale`, `--dryRun`
 - `--overwriteBlock` — replace a block you edited by hand
 
-`add-agent-rules` creates the file, appends the block, or updates only the block. It never touches the text around the block. A block you edited is kept, and the report shows the difference.
+`add-agent-rules` creates the file, appends the block, or updates only the block. It never touches the text around the block. A block you edited is kept, and the report shows the difference. A `--hosts` or `--teamRules` you pass is recorded in `toolkit.config.json` (`aiHosts`, `agentRules.teamRules`) only when every file got this run's block: a kept edit or unplaceable markers leave the record as it was.
 
 #### `add-github-templates`
 
