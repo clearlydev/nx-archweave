@@ -198,8 +198,18 @@ describe('runDoctorChecks — a workspace init just set up has nothing to review
     mkdirSync(join(root, '.github'));
     writeFileSync(join(root, '.github', 'PULL_REQUEST_TEMPLATE.md'), '# PR');
     expect(status('github-templates')).toBe('warning');
-    writeFileSync(join(root, 'toolkit.config.json'), '{}');
+    // a file with only policy keys is not init's yet
+    writeFileSync(join(root, 'toolkit.config.json'), '{ "review": { "enabled": true } }');
+    expect(status('github-templates')).toBe('warning');
+    writeFileSync(join(root, 'toolkit.config.json'), '{ "preset": "solo" }');
     expect(status('github-templates')).toBe('pass');
+  });
+
+  it('toolkit.config.json without a recorded preset: found, but init has not set the workspace up', () => {
+    writeFileSync(join(root, 'toolkit.config.json'), '{ "aiHosts": ["codex"] }');
+    const check = runDoctorChecks(root).checks.find((c) => c.id === 'existing-config');
+    expect(check).toMatchObject({ status: 'pass', message: expect.stringContaining("init hasn't set this workspace up yet (no preset recorded)") });
+    expect(check?.message).not.toContain('managed by nx-archweave');
   });
 
   it('the integration manifest is nx-archweave\'s own record: never a warning', () => {
@@ -246,7 +256,7 @@ describe('runDoctorChecks — reads the projects it is given, not fixed paths', 
 
   it("warns when the FSD rule is wired without cwd (an editor or a root-level eslint would check nothing)", () => {
     const dir = workspace({
-      'toolkit.config.json': JSON.stringify({ frontend: 'next' }),
+      'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'next' }),
       'web/eslint.config.mjs': "import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';\nexport default [...fsdBoundaries({ severity: 'warn' })];\n",
     });
     try {

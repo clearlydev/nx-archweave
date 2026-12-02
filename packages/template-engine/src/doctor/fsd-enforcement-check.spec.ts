@@ -18,8 +18,8 @@ function workspace(files: Record<string, string>): string {
 describe('fsd-enforcement-applied', () => {
   it('passes as not applicable without toolkit.config.json, or with FSD off', () => {
     const unmanaged = workspace({ 'apps/web/eslint.config.mjs': PLAIN });
-    const off = workspace({ 'toolkit.config.json': JSON.stringify({ frontend: 'react-vite', fsd: { enabled: false } }), 'apps/web/eslint.config.mjs': PLAIN });
-    const backendOnly = workspace({ 'toolkit.config.json': JSON.stringify({ frontend: 'none' }) });
+    const off = workspace({ 'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'react-vite', fsd: { enabled: false } }), 'apps/web/eslint.config.mjs': PLAIN });
+    const backendOnly = workspace({ 'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'none' }) });
     try {
       expect(buildFsdEnforcementCheck(unmanaged).status).toBe('pass');
       expect(buildFsdEnforcementCheck(off).status).toBe('pass');
@@ -30,9 +30,9 @@ describe('fsd-enforcement-applied', () => {
   });
 
   it("passes with the app's config as evidence when it imports the rule — apps one grouping level deep and the root count too", () => {
-    const flat = workspace({ 'toolkit.config.json': JSON.stringify({ frontend: 'next' }), 'apps/web/eslint.config.mjs': APPLIED });
-    const grouped = workspace({ 'toolkit.config.json': JSON.stringify({ frontend: 'react-vite' }), 'apps/shop/web/eslint.config.mjs': APPLIED });
-    const standalone = workspace({ 'toolkit.config.json': JSON.stringify({ frontend: 'react-vite' }), 'eslint.config.mjs': APPLIED });
+    const flat = workspace({ 'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'next' }), 'apps/web/eslint.config.mjs': APPLIED });
+    const grouped = workspace({ 'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'react-vite' }), 'apps/shop/web/eslint.config.mjs': APPLIED });
+    const standalone = workspace({ 'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'react-vite' }), 'eslint.config.mjs': APPLIED });
     try {
       const check = buildFsdEnforcementCheck(flat);
       expect(check.status).toBe('pass');
@@ -46,13 +46,24 @@ describe('fsd-enforcement-applied', () => {
 
   it('warns, pointing at add-fsd-lite --applyEslint, when FSD is on but no config imports the rule (a commented-out import does not count)', () => {
     const root = workspace({
-      'toolkit.config.json': JSON.stringify({ frontend: 'react-vite' }),
+      'toolkit.config.json': JSON.stringify({ preset: 'solo', frontend: 'react-vite' }),
       'apps/web/eslint.config.mjs': "// import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';\nexport default [];\n",
     });
     try {
       const check = buildFsdEnforcementCheck(root);
       expect(check.status).toBe('warning');
       expect(check.suggestedAction).toContain('add-fsd-lite --applyEslint');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fsd-enforcement-applied — managed means init recorded a preset', () => {
+  it('a toolkit.config.json with only policy keys is not a toolkit-managed workspace, not "FSD is off"', () => {
+    const root = workspace({ 'toolkit.config.json': JSON.stringify({ review: { enabled: true } }), 'apps/web/eslint.config.mjs': PLAIN });
+    try {
+      expect(buildFsdEnforcementCheck(root)).toMatchObject({ status: 'pass', message: 'not a toolkit-managed workspace — nothing to verify' });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
