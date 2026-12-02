@@ -2,7 +2,7 @@ import type { Tree } from '@nx/devkit';
 import { applyAgentRulesBlock, composeAgentRules, readBoundaryTags, rulesFilesFor, validateAgentRules, type FsdPolicyNotes, type ModuleBoundaryTags } from '@nx-archweave/template-engine';
 import type { AddAgentRulesGeneratorSchema } from './schema.d.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
-import { readToolkitConfig, recordAiHosts, resolveAiHostsOption, resolveLocaleOption } from '../shared/toolkit-config-file.ts';
+import { readToolkitConfig, recordAiHosts, recordTeamRules, resolveAiHostsOption, resolveLocaleOption } from '../shared/toolkit-config-file.ts';
 import { renderAddAgentRulesReport, type AddAgentRulesReport, type AgentRuleFileResult } from './render.ts';
 import { renderLineDiff } from '../add-review/render.ts';
 import { resolveFsdPolicy } from '../../eslint/fsd-policy.ts';
@@ -48,9 +48,9 @@ function resolveFsdPolicyNotes(config: Record<string, unknown> | null): FsdPolic
 }
 
 export interface RunAddAgentRulesOptions {
-  /** Record explicitly passed --hosts in toolkit.config.json (default true). init passes
-   * false: it records aiHosts itself, together with its other preset choices. */
-  recordHosts?: boolean;
+  /** Record an explicitly passed --hosts and --teamRules in toolkit.config.json (default true).
+   * init passes false: it records both itself, together with its other preset choices. */
+  recordChoices?: boolean;
   /** Include the Frontend Structure (FSD) section. init passes what it knows; a standalone
    * run reads toolkit.config.json (see resolveFsdStructure). */
   fsdStructure?: boolean;
@@ -63,7 +63,7 @@ export interface RunAddAgentRulesOptions {
 export function runAddAgentRules(
   tree: Tree,
   options: AddAgentRulesGeneratorSchema,
-  { recordHosts = true, fsdStructure, moduleBoundaries }: RunAddAgentRulesOptions = {},
+  { recordChoices = true, fsdStructure, moduleBoundaries }: RunAddAgentRulesOptions = {},
 ): AddAgentRulesReport {
   // Nothing resolved from toolkit.config.json ever blocks a write — an unusable file is
   // treated as absent.
@@ -121,13 +121,16 @@ export function runAddAgentRules(
     }
   });
 
-  // An explicit --hosts is the user changing the workspace's hosts: record it, so a bare rerun
-  // (and doctor) see the new choice — but only once every file carries the block.
-  const explicit = options.hosts !== undefined && options.hosts.length > 0;
-  const allApplied = results.every((file) => file.action !== 'unrecognized');
-  const hostsRecord = explicit && recordHosts ? (allApplied ? recordAiHosts(tree, hosts, !dryRun) : 'not-applied') : 'not-requested';
+  // An explicit --hosts or --teamRules is the user changing that choice: record it, so a bare
+  // rerun (and doctor) see it — but only once every file carries this run's block. A block kept
+  // because the user edited it, or one whose markers couldn't be placed, doesn't.
+  const allApplied = results.every((file) => file.action !== 'unrecognized' && file.action !== 'user-modified');
+  const record = <T>(given: boolean, write: () => T): T | 'not-applied' | 'not-requested' =>
+    given && recordChoices ? (allApplied ? write() : 'not-applied') : 'not-requested';
+  const hostsRecord = record(options.hosts !== undefined && options.hosts.length > 0, () => recordAiHosts(tree, hosts, !dryRun));
+  const teamRulesRecord = record(options.teamRules !== undefined, () => recordTeamRules(tree, teamRules, !dryRun));
 
-  return { dryRun, locale, hosts, teamRules, files: results, hostsRecord };
+  return { dryRun, locale, hosts, teamRules, files: results, hostsRecord, teamRulesRecord };
 }
 
 export async function addAgentRulesGenerator(tree: Tree, options: AddAgentRulesGeneratorSchema): Promise<void> {

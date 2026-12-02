@@ -2,6 +2,9 @@ import type { ToolkitAiHost } from '@nx-archweave/shared';
 
 /** What happened to each rules file: only nx-archweave's
  * marked block is ever written — never the text around it. */
+/** What happened to an explicitly passed choice in toolkit.config.json. */
+export type ChoiceRecord = 'created' | 'updated' | 'unchanged' | 'unrecognized' | 'not-applied' | 'not-requested';
+
 export type AgentRuleFileAction = 'created' | 'appended' | 'updated' | 'unchanged' | 'unrecognized' | 'user-modified';
 
 export interface AgentRuleFileResult {
@@ -27,7 +30,9 @@ export interface AddAgentRulesReport {
   /** toolkit.config.json `aiHosts` after an explicit --hosts: written (created/updated),
    * already equal, an unusable file left alone, skipped because a file was not applied,
    * or no --hosts given. */
-  hostsRecord: 'created' | 'updated' | 'unchanged' | 'unrecognized' | 'not-applied' | 'not-requested';
+  hostsRecord: ChoiceRecord;
+  /** agentRules.teamRules, recorded under the same rule as aiHosts. */
+  teamRulesRecord: ChoiceRecord;
 }
 
 const ACTION_LINE: Record<AgentRuleFileAction, (result: AgentRuleFileResult) => string> = {
@@ -56,16 +61,18 @@ export function renderAddAgentRulesReport(report: AddAgentRulesReport): string {
     }
   }
 
-  const RECORD_LINE: Record<AddAgentRulesReport['hostsRecord'], string | null> = {
-    created: 'toolkit.config.json: aiHosts recorded (file created)',
-    updated: 'toolkit.config.json: aiHosts recorded',
-    unchanged: 'toolkit.config.json: aiHosts already recorded',
-    unrecognized: 'toolkit.config.json: not a JSON object — aiHosts not recorded (fix the file, then rerun)',
-    'not-applied': 'toolkit.config.json: aiHosts not recorded — a file above was not written',
-    'not-requested': null,
-  };
-  const recordLine = RECORD_LINE[report.hostsRecord];
-  if (recordLine !== null) lines.push(`  ${recordLine}`);
+  const recordLine = (field: string, outcome: ChoiceRecord): string | null =>
+    ({
+      created: `toolkit.config.json: ${field} recorded (file created)`,
+      updated: `toolkit.config.json: ${field} recorded`,
+      unchanged: `toolkit.config.json: ${field} already recorded`,
+      unrecognized: `toolkit.config.json: not a JSON object — ${field} not recorded (fix the file, then rerun)`,
+      'not-applied': `toolkit.config.json: ${field} not recorded — a block above was kept or not written`,
+      'not-requested': null,
+    })[outcome];
+  for (const line of [recordLine('aiHosts', report.hostsRecord), recordLine('agentRules.teamRules', report.teamRulesRecord)]) {
+    if (line !== null) lines.push(`  ${line}`);
+  }
 
   if (report.files.some((file) => file.action === 'unrecognized')) {
     lines.push('');
