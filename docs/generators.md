@@ -61,7 +61,7 @@ Runs read-only checks. It never writes anything.
 - review setup consistency
 - integration state
 
-It reads the workspace's projects from its Nx configuration, so a frontend at the workspace root or in `web/` is checked like one in `apps/web`. It also reports:
+It reads the workspace's projects from its Nx configuration, so a frontend at the workspace root or in `web/` is checked like one in `apps/web`. A workspace counts as set up by init when `toolkit.config.json` records a `preset`; a file with only other keys (written by `add-review`, `add-agent-rules` or by hand) doesn't. The FSD-like structure check scans every project except backends and e2e projects. A backend is told apart the way init tells it apart, by the name `api` or the backend tag (`scope:backend` by default), so a backend with another name and no tag is still scanned. It also reports:
 
 - the frontend app it found (or the candidates, with `--project`), its framework, and where its FSD layers live
 - the slice groups the FSD rule will see, and the test runner the slice generators will find
