@@ -61,7 +61,7 @@ describe('add-storybook — prerequisites', () => {
       project: '@a/web',
       commands: [
         'pnpm nx add @nx/storybook',
-        'pnpm nx g @nx/storybook:configuration @a/web --uiFramework=@storybook/react-vite --interactionTests=false',
+        'pnpm nx g @nx/storybook:configuration @a/web --uiFramework=@storybook/react-vite',
         'pnpm nx g @clearlydev/nx-archweave:add-storybook',
       ],
       coreJsPure: null,
@@ -82,7 +82,7 @@ describe('add-storybook — prerequisites', () => {
   it('the core-js-pure step only for pnpm 11 and Next.js', () => {
     const next11 = runAddStorybook(nextWorkspace({ main: false, packageManager: 'pnpm@11.1.0', lockfile: 'pnpm-lock.yaml' }), {});
     expect(next11.refusal).toMatchObject({
-      commands: expect.arrayContaining(['pnpm nx g @nx/storybook:configuration @a/web --uiFramework=@storybook/nextjs --interactionTests=false']),
+      commands: expect.arrayContaining(['pnpm nx g @nx/storybook:configuration @a/web --uiFramework=@storybook/nextjs']),
       coreJsPure: ["pnpm approve-builds '!core-js-pure'", 'pnpm install'],
     });
     const text = renderAddStorybookReport(next11);
@@ -132,5 +132,187 @@ describe('add-storybook — which app', () => {
     expect(
       renderAddStorybookReport({ ...runAddStorybook(viteWorkspace(), { dryRun: true }), refusal: { reason: 'unsupported-framework', project: '@a/m', framework: 'expo' } }),
     ).toContain('add-storybook supports React (Vite) and Next.js apps');
+  });
+});
+
+/** Nx 24's React + Vite app ESLint config after add-fsd-lite --applyEslint. */
+const FSD_ESLINT = [
+  "import nx from '@nx/eslint-plugin';",
+  "import baseConfig from '../../eslint.config.mjs';",
+  "import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';",
+  '',
+  'const eslintConfig = [',
+  "    ...nx.configs['flat/react'],",
+  '    ...baseConfig,',
+  "  ...fsdBoundaries({ severity: 'warn', cwd: import.meta.dirname, root: 'src' }),",
+  '];',
+  '',
+  'export default eslintConfig;',
+  '',
+].join('\n');
+
+const read = (tree: Tree, path: string) => tree.read(path, 'utf-8');
+const outcomes = (report: ReturnType<typeof runAddStorybook>) => Object.fromEntries(report.steps.map((step) => [step.file, step.outcome]));
+const devDependencies = (tree: Tree) => (JSON.parse(read(tree, 'package.json') ?? '{}') as { devDependencies?: Record<string, string> }).devDependencies ?? {};
+const withEslint = (tree: Tree): Tree => {
+  tree.write('apps/web/eslint.config.mjs', FSD_ESLINT);
+  return tree;
+};
+const withTailwindRecord = (tree: Tree): Tree => {
+  tree.write('toolkit.config.json', JSON.stringify({ tailwind: { projects: ['@a/web'] } }, null, 2) + '\n');
+  return tree;
+};
+
+describe('add-storybook — React (Vite)', () => {
+  it('wires the Nx 24 app: stories under src, ESLint lines reported, the plugin and the record', () => {
+    const tree = withEslint(viteWorkspace({ packageManager: 'pnpm@11.1.0', lockfile: 'pnpm-lock.yaml' }));
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/main.ts')).toContain("'../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'");
+    expect(read(tree, 'apps/web/eslint.config.mjs')).toBe(FSD_ESLINT);
+    expect(outcomes(report)).toEqual({ 'apps/web/.storybook/main.ts': 'applied', 'apps/web/eslint.config.mjs': 'not-wired' });
+    expect(devDependencies(tree)['eslint-plugin-storybook']).toBe('^10.6.2');
+    expect(report).toMatchObject({ dependencies: 'added', added: ['eslint-plugin-storybook'], record: 'created', installCommand: 'pnpm install', example: null });
+    expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/web'] } });
+    const text = renderAddStorybookReport(report);
+    expect(text).toContain("    import storybook from 'eslint-plugin-storybook';");
+    expect(text).toContain("    { ignores: ['storybook-static'] },");
+    expect(text).toContain("ESLint doesn't read .gitignore");
+    expect(text).toContain('--applyEslint');
+  });
+
+  it('--applyEslint writes the three lines after the FSD entry', () => {
+    const tree = withEslint(viteWorkspace());
+    const report = runAddStorybook(tree, { applyEslint: true });
+    const config = read(tree, 'apps/web/eslint.config.mjs') ?? '';
+    expect(config).toContain("import storybook from 'eslint-plugin-storybook';");
+    expect(config.indexOf('fsdBoundaries({')).toBeLessThan(config.indexOf("{ ignores: ['storybook-static'] },"));
+    expect(config).toContain("...storybook.configs['flat/recommended'],");
+    expect(outcomes(report)['apps/web/eslint.config.mjs']).toBe('applied');
+  });
+
+  it('an unknown ESLint config shape is left alone with the lines to add', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/eslint.config.mjs', 'module.exports = [];\n');
+    const report = runAddStorybook(tree, { applyEslint: true });
+    expect(read(tree, 'apps/web/eslint.config.mjs')).toBe('module.exports = [];\n');
+    expect(report.steps.find((step) => step.file === 'apps/web/eslint.config.mjs')).toMatchObject({ outcome: 'not-wired', reason: 'unknown-eslint-config' });
+  });
+
+  it('a stories glob it does not know is reported, the file left alone', () => {
+    const tree = viteWorkspace();
+    const main = (read(tree, 'apps/web/.storybook/main.ts') ?? '').replace("'../src/app/**/", "'../src/features/**/");
+    tree.write('apps/web/.storybook/main.ts', main);
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/main.ts')).toBe(main);
+    expect(report.steps.find((step) => step.file === 'apps/web/.storybook/main.ts')).toMatchObject({ outcome: 'not-wired', reason: 'narrow-stories-glob' });
+  });
+
+  it('preview imports the stylesheet the app loads Tailwind from', () => {
+    const tree = withTailwindRecord(viteWorkspace());
+    tree.write('apps/web/index.html', '<link rel="stylesheet" href="/src/styles.css" />\n');
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss";\n');
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/styles.css';\n");
+    expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBe('applied');
+  });
+
+  it('the app layer stylesheet when Tailwind was added by add-tailwind', () => {
+    const tree = withTailwindRecord(viteWorkspace());
+    runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/styles/index.css';\n");
+  });
+
+  it('no Tailwind record: the preview is left alone', () => {
+    const tree = viteWorkspace();
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe('');
+    expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBeUndefined();
+  });
+
+  it('a preview with code is reported with the line to add', () => {
+    const tree = withTailwindRecord(viteWorkspace());
+    tree.write('apps/web/.storybook/preview.ts', 'const preview = {};\nexport default preview;\n');
+    const report = runAddStorybook(tree, {});
+    expect(report.steps.find((step) => step.file === 'apps/web/.storybook/preview.ts')).toMatchObject({
+      outcome: 'not-wired',
+      reason: 'preview-has-code',
+      lines: ["import '../src/app/styles/index.css';"],
+    });
+  });
+
+  it('eslint-plugin-storybook follows the storybook range, and is not added again when declared', () => {
+    const tree = viteWorkspace();
+    tree.write('package.json', (read(tree, 'package.json') ?? '').replace('"storybook": "^10.6.2"', '"storybook": "~10.7.0"'));
+    runAddStorybook(tree, {});
+    expect(devDependencies(tree)['eslint-plugin-storybook']).toBe('~10.7.0');
+    const again = runAddStorybook(tree, {});
+    expect(again.dependencies).toBe('present');
+  });
+
+  it('--example creates the button, its story and the shared/ui public API', () => {
+    const tree = viteWorkspace();
+    const report = runAddStorybook(tree, { example: true });
+    expect(report.example).toEqual({
+      outcome: 'created',
+      files: ['apps/web/src/shared/ui/button/button.stories.tsx', 'apps/web/src/shared/ui/button/button.tsx', 'apps/web/src/shared/ui/index.ts'],
+    });
+    expect(read(tree, 'apps/web/src/shared/ui/index.ts')).toBe("export { Button } from './button/button';\n");
+    expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("from '@storybook/react-vite'");
+    expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("title: 'shared/ui/Button'");
+  });
+
+  it('--example skips every file when one of them exists', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/shared/ui/index.ts', "export * from './input';\n");
+    const report = runAddStorybook(tree, { example: true });
+    expect(report.example).toEqual({ outcome: 'skipped', existing: ['apps/web/src/shared/ui/index.ts'] });
+    expect(tree.exists('apps/web/src/shared/ui/button/button.tsx')).toBe(false);
+    expect(read(tree, 'apps/web/src/shared/ui/index.ts')).toBe("export * from './input';\n");
+    expect(renderAddStorybookReport(report)).toContain('apps/web/src/shared/ui/index.ts');
+  });
+
+  it('a second run changes nothing', () => {
+    const tree = withTailwindRecord(withEslint(viteWorkspace()));
+    runAddStorybook(tree, { applyEslint: true, example: true });
+    const before = tree.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const again = runAddStorybook(tree, { applyEslint: true });
+    expect(tree.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+    expect(new Set(again.steps.map((step) => step.outcome))).toEqual(new Set(['already-applied']));
+    expect(again).toMatchObject({ dependencies: 'present', record: 'unchanged' });
+  });
+
+  it('a dry run writes nothing and reports what the real run does', () => {
+    const dry = withTailwindRecord(withEslint(viteWorkspace()));
+    const before = dry.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const dryReport = runAddStorybook(dry, { dryRun: true, applyEslint: true, example: true });
+    expect(dry.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+    const real = runAddStorybook(withTailwindRecord(withEslint(viteWorkspace())), { applyEslint: true, example: true });
+    const body = (text: string) => text.split('\n').filter((line) => !line.includes('dry-run'));
+    expect(body(renderAddStorybookReport(dryReport))).toEqual(body(renderAddStorybookReport(real)));
+  });
+
+  it('the same project twice is recorded once', () => {
+    const tree = viteWorkspace();
+    runAddStorybook(tree, {});
+    runAddStorybook(tree, {});
+    expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/web'] } });
+  });
+
+  it('a toolkit.config.json that is not a JSON object is not rewritten and the report says so', () => {
+    const tree = viteWorkspace();
+    tree.write('toolkit.config.json', '[]\n');
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'toolkit.config.json')).toBe('[]\n');
+    expect(renderAddStorybookReport(report)).toContain('not recorded');
+  });
+});
+
+describe('add-storybook — Next.js', () => {
+  it("keeps Nx's stories glob and imports the root layout's stylesheet in the preview", () => {
+    const tree = withTailwindRecord(nextWorkspace());
+    const report = runAddStorybook(tree, { example: true });
+    expect(outcomes(report)['apps/web/.storybook/main.ts']).toBe('already-applied');
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/global.css';\n");
+    expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("from '@storybook/nextjs'");
   });
 });
