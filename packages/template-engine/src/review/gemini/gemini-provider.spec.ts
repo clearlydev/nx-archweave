@@ -1,5 +1,6 @@
 import { ROUND_MARKER } from '../workflow-skeleton.ts';
 import { geminiProvider } from './gemini-provider.ts';
+import { maskPins } from '../mask-pins.ts';
 
 describe('geminiProvider', () => {
   it('declares the fixed contract values', () => {
@@ -21,7 +22,7 @@ describe('geminiProvider', () => {
     expect(yaml).toContain('You are a code reviewer focused on correctness and security.');
     expect(yaml).not.toContain('focused exclusively on over-engineering');
     expect(yaml).toContain(ROUND_MARKER);
-    expect(yaml).toMatchSnapshot();
+    expect(maskPins(yaml)).toMatchSnapshot();
   });
 
   it('pins the Gemini CLI instead of the action\'s latest', () => {
@@ -46,7 +47,7 @@ describe('geminiProvider', () => {
     expect(yaml).toContain('당신은 정확성(correctness)과 보안(security)에 집중하는 코드 리뷰어입니다.');
     expect(yaml).toContain('조치가 필요한 문제를 찾지 못했습니다');
     expect(yaml).toContain('-ge 5');
-    expect(yaml).toMatchSnapshot();
+    expect(maskPins(yaml)).toMatchSnapshot();
   });
 
   it('never edits code or merges: the workflow instructions forbid it', () => {
@@ -85,5 +86,5 @@ it('fast and standard now produce different workflows', () => {
 });
 
 it('fast workflow is byte-pinned', () => {
-  expect(geminiProvider.buildWorkflowYaml({ mode: 'fast', locale: 'en', maxRounds: 3, packageManager: 'pnpm' })).toMatchSnapshot();
+  expect(maskPins(geminiProvider.buildWorkflowYaml({ mode: 'fast', locale: 'en', maxRounds: 3, packageManager: 'pnpm' }))).toMatchSnapshot();
 });

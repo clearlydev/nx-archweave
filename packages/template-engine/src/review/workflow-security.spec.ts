@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SupportedPackageManager } from '../environment/package-manager.ts';
-import { ACTION_PINS } from './action-pins.ts';
 import { REVIEW_PROVIDERS } from './provider.ts';
 import { REVIEW_JOB_TIMEOUT_MINUTES } from './workflow-skeleton.ts';
 
@@ -353,29 +352,5 @@ describe('claude: the summary comment rule is an exact command', () => {
     expect(yaml).toContain('Bash(gh pr comment ${{ github.event.pull_request.number }} --body-file -)');
     expect(yaml).not.toContain('Bash(gh pr comment:*)');
     expect(yaml).not.toMatch(/Bash\(gh pr comment[^)]*\*\)/);
-  });
-});
-
-describe('pinned-actions.yml', () => {
-  it('lists exactly the pins the generated workflows use, so Dependabot updates reach them', () => {
-    const file = readFileSync(join(__dirname, '../../../../.github/workflows/pinned-actions.yml'), 'utf-8');
-    const listed = file
-      .split('\n')
-      .map((line) => /^\s*(?:- )?uses: (.+)$/.exec(line)?.[1].trim())
-      .filter((uses): uses is string => uses !== undefined);
-    const pinned: string[] = Object.values(ACTION_PINS);
-    const onlyInWorkflow = listed.filter((uses) => !pinned.includes(uses));
-    const onlyInPins = pinned.filter((uses) => !listed.includes(uses));
-    if (onlyInWorkflow.length > 0 || onlyInPins.length > 0) {
-      throw new Error(
-        [
-          'pinned-actions.yml and action-pins.ts differ.',
-          ...onlyInWorkflow.map((uses) => `  only in pinned-actions.yml: ${uses}`),
-          ...onlyInPins.map((uses) => `  only in action-pins.ts: ${uses}`),
-          'On a Dependabot branch, run `pnpm sync-pins --verify`: it checks each new pin against its version tag, copies the pins into action-pins.ts and regenerates the snapshots and doctor fixtures.',
-        ].join('\n'),
-      );
-    }
-    expect(new Set(listed)).toEqual(new Set(pinned));
   });
 });

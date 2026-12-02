@@ -81,7 +81,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -100,7 +100,7 @@ jobs:
       - name: Run Gemini review
         id: gemini-review
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
+        uses: google-github-actions/run-gemini-cli@<pinned-sha> # <pinned-version>
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
         with:
@@ -254,7 +254,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -271,13 +271,13 @@ jobs:
 
       - name: Set up pnpm
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@<pinned-sha> # <pinned-version>
         with:
           version: \${{ steps.pnpm-version.outputs.version }}
 
       - name: Set up Node
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@<pinned-sha> # <pinned-version>
         with:
           node-version: 22
           check-latest: true
@@ -452,7 +452,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -471,7 +471,7 @@ jobs:
       - name: Run Gemini review
         id: gemini-review
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
+        uses: google-github-actions/run-gemini-cli@<pinned-sha> # <pinned-version>
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
         with:
@@ -647,7 +647,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -664,13 +664,13 @@ jobs:
 
       - name: Set up pnpm
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@<pinned-sha> # <pinned-version>
         with:
           version: \${{ steps.pnpm-version.outputs.version }}
 
       - name: Set up Node
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@<pinned-sha> # <pinned-version>
         with:
           node-version: 22
           check-latest: true
@@ -845,7 +845,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -864,7 +864,7 @@ jobs:
       - name: Run Gemini review
         id: gemini-review
         if: steps.secret-gate.outputs.enabled == 'true' && steps.round-gate.outputs.allowed == 'true'
-        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
+        uses: google-github-actions/run-gemini-cli@<pinned-sha> # <pinned-version>
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
         with:
@@ -1018,7 +1018,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@<pinned-sha> # <pinned-version>
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -1035,13 +1035,13 @@ jobs:
 
       - name: Set up pnpm
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@<pinned-sha> # <pinned-version>
         with:
           version: \${{ steps.pnpm-version.outputs.version }}
 
       - name: Set up Node
         if: steps.ai-review-result.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@<pinned-sha> # <pinned-version>
         with:
           node-version: 22
           check-latest: true
