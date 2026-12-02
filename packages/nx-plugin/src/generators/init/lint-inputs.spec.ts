@@ -266,6 +266,15 @@ describe('runInit — lint inputs follow the targetDefaults key Nx applies to th
     expect(renderInitReport(report)).toContain('targetDefaults["nx:run-commands"]');
   });
 
+  it('the report says the other key comes first once: the reason line no longer repeats the snippet', () => {
+    const runCommands = renderInitReport(runInit(withDefaults({ 'nx:run-commands': { parallelism: true } }), { preset: 'solo', frontend: 'react-vite' }, CLEAN));
+    expect(runCommands).toContain('Not written — targetDefaults["nx:run-commands"] decides the lint targets\' inputs (below).');
+    expect(runCommands.match(/comes before targetDefaults\.lint/g)).toHaveLength(1);
+    const glob = renderInitReport(runInit(withDefaults({ 'l*': { inputs: ['default'] } }, undefined, false), { preset: 'solo', frontend: 'react-vite' }, CLEAN));
+    expect(glob).toContain('Not written — a glob key in targetDefaults decides the lint targets\' inputs (below).');
+    expect(glob.match(/comes before targetDefaults\.lint/g)).toHaveLength(1);
+  });
+
   it('a nx:run-commands key whose entries pick no lint target still keeps init from writing', () => {
     const tree = withDefaults({ 'nx:run-commands': [{ filter: { projects: ['api'] }, cache: true }] });
     const before = tree.read('nx.json', 'utf-8');

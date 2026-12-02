@@ -85,10 +85,21 @@ describe('0.5.3 migration — toolkit.config.json among the inputs of the lint t
   });
 
   describe('next steps: nx migrate prints each as its own bullet, so no sentence is split across two', () => {
+    it('says that the other key comes first once, in the snippet, not again in the reason', async () => {
+      for (const defaults of [{ 'nx:run-commands': { cache: true } }, { 'l*': { inputs: ['default'] } }]) {
+        const tree = workspace((config) => {
+          if ('l*' in defaults) delete config.targetDefaults['lint'];
+          Object.assign(config.targetDefaults, defaults);
+        });
+        const steps = (await addToolkitConfigLintInput(tree)).join('\n');
+        expect(steps.match(/comes before targetDefaults\.lint/g)).toHaveLength(1);
+      }
+    });
+
     it('with an nx:run-commands key: the reason, then the snippet lines, then the check command', async () => {
       const tree = workspace((config) => (config.targetDefaults['nx:run-commands'] = { cache: true }));
       expect(await addToolkitConfigLintInput(tree)).toEqual([
-        'toolkit.config.json is not among lint\'s inputs, so Nx can replay a cached lint result after a change to the fsd policy. Not written — targetDefaults["nx:run-commands"] comes before targetDefaults.lint for the inferred lint targets.',
+        'toolkit.config.json is not among lint\'s inputs, so Nx can replay a cached lint result after a change to the fsd policy. Not written — targetDefaults["nx:run-commands"] decides the lint targets\' inputs (below).',
         'targetDefaults["nx:run-commands"] in nx.json is the entry Nx applies to the lint target (it comes before targetDefaults.lint, and Nx applies one entry only). Add the input there:',
         '  "inputs": ["...", "{workspaceRoot}/toolkit.config.json"] (Nx 23+)',
         expect.stringMatching(/^Or, after changing the fsd policy, check with: .*lint web --skip-nx-cache$/),
@@ -114,9 +125,9 @@ describe('0.5.3 migration — toolkit.config.json among the inputs of the lint t
       ['no-plugin', '@nx/eslint/plugin not registered', plugins([]), '@nx/eslint/plugin is not registered'],
       ['several-plugins', '@nx/eslint/plugin registered twice', plugins([{ ...plugin, include: ['apps/**'] }, { ...plugin, include: ['libs/**'] }]), 'registered more than once'],
       ['own-targets', 'a project writing its own lint target', (tree) => tree.write('apps/api/project.json', JSON.stringify({ name: 'api', targets: { lint: { executor: '@nx/eslint:lint' } } })), 'write their own lint target'],
-      ['run-commands-defaults', 'an nx:run-commands key with inputs', defaults({ 'nx:run-commands': { inputs: ['default'] } }), 'targetDefaults["nx:run-commands"] comes before targetDefaults.lint'],
-      ['other-key', 'a glob key that wins', defaults({ 'l*': { inputs: ['default'] } }, ['lint']), 'targetDefaults["l*"] is the entry Nx applies'],
-      ['other-key', 'a glob key this reading cannot match', defaults({ '+(lint|test)': { inputs: ['default'] } }, ['lint']), 'targetDefaults["+(lint|test)"] is the entry Nx applies'],
+      ['run-commands-defaults', 'an nx:run-commands key with inputs', defaults({ 'nx:run-commands': { inputs: ['default'] } }), 'targetDefaults["nx:run-commands"] decides the lint targets\' inputs (below)'],
+      ['other-key', 'a glob key that wins', defaults({ 'l*': { inputs: ['default'] } }, ['lint']), 'a glob key in targetDefaults decides the lint targets\' inputs (below)'],
+      ['other-key', 'a glob key this reading cannot match', defaults({ '+(lint|test)': { inputs: ['default'] } }, ['lint']), 'a glob key in targetDefaults decides the lint targets\' inputs (below)'],
       ['list-defaults', 'a list of entries for lint', defaults({ lint: [{ filter: { projects: ['web'] }, cache: true }] }), 'is a list of entries'],
       ['list-defaults', 'a list whose filter this reading cannot match', defaults({ lint: [{ filter: { projects: ['@(web|api)'] }, cache: true }] }), 'is a list of entries'],
       ['unreadable-defaults', 'a lint value that is neither an object nor a list', defaults({ lint: 'eslint' }), 'neither an object nor a list'],
