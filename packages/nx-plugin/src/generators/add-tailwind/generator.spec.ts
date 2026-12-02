@@ -118,6 +118,70 @@ describe('add-tailwind — React (Vite)', () => {
     expect(report.record).toBe('created');
   });
 
+  it('Tailwind already loaded from the stylesheet index.html links: that file gets the @source, nothing new is created', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss";\nbody { margin: 0; }\n');
+    const report = runAddTailwind(tree, {});
+    expect(tree.exists('apps/web/src/app/styles/index.css')).toBe(false);
+    expect(read(tree, 'apps/web/src/app/app.tsx')).toBe(NX24_APP);
+    expect(read(tree, 'apps/web/src/styles.css')).toBe('@import "tailwindcss";\n@source "../../../libs";\nbody { margin: 0; }\n');
+    expect(outcomes(report)).toEqual({ 'apps/web/vite.config.mts': 'applied', 'apps/web/src/styles.css': 'applied' });
+    expect(devDependencies(tree)).toMatchObject({ tailwindcss: '^4.3.5', '@tailwindcss/vite': '^4.3.5' });
+    expect(report.record).toBe('created');
+    expect(renderAddTailwindReport(report)).toContain('The app already imports Tailwind from apps/web/src/styles.css, so that file was used');
+  });
+
+  it('Tailwind already loaded from a stylesheet a module imports: that file is used', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/main.tsx', "import './tailwind.css';\nimport App from './app/app';\n");
+    tree.write('apps/web/src/tailwind.css', '@import "tailwindcss";\n');
+    const report = runAddTailwind(tree, {});
+    expect(tree.exists('apps/web/src/app/styles/index.css')).toBe(false);
+    expect(read(tree, 'apps/web/src/app/app.tsx')).toBe(NX24_APP);
+    expect(read(tree, 'apps/web/src/tailwind.css')).toBe('@import "tailwindcss";\n@source "../../../libs";\n');
+    expect(outcomes(report)['apps/web/src/tailwind.css']).toBe('applied');
+  });
+
+  it('the app-layer stylesheet already loaded from another module: app.tsx is left alone', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/main.tsx', "import './app/styles/index.css';\nimport App from './app/app';\n");
+    tree.write('apps/web/src/app/styles/index.css', 'body {}\n');
+    const report = runAddTailwind(tree, {});
+    expect(read(tree, 'apps/web/src/app/app.tsx')).toBe(NX24_APP);
+    expect(read(tree, 'apps/web/src/app/styles/index.css')).toBe('@import "tailwindcss";\n@source "../../../../../libs";\nbody {}\n');
+    expect(outcomes(report)).toEqual({ 'apps/web/vite.config.mts': 'applied', 'apps/web/src/app/styles/index.css': 'applied' });
+  });
+
+  it('dependencies the app declares in its own package.json are not added again at the root', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/package.json', JSON.stringify({ name: '@a/web', devDependencies: { tailwindcss: '^4.1.0', '@tailwindcss/vite': '^4.1.0' } }));
+    const rootBefore = read(tree, 'package.json');
+    const report = runAddTailwind(tree, {});
+    expect(report.dependencies).toBe('present');
+    expect(read(tree, 'package.json')).toBe(rootBefore);
+    expect(report.installCommand).toBeNull();
+  });
+
+  it("Tailwind's split imports (no Preflight) in a linked stylesheet: that file is used, no full import is added", () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n');
+    runAddTailwind(tree, {});
+    expect(tree.exists('apps/web/src/app/styles/index.css')).toBe(false);
+    expect(read(tree, 'apps/web/src/styles.css')).not.toContain('@import "tailwindcss";');
+  });
+
+  it('Tailwind already loaded by hand: a second run changes nothing', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss";\n');
+    runAddTailwind(tree, {});
+    const before = tree.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const again = runAddTailwind(tree, {});
+    expect(tree.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+    expect(new Set(again.steps.map((step) => step.outcome))).toEqual(new Set(['already-applied']));
+    expect(again.dependencies).toBe('present');
+    expect(again.record).toBe('unchanged');
+  });
+
   it('workspaceLayout.libsDir is followed', () => {
     const tree = viteWorkspace();
     tree.write('nx.json', JSON.stringify({ workspaceLayout: { libsDir: 'packages' } }));
@@ -159,6 +223,19 @@ describe('add-tailwind — Next.js', () => {
     const report = runAddTailwind(tree, {});
     expect(report.steps.find((s) => s.file === 'apps/web/src/app/layout.tsx')).toMatchObject({ outcome: 'not-wired', reason: 'several-css-imports' });
     expect(read(tree, 'apps/web/src/app/global.css')).toBe('html { color: black; }\n');
+  });
+
+  it('the lines left to the user are only lines to add; where they go is said apart', () => {
+    const tree = nextWorkspace();
+    tree.write('apps/web/src/app/layout.tsx', `import './reset.css';\n${LAYOUT}`);
+    const report = runAddTailwind(tree, {});
+    expect(report.steps.find((s) => s.file === 'apps/web/src/app/layout.tsx')).toMatchObject({
+      lines: ['@import "tailwindcss";', '@source "../../../../libs";'],
+      target: 'the stylesheet the root layout imports',
+    });
+    const text = renderAddTailwindReport(report);
+    expect(text).toContain('Add these lines to the stylesheet the root layout imports:\n    @import "tailwindcss";\n    @source "../../../../libs";');
+    expect(text).not.toContain('(in the stylesheet');
   });
 });
 
@@ -296,5 +373,11 @@ describe('tailwindStylesheet', () => {
     const noLayout = nextWorkspace();
     noLayout.delete('apps/web/src/app/layout.tsx');
     expect(tailwindStylesheet(noLayout, { root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'next' })).toBeNull();
+  });
+
+  it('is the stylesheet a React + Vite app already loads Tailwind from, when one does', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss";\n');
+    expect(tailwindStylesheet(tree, { root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'react-vite' })).toBe('apps/web/src/styles.css');
   });
 });

@@ -74,7 +74,9 @@ export function prependStylesheetImport(moduleText: string, spec: string): EditR
 }
 
 /** `@import "tailwindcss"` with either quote and any trailing arguments (`source(…)`, `prefix(…)`). */
-const TAILWIND_IMPORT = /^@import\s+['"]tailwindcss['"][^;\r\n]*;?[ \t]*\r?$/m;
+/** `@import "tailwindcss"`, or one of its parts (`tailwindcss/utilities.css` …), which is how an
+ * app leaves Preflight out. */
+const TAILWIND_IMPORT = /^@import\s+['"]tailwindcss(?:\/[^'"]+)?['"][^;\r\n]*;?[ \t]*\r?$/m;
 
 /**
  * Makes the stylesheet load Tailwind and scan `sourceLine`'s path: the import goes first (after
@@ -83,7 +85,8 @@ const TAILWIND_IMPORT = /^@import\s+['"]tailwindcss['"][^;\r\n]*;?[ \t]*\r?$/m;
  */
 export function ensureTailwindCss(cssText: string, sourceLine: string): EditResult {
   const eol = eolOf(cssText);
-  const hasSource = cssText.split(/\r?\n/).some((line) => line.trim() === sourceLine);
+  const wanted = tailwindSourcePaths(sourceLine)[0];
+  const hasSource = tailwindSourcePaths(cssText).includes(wanted);
   const existing = TAILWIND_IMPORT.exec(cssText);
   if (existing !== null && hasSource) return { status: 'already-applied' };
   if (existing !== null) {
@@ -122,5 +125,5 @@ export function hasTailwindImport(cssText: string): boolean {
 /** The paths `@source` lines add to Tailwind's scan, as written (relative to the stylesheet).
  * `@source not …` lines exclude paths and don't count. */
 export function tailwindSourcePaths(cssText: string): string[] {
-  return [...cssText.matchAll(/^@source\s+['"]([^'"]+)['"]/gm)].map((match) => match[1]);
+  return [...cssText.matchAll(/^[ \t]*@source\s+['"]([^'"]+)['"]/gm)].map((match) => match[1]);
 }

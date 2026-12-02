@@ -131,6 +131,22 @@ describe('ensureTailwindCss', () => {
     expect(withSource).toEqual({ status: 'applied', text: `@import "tailwindcss" source("../src");\n${SOURCE}\n` });
   });
 
+  it("Tailwind's split imports (Preflight left out) count as loading Tailwind: no full import is added", () => {
+    const split = '@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities);\n';
+    expect(hasTailwindImport(split)).toBe(true);
+    expect(ensureTailwindCss(split, SOURCE)).toEqual({
+      status: 'applied',
+      text: `@import "tailwindcss/theme.css" layer(theme);\n${SOURCE}\n@import "tailwindcss/utilities.css" layer(utilities);\n`,
+    });
+    expect(hasTailwindImport('@import "tailwindcss-animate";\n')).toBe(false);
+  });
+
+  it('an @source for the same path, written another way, is already there', () => {
+    expect(ensureTailwindCss(`@import "tailwindcss";\n@source '../../../../../libs';\n`, SOURCE)).toEqual({ status: 'already-applied' });
+    expect(ensureTailwindCss(`@import "tailwindcss";\n@source "../../../../../libs"\n`, SOURCE)).toEqual({ status: 'already-applied' });
+    expect(ensureTailwindCss(`@import "tailwindcss";\n@source not "../../../../../libs";\n`, SOURCE).status).toBe('applied');
+  });
+
   it('keeps @charset first: the import goes right after it', () => {
     expect(ensureTailwindCss('@charset "UTF-8";\nbody {}\n', SOURCE)).toEqual({
       status: 'applied',

@@ -3,14 +3,12 @@ import { join, posix } from 'node:path';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import { tailwindSourceLine } from '@nx-archweave/templates';
 import { detectFramework } from '../frameworks/profiles.ts';
+import { loadedViteStylesheets, viteAppLayerStylesheet, viteTailwindEntry, type StylesheetFiles } from '../tailwind/loaded-stylesheets.ts';
 import { hasTailwindImport, layoutStylesheet, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
 import type { DoctorProject } from './doctor-projects.ts';
 
 const VITE_CONFIGS = ['vite.config.mts', 'vite.config.ts', 'vite.config.mjs', 'vite.config.js', 'vite.config.cts', 'vite.config.cjs'];
 const POSTCSS_CONFIGS = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs', 'postcss.config.ts', 'postcss.config.mts', 'postcss.config.json'];
-const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
-/** Enough files to find the import, few enough to stay quick on a large app. */
-const SCAN_LIMIT = 2000;
 
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 const within = (path: string, dir: string): boolean => dir === '' || dir === '.' || path === dir || path.startsWith(`${dir}/`);
@@ -26,54 +24,47 @@ function recordedTailwindProjects(root: string): string[] {
   }
 }
 
-/** Source files under `dir`, workspace-relative, skipping node_modules and dot folders. */
-function sourceFiles(root: string, dir: string, out: string[] = []): string[] {
-  let entries: string[];
-  try {
-    entries = readdirSync(join(root, dir));
-  } catch {
-    return out;
-  }
-  for (const name of entries) {
-    if (out.length >= SCAN_LIMIT) break;
-    if (name === 'node_modules' || name.startsWith('.')) continue;
-    const path = dir === '' || dir === '.' ? name : `${dir}/${name}`;
-    try {
-      if (statSync(join(root, path)).isDirectory()) sourceFiles(root, path, out);
-      else if (SOURCE_FILE.test(name)) out.push(path);
-    } catch {
-      // a broken link: nothing to read
-    }
-  }
-  return out;
+/** The folder a glob `@source` scans from: the path up to the last `/` before its first
+ * wildcard (`libs/**` → `libs`); a path without one is returned as is. */
+function globBase(path: string): string {
+  const wildcard = path.search(/[*?[{]/);
+  if (wildcard === -1) return path;
+  const slash = path.lastIndexOf('/', wildcard);
+  return slash === -1 ? '.' : path.slice(0, slash);
 }
 
-/** The local stylesheets a React + Vite app loads: the ones its source modules import and the
- * ones its index.html links (`/src/x.css` is from the app root, Vite's root in an Nx app). */
-function viteStylesheets(root: string, project: DoctorProject, read: (path: string) => string | null): string[] {
-  const appDir = prefixOf(project.root);
-  const sheets = new Set<string>();
-  for (const file of sourceFiles(root, project.sourceRoot)) {
-    for (const match of (read(file) ?? '').matchAll(/^\s*import\s+['"](\.\.?\/[^'"]+\.css)['"]/gm)) {
-      sheets.add(posix.normalize(posix.join(posix.dirname(file), match[1])));
-    }
-  }
-  for (const match of (read(`${appDir}index.html`) ?? '').matchAll(/<link\b[^>]*\bhref=["']([^"':]+\.css)["'][^>]*>/gi)) {
-    const href = match[1];
-    sheets.add(posix.normalize(href.startsWith('/') ? `${appDir}${href.slice(1)}` : posix.join(project.root, href)));
-  }
-  return [...sheets];
+/** The workspace on disk, read the way add-tailwind reads its Tree. */
+function diskFiles(root: string): StylesheetFiles {
+  return {
+    read: (path) => {
+      try {
+        return readFileSync(join(root, path), 'utf-8');
+      } catch {
+        return null;
+      }
+    },
+    children: (dir) => {
+      try {
+        return readdirSync(join(root, dir));
+      } catch {
+        return [];
+      }
+    },
+    isFile: (path) => {
+      try {
+        return statSync(join(root, path)).isFile();
+      } catch {
+        // a broken link: nothing to read
+        return true;
+      }
+    },
+  };
 }
 
 /** What is missing for one recorded app, as evidence lines; empty when it is all wired. */
 function appProblems(root: string, project: DoctorProject, projects: DoctorProject[]): string[] {
-  const read = (path: string): string | null => {
-    try {
-      return readFileSync(join(root, path), 'utf-8');
-    } catch {
-      return null;
-    }
-  };
+  const files = diskFiles(root);
+  const read = files.read;
   const exists = (path: string): boolean => read(path) !== null;
   const name = project.name;
   const appDir = prefixOf(project.root);
@@ -87,11 +78,11 @@ function appProblems(root: string, project: DoctorProject, projects: DoctorProje
     if (!configs.some((path) => (read(path) ?? '').includes('@tailwindcss/vite'))) {
       problems.push(`${name}: ${configs[0] ?? `${appDir}vite.config.mts`} does not load @tailwindcss/vite`);
     }
-    const loaded = viteStylesheets(root, project, read);
-    const wired = loaded.filter((path) => hasTailwindImport(read(path) ?? ''));
-    const appLayer = `${src}app/styles/index.css`;
-    if (wired.length > 0) {
-      stylesheet = wired.includes(appLayer) ? appLayer : wired[0];
+    const loaded = loadedViteStylesheets(project, files);
+    const entry = viteTailwindEntry(project, files, loaded);
+    const appLayer = viteAppLayerStylesheet(project.sourceRoot);
+    if (entry !== null) {
+      stylesheet = entry;
     } else {
       const css = read(appLayer);
       if (css === null) {
@@ -122,7 +113,7 @@ function appProblems(root: string, project: DoctorProject, projects: DoctorProje
   if (stylesheet !== null && css === null) problems.push(`${name}: ${stylesheet} is missing`);
   if (stylesheet !== null && css !== null) {
     if (!hasTailwindImport(css)) problems.push(`${name}: ${stylesheet} has no @import "tailwindcss"`);
-    const sources = tailwindSourcePaths(css).map((path) => posix.normalize(posix.join(posix.dirname(stylesheet), path)));
+    const sources = tailwindSourcePaths(css).map((path) => posix.normalize(posix.join(posix.dirname(stylesheet), globBase(path))));
     for (const dependency of project.dependencies ?? []) {
       const library = projects.find((other) => other.packageName === dependency && other.name !== project.name);
       if (library === undefined || within(library.root, project.root) || sources.some((source) => within(library.root, source))) continue;

@@ -13,6 +13,10 @@ import {
   TAILWIND_VITE_IMPORT,
   TAILWIND_VITE_PLUGIN,
   tailwindSourceLine,
+  loadedViteStylesheets,
+  viteAppLayerStylesheet,
+  viteTailwindEntry,
+  type StylesheetFiles,
   wireTailwindVitePlugin,
 } from '@nx-archweave/template-engine';
 import type { AddTailwindGeneratorSchema } from './schema.d.ts';
@@ -33,10 +37,14 @@ interface AppTarget {
 const VITE_CONFIGS = ['vite.config.mts', 'vite.config.ts', 'vite.config.mjs', 'vite.config.js', 'vite.config.cts', 'vite.config.cjs'];
 const POSTCSS_CONFIGS = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs', 'postcss.config.ts', 'postcss.config.mts', 'postcss.config.json'];
 const TAILWIND_V3_CONFIGS = ['tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts'];
-/** Where the React + Vite app layer's stylesheet goes, from the source root. */
-const VITE_STYLESHEET = 'app/styles/index.css';
-/** How the app module imports it. */
+/** How the app module imports the app-layer stylesheet. */
 const VITE_STYLESHEET_SPEC = './styles/index.css';
+
+const treeFiles = (tree: Tree): StylesheetFiles => ({
+  read: (path) => tree.read(path, 'utf-8'),
+  children: (dir) => tree.children(dir),
+  isFile: (path) => tree.isFile(path),
+});
 
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 const firstExisting = (tree: Tree, candidates: string[]): string | null => candidates.find((path) => tree.exists(path)) ?? null;
@@ -104,13 +112,13 @@ function sassEvidence(tree: Tree, app: AppTarget): string[] {
 }
 
 /**
- * The stylesheet that loads Tailwind for an app: React + Vite — the app layer's
- * `app/styles/index.css`; Next.js — the one local stylesheet the root layout imports, or null
+ * The stylesheet that loads Tailwind for an app: React + Vite — the one the app already loads
+ * Tailwind from, else the app layer's `app/styles/index.css`; Next.js — the one local stylesheet the root layout imports, or null
  * when that isn't one file. add-storybook imports it in Storybook's preview.
  */
 export function tailwindStylesheet(tree: Tree, app: AppTarget): string | null {
   const src = prefixOf(app.sourceRoot);
-  if (app.framework === 'react-vite') return `${src}${VITE_STYLESHEET}`;
+  if (app.framework === 'react-vite') return viteTailwindEntry(app, treeFiles(tree)) ?? viteAppLayerStylesheet(app.sourceRoot);
   const layout = firstExisting(tree, [`${src}app/layout.tsx`, `${src}app/layout.jsx`]);
   const text = layout === null ? null : tree.read(layout, 'utf-8');
   const found = text === null ? null : layoutStylesheet(text);
@@ -142,7 +150,10 @@ function stylesheetStep(tree: Tree, path: string, sourceLine: string, write: boo
     : { file: path, outcome: result.status };
 }
 
-function wireReactVite(tree: Tree, app: AppTarget, write: boolean): TailwindStep[] {
+/** React + Vite: the plugin, then the stylesheet. When the app already loads Tailwind from a
+ * stylesheet (wired by hand, maybe outside the app layer), that file only gets its `@source`:
+ * no second stylesheet, no new import, nothing moved. `handWired` is that file. */
+function wireReactVite(tree: Tree, app: AppTarget, write: boolean): { steps: TailwindStep[]; handWired: string | null } {
   const steps: TailwindStep[] = [];
   const appDir = prefixOf(app.root);
   const viteLines = [TAILWIND_VITE_IMPORT, `${TAILWIND_VITE_PLUGIN}  // in the plugins array, right after react()`];
@@ -155,8 +166,16 @@ function wireReactVite(tree: Tree, app: AppTarget, write: boolean): TailwindStep
     steps.push(result.status === 'unrecognized' ? { file: configs[0], outcome: 'not-wired', reason: result.reason, lines: viteLines } : { file: configs[0], outcome: result.status });
   }
 
-  const stylesheet = `${prefixOf(app.sourceRoot)}${VITE_STYLESHEET}`;
-  steps.push(stylesheetStep(tree, stylesheet, sourceLineFor(tree, stylesheet), write));
+  const appLayer = viteAppLayerStylesheet(app.sourceRoot);
+  const loaded = loadedViteStylesheets(app, treeFiles(tree));
+  const entry = viteTailwindEntry(app, treeFiles(tree), loaded);
+  if (entry !== null && entry !== appLayer) {
+    steps.push(stylesheetStep(tree, entry, sourceLineFor(tree, entry), write));
+    return { steps, handWired: entry };
+  }
+  steps.push(stylesheetStep(tree, appLayer, sourceLineFor(tree, appLayer), write));
+  // a module already imports the app-layer stylesheet: the app module needs no import of its own
+  if (loaded.includes(appLayer)) return { steps, handWired: null };
 
   const importLine = stylesheetImportLine(VITE_STYLESHEET_SPEC);
   const module = firstExisting(tree, [`${prefixOf(app.sourceRoot)}app/app.tsx`, `${prefixOf(app.sourceRoot)}app/app.jsx`]);
@@ -167,7 +186,7 @@ function wireReactVite(tree: Tree, app: AppTarget, write: boolean): TailwindStep
     if (result.status === 'applied' && write) tree.write(module, result.text);
     steps.push(result.status === 'unrecognized' ? { file: module, outcome: 'not-wired', reason: result.reason, lines: [importLine] } : { file: module, outcome: result.status });
   }
-  return steps;
+  return { steps, handWired: null };
 }
 
 function wireNext(tree: Tree, app: AppTarget, write: boolean): TailwindStep[] {
@@ -190,14 +209,15 @@ function wireNext(tree: Tree, app: AppTarget, write: boolean): TailwindStep[] {
   const src = prefixOf(app.sourceRoot);
   const layout = firstExisting(tree, [`${src}app/layout.tsx`, `${src}app/layout.jsx`]);
   const assumed = `${src}app/global.css`;
-  const cssLines = (stylesheet: string) => [TAILWIND_CSS_IMPORT, sourceLineFor(tree, stylesheet), '(in the stylesheet the root layout imports)'];
+  const cssLines = (stylesheet: string) => [TAILWIND_CSS_IMPORT, sourceLineFor(tree, stylesheet)];
+  const target = 'the stylesheet the root layout imports';
   if (layout === null) {
-    steps.push({ file: `${src}app/layout.tsx`, outcome: 'not-wired', reason: 'no-root-layout', lines: cssLines(assumed) });
+    steps.push({ file: `${src}app/layout.tsx`, outcome: 'not-wired', reason: 'no-root-layout', lines: cssLines(assumed), target });
     return steps;
   }
   const found = layoutStylesheet(tree.read(layout, 'utf-8') ?? '');
   if (found.status === 'unrecognized') {
-    steps.push({ file: layout, outcome: 'not-wired', reason: found.reason, lines: cssLines(assumed) });
+    steps.push({ file: layout, outcome: 'not-wired', reason: found.reason, lines: cssLines(assumed), target });
     return steps;
   }
   const stylesheet = posix.normalize(posix.join(posix.dirname(layout), found.spec));
@@ -209,10 +229,17 @@ function wireNext(tree: Tree, app: AppTarget, write: boolean): TailwindStep[] {
   return steps;
 }
 
-function addDependencies(tree: Tree, framework: Framework, write: boolean): { dependencies: 'added' | 'present' | 'unrecognized'; added: string[] } {
+/** The missing Tailwind packages go into the root package.json's devDependencies. A package the
+ * root or the app's own package.json already declares counts as present. */
+function addDependencies(tree: Tree, app: AppTarget, write: boolean): { dependencies: 'added' | 'present' | 'unrecognized'; added: string[] } {
+  const framework = app.framework;
   const pkg = readJsonObject(tree, 'package.json');
   if (pkg === null) return { dependencies: 'unrecognized', added: [] };
-  const declared = { ...(pkg.parsed['dependencies'] as Record<string, unknown> | undefined), ...(pkg.parsed['devDependencies'] as Record<string, unknown> | undefined) };
+  const appPkg = prefixOf(app.root) === '' ? null : readJsonObject(tree, `${prefixOf(app.root)}package.json`)?.parsed;
+  const declared = Object.assign(
+    {},
+    ...[pkg.parsed, appPkg].flatMap((manifest) => ['dependencies', 'devDependencies'].map((field) => manifest?.[field] as Record<string, unknown> | undefined)),
+  ) as Record<string, unknown>;
   const missing = Object.entries({ ...TAILWIND_DEPENDENCIES.common, ...TAILWIND_DEPENDENCIES[framework] }).filter(([name]) => declared[name] === undefined);
   if (missing.length === 0) return { dependencies: 'present', added: [] };
   if (write) tree.write('package.json', applyJsonEdits(pkg.raw, missing.map(([name, range]) => [['devDependencies', name], range])));
@@ -250,8 +277,8 @@ export function runAddTailwind(tree: Tree, options: AddTailwindGeneratorSchema):
   const sass = sassEvidence(tree, app);
   if (sass.length > 0) return refusedReport(dryRun, { reason: 'sass', evidence: sass } satisfies TailwindRefusal);
 
-  const steps = app.framework === 'react-vite' ? wireReactVite(tree, app, write) : wireNext(tree, app, write);
-  const { dependencies, added } = addDependencies(tree, app.framework, write);
+  const { steps, handWired } = app.framework === 'react-vite' ? wireReactVite(tree, app, write) : { steps: wireNext(tree, app, write), handWired: null };
+  const { dependencies, added } = addDependencies(tree, app, write);
 
   const config = readToolkitConfig(tree);
   const section = config?.['tailwind'];
@@ -273,6 +300,7 @@ export function runAddTailwind(tree: Tree, options: AddTailwindGeneratorSchema):
     replacedSection: replacedSection && record !== 'unrecognized',
     installCommand: dependencies === 'added' ? install : null,
     ...(dependencies === 'added' && known === null ? { installAssumed: true as const } : {}),
+    ...(handWired !== null ? { handWiredStylesheet: handWired } : {}),
   };
 }
 

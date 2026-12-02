@@ -154,6 +154,15 @@ describe('tailwind-setup', () => {
     expect(check.evidence).toContain('@a/web: depends on @a/ui (packages/ui), which no @source in apps/web/src/app/styles/index.css covers — add @source "../../../../../packages/ui";');
   });
 
+  it('a glob @source covers the folder before its first wildcard', () => {
+    const ui: DoctorProject = { name: '@a/ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', tags: [], packageName: '@a/ui', dependencies: [] };
+    const glob = (line: string) => workspace(viteApp({ 'apps/web/src/app/styles/index.css': `@import "tailwindcss";\n${line}\n` }));
+    expect(buildTailwindSetupCheck(glob('@source "../../../../../libs/**/*.{ts,tsx}";'), [web({ dependencies: ['@a/ui'] }), ui]).status).toBe('pass');
+    expect(buildTailwindSetupCheck(glob('@source "../../../../../libs/u*/src";'), [web({ dependencies: ['@a/ui'] }), ui]).status).toBe('pass');
+    const other = buildTailwindSetupCheck(glob('@source "../../../../../packages/**/*.tsx";'), [web({ dependencies: ['@a/ui'] }), ui]);
+    expect(other.evidence).toContain('@a/web: depends on @a/ui (libs/ui), which no @source in apps/web/src/app/styles/index.css covers — add @source "../../../../../libs/ui";');
+  });
+
   it('a library under libs/ is covered', () => {
     const root = workspace(viteApp());
     const ui: DoctorProject = { name: '@a/ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', tags: [], packageName: '@a/ui', dependencies: [] };

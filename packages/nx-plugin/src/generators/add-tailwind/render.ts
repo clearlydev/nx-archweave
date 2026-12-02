@@ -16,6 +16,8 @@ export interface TailwindStep {
   outcome: 'created' | 'applied' | 'already-applied' | 'not-wired';
   reason?: string;
   lines?: string[];
+  /** Where `lines` go, when that isn't `file`. */
+  target?: string;
 }
 
 export interface AddTailwindReport {
@@ -36,6 +38,8 @@ export interface AddTailwindReport {
   installCommand: string | null;
   /** The package manager is unknown: installCommand is pnpm's. */
   installAssumed?: true;
+  /** React + Vite: the stylesheet the app already loaded Tailwind from, used instead of the app layer's. */
+  handWiredStylesheet?: string;
 }
 
 const SASS_DOCS = 'https://tailwindcss.com/docs/compatibility#sass-less-and-stylus';
@@ -108,7 +112,9 @@ function renderStep(step: TailwindStep, lines: string[]): void {
       lines.push(`  ${step.file}: already set up — no change`);
       break;
     case 'not-wired':
-      lines.push(`  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}. Add this yourself:`);
+      lines.push(
+        `  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}. ${step.target === undefined ? 'Add this yourself:' : `Add these lines to ${step.target}:`}`,
+      );
       for (const line of step.lines ?? []) lines.push(`    ${line}`);
       break;
   }
@@ -123,6 +129,9 @@ export function renderAddTailwindReport(report: AddTailwindReport): string {
   }
   if (report.dryRun) lines.push('add-tailwind dry-run — no files were written.');
   lines.push(`Tailwind CSS v4 for ${report.project} (${report.framework === 'next' ? 'Next.js' : 'React + Vite'}):`);
+  if (report.handWiredStylesheet !== undefined) {
+    lines.push(`  The app already imports Tailwind from ${report.handWiredStylesheet}, so that file was used — no app-layer stylesheet was created and the app module was left alone.`);
+  }
   for (const step of report.steps) renderStep(step, lines);
 
   if (report.dependencies === 'added') {
