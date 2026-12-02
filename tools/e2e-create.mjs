@@ -450,10 +450,14 @@ if (storybook) {
       run('storybook setup', 'pnpm', ['approve-builds', '!core-js-pure'], { cwd: demoDir });
       run('storybook setup', 'pnpm', INSTALL_ARGS.pnpm, { cwd: demoDir });
       stepLog.mergeLast();
-      console.log("core-js-pure path: the configuration stopped on ERR_PNPM_IGNORED_BUILDS core-js-pure; approve-builds '!core-js-pure' and install settled it");
+      console.log("core-js-pure path: taken — the configuration stopped on ERR_PNPM_IGNORED_BUILDS core-js-pure; approve-builds '!core-js-pure' and install settled it");
     } else {
       fail('storybook setup', `${pm} ${configure.join(' ')} → exit ${configured.status}`, configureOutput);
     }
+  } else {
+    // the configuration ran without run(): record it, so the merge below keeps one step
+    stepLog.record('storybook setup');
+    console.log('core-js-pure path: not taken — the configuration exited 0');
   }
   stepLog.mergeLast();
 
