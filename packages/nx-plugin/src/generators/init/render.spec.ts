@@ -154,7 +154,7 @@ describe('renderInitReport — fsd thrown-error folding', () => {
         {
           id: 'agentRules',
           enabled: true,
-          report: { kind: 'agentRules', report: { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: false, files: [], hostsRecord: 'not-requested' } },
+          report: { kind: 'agentRules', report: { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: false, files: [], hostsRecord: 'not-requested', teamRulesRecord: 'not-requested' } },
         },
       ],
     });
@@ -318,7 +318,7 @@ describe('renderInitReport — rollback names the files this run wrote', () => {
 
 describe('renderInitReport — "record it with" commands', () => {
   it("run the workspace's own nx", () => {
-    const notRecorded = [{ field: 'aiHosts', rerun: 'add-agent-rules --hosts=codex' }];
+    const notRecorded = [{ fields: ['aiHosts'], reason: 'the FSD section aborted', reruns: [{ note: null, rerun: 'add-agent-rules --hosts=codex' }] }];
     const npm = renderInitReport({ ...BASE, packageManager: 'npm', sections: [], config: { action: 'updated', fields: [], notRecorded } });
     expect(npm).toContain('    npm exec nx -- g @clearlydev/nx-archweave:add-agent-rules --hosts=codex');
     const unknown = renderInitReport({ ...BASE, sections: [], config: { action: 'updated', fields: [], notRecorded } });

@@ -372,12 +372,15 @@ describe('runInit — toolkit.config.json records the preset choices', () => {
     expect(config.aiHosts).toBeUndefined();
     expect(report.config?.fields).toEqual(['locale', 'preset', 'frontend', 'fsd.enforcement']);
     expect(report.config?.notRecorded).toEqual([
-      { field: 'agentRules.teamRules', rerun: 'add-agent-rules --teamRules' },
-      { field: 'aiHosts', rerun: 'add-agent-rules --hosts=claude-code' },
+      {
+        fields: ['agentRules.teamRules', 'aiHosts'],
+        reason: 'the agent rules markers in CLAUDE.md could not be placed',
+        reruns: [{ note: 'fix the markers, then', rerun: 'add-agent-rules --teamRules --hosts=claude-code' }],
+      },
     ]);
     const rendered = renderInitReport(report);
-    expect(rendered).toContain('not recorded: agentRules.teamRules');
-    expect(rendered).toContain('add-agent-rules --teamRules');
+    expect(rendered).toContain('not recorded: agentRules.teamRules, aiHosts — the agent rules markers in CLAUDE.md could not be placed. Record them with:');
+    expect(rendered).toContain('    fix the markers, then: npx nx g @clearlydev/nx-archweave:add-agent-rules --teamRules --hosts=claude-code');
   });
 
   it('records only what was actually applied: an aborted fsd section keeps enforcement out', () => {
@@ -387,8 +390,12 @@ describe('runInit — toolkit.config.json records the preset choices', () => {
     expect(config.fsd).toBeUndefined();
     expect(config.agentRules).toEqual({ teamRules: true });
     expect(report.config?.fields).toEqual(['locale', 'preset', 'frontend', 'agentRules.teamRules', 'aiHosts']);
-    expect(report.config?.notRecorded).toEqual([{ field: 'fsd.enforcement', rerun: 'add-fsd-lite --enforcement=error' }]);
-    expect(renderInitReport(report)).toContain('add-fsd-lite --enforcement=error');
+    expect(report.config?.notRecorded).toEqual([
+      { fields: ['fsd.enforcement'], reason: 'the FSD section aborted', reruns: [{ note: null, rerun: 'add-fsd-lite --enforcement=error' }] },
+    ]);
+    const rendered = renderInitReport(report);
+    expect(rendered).toContain('not recorded: fsd.enforcement — the FSD section aborted. Once resolved, record it with:');
+    expect(rendered).toContain('    npx nx g @clearlydev/nx-archweave:add-fsd-lite --enforcement=error');
   });
 
   it('both sections disabled: nothing to record, nothing written, nothing rendered', () => {
@@ -404,8 +411,10 @@ describe('runInit — toolkit.config.json records the preset choices', () => {
     const report = runInit(tree, { preset: 'quick-start', frontend: 'react-vite' }, CLEAN);
     expect(tree.exists('toolkit.config.json')).toBe(false);
     expect(report.config?.action).toBe('skipped');
-    expect(report.config?.notRecorded.map((n) => n.field)).toEqual(['fsd.enforcement', 'agentRules.teamRules', 'aiHosts']);
-    expect(renderInitReport(report)).toContain('not recorded: fsd.enforcement, agentRules.teamRules, aiHosts');
+    expect(report.config?.notRecorded.flatMap((n) => n.fields)).toEqual(['fsd.enforcement', 'agentRules.teamRules', 'aiHosts']);
+    const rendered = renderInitReport(report);
+    expect(rendered).toContain('not recorded: fsd.enforcement — the FSD section aborted.');
+    expect(rendered).toContain('not recorded: agentRules.teamRules, aiHosts — the agent rules markers in CLAUDE.md could not be placed.');
   });
 });
 
@@ -906,7 +915,54 @@ describe('runInit — a hand-edited agent-rules block', () => {
     const report = runInit(tree, { preset: 'team', frontend: 'react-vite' }, CLEAN);
     const config = JSON.parse(tree.read('toolkit.config.json', 'utf-8') as string);
     expect(config.agentRules).toBeUndefined();
-    expect(report.config?.notRecorded.map((n) => n.field)).toContain('agentRules.teamRules');
+    expect(report.config?.notRecorded.flatMap((n) => n.fields)).toContain('agentRules.teamRules');
+  });
+
+  /** A workspace init set up whose CLAUDE.md block was then edited by hand; the edit and the
+   * generated block are returned, and toolkit.config.json no longer records the two choices. */
+  function editedAfterInit(): { tree: Tree; generated: string } {
+    const tree = appTree();
+    runInit(tree, { preset: 'team', frontend: 'react-vite' }, CLEAN);
+    const generated = tree.read('CLAUDE.md', 'utf-8') as string;
+    tree.write('CLAUDE.md', generated.replace('## ', '## Our domain: coffee beans\n\n## '));
+    const config = JSON.parse(tree.read('toolkit.config.json', 'utf-8') as string);
+    delete config.agentRules;
+    delete config.aiHosts;
+    tree.write('toolkit.config.json', JSON.stringify(config, null, 2));
+    return { tree, generated };
+  }
+
+  it('says why, then the two ways to record them: keep the edit by matching the block first, or replace it', () => {
+    const { tree } = editedAfterInit();
+    const report = runInit(tree, {}, CLEAN);
+    expect(report.config?.notRecorded).toEqual([
+      {
+        fields: ['agentRules.teamRules', 'aiHosts'],
+        reason: 'the agent rules block in CLAUDE.md was edited by hand and kept',
+        reruns: [
+          { note: 'make the block match the generated one, then', rerun: 'add-agent-rules --teamRules --hosts=claude-code' },
+          { note: 'or replace the block (your edits to it are lost)', rerun: 'add-agent-rules --teamRules --hosts=claude-code --overwriteBlock' },
+        ],
+      },
+    ]);
+    const lines = renderInitReport(report).split('\n');
+    const header = lines.findIndex((line) => line.includes('not recorded: agentRules.teamRules, aiHosts'));
+    expect(lines[header]).toBe('  not recorded: agentRules.teamRules, aiHosts — the agent rules block in CLAUDE.md was edited by hand and kept. Record them with:');
+    expect(lines[header + 1]).toBe('    make the block match the generated one, then: npx nx g @clearlydev/nx-archweave:add-agent-rules --teamRules --hosts=claude-code');
+    expect(lines[header + 2]).toBe('    or replace the block (your edits to it are lost): npx nx g @clearlydev/nx-archweave:add-agent-rules --teamRules --hosts=claude-code --overwriteBlock');
+  });
+
+  it.each([
+    ['matching the block first', false],
+    ['--overwriteBlock', true],
+  ])('following the report (%s) records both choices', (_way, overwriteBlock) => {
+    const { tree, generated } = editedAfterInit();
+    if (!overwriteBlock) tree.write('CLAUDE.md', generated);
+    runAddAgentRules(tree, { teamRules: true, hosts: ['claude-code'], ...(overwriteBlock ? { overwriteBlock: true } : {}) });
+    const config = JSON.parse(tree.read('toolkit.config.json', 'utf-8') as string);
+    expect(config.agentRules).toEqual({ teamRules: true });
+    expect(config.aiHosts).toEqual(['claude-code']);
+    expect(tree.read('CLAUDE.md', 'utf-8')).toBe(generated);
   });
 });
 
