@@ -1,5 +1,15 @@
 import { STORYBOOK_ESLINT_IGNORE, STORYBOOK_ESLINT_IMPORT, STORYBOOK_ESLINT_SPREAD } from '@nx-archweave/templates';
-import { applyStorybookEslintConfig, ensurePreviewImport, storiesCoverSource, storybookEslintStatus, widenStoriesGlob } from './storybook-edits.ts';
+import { loadsTailwindVitePlugin, wireTailwindVitePlugin } from '../tailwind/tailwind-edits.ts';
+import {
+  applyStorybookEslintConfig,
+  ensurePreviewImport,
+  storiesCoverSource,
+  storybookEslintStatus,
+  storybookDefaultViteConfig,
+  storybookMainFramework,
+  storybookViteTarget,
+  widenStoriesGlob,
+} from './storybook-edits.ts';
 
 /** What `@nx/storybook:configuration` writes (Nx 24.1.0), around the stories array. */
 const NX_VITE_MAIN = [
@@ -20,6 +30,103 @@ const NX_VITE_MAIN = [
 ].join('\n');
 const NX_NEXT_MAIN = NX_VITE_MAIN.replace("@storybook/react-vite", '@storybook/nextjs').replace("    '../src/app/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'\n  ],", "    '../**/*.@(mdx|stories.@(js|jsx|ts|tsx))' ],");
 
+/** What `@nx/storybook:configuration --uiFramework=@storybook/react-vite` writes for a library
+ * in a Next.js workspace (Nx 24.1.0); a Vite workspace's has `plugins: [react(), ]` and no
+ * vite-tsconfig-paths. */
+const NX_LIB_MAIN_NEXT_WORKSPACE = [
+  '',
+  'import { fileURLToPath } from "node:url";',
+  'import { dirname } from "node:path";',
+  '',
+  "import type { StorybookConfig } from '@storybook/react-vite';",
+  '',
+  "import { mergeConfig } from 'vite';",
+  "import tsconfigPaths from 'vite-tsconfig-paths';",
+  "import react from '@vitejs/plugin-react'",
+  '',
+  'const config: StorybookConfig = {',
+  '  stories: [',
+  '    ',
+  "    '../src/lib/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'",
+  '  ],',
+  '  addons: [],',
+  '  framework: {',
+  "    name: getAbsolutePath('@storybook/react-vite'),",
+  '    options: {',
+  '      ',
+  '    },',
+  '  },',
+  '  ',
+  '  viteFinal: async (config) =>',
+  '    mergeConfig(config, {',
+  '      ',
+  '      resolve: {',
+  '',
+  '      },',
+  '      plugins: [react(), tsconfigPaths({ loose: true })],',
+  '    }),',
+  '  ',
+  '};',
+  '',
+  '',
+  'function getAbsolutePath(value: string): any {',
+  '  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));',
+  '}',
+  '',
+  '',
+  'export default config;',
+  '',
+  '// To customize your Vite configuration you can use the viteFinal field.',
+  '',
+].join('\n');
+/** What `@nx/storybook:configuration` writes (Nx 24.1.0) for a library built with Vite
+ * (`--bundler=vite`): no viteFinal, Storybook loads the library's own Vite config. */
+const NX_LIB_MAIN_BUNDLER_VITE = [
+  '',
+  'import { fileURLToPath } from "node:url";',
+  'import { dirname } from "node:path";',
+  '',
+  "import type { StorybookConfig } from '@storybook/react-vite';",
+  '',
+  '',
+  'const config: StorybookConfig = {',
+  '  stories: [',
+  '    ',
+  "    '../src/lib/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'",
+  '  ],',
+  '  addons: [],',
+  '  framework: {',
+  "    name: getAbsolutePath('@storybook/react-vite'),",
+  '    options: {',
+  '      ',
+  '      builder: {',
+  "        viteConfigPath: 'vite.config.mts',",
+  '      },',
+  '      ',
+  '    },',
+  '  },',
+  '  ',
+  '};',
+  '',
+  '',
+  'function getAbsolutePath(value: string): any {',
+  '  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));',
+  '}',
+  '',
+  '',
+  'export default config;',
+  '',
+  '',
+  '',
+  '',
+  '// To customize your Vite configuration you can use the viteFinal field.',
+  '// Check https://storybook.js.org/docs/react/builders/vite#configuration',
+  '// and https://nx.dev/recipes/storybook/custom-builder-configs',
+  '',
+].join('\n');
+
+const NX_LIB_MAIN_VITE_WORKSPACE = NX_LIB_MAIN_NEXT_WORKSPACE.replace("import tsconfigPaths from 'vite-tsconfig-paths';\n", '').replace('plugins: [react(), tsconfigPaths({ loose: true })],', 'plugins: [react(), ],');
+
 /** Nx 24's Next.js app config after add-fsd-lite --applyEslint. */
 const NEXT_ESLINT = [
   'import nx from "@nx/eslint-plugin";',
@@ -38,6 +145,12 @@ const NEXT_ESLINT = [
 ].join('\n');
 
 describe('widenStoriesGlob', () => {
+  it("widens Nx's library glob ('../src/lib/**') to the whole source root", () => {
+    const result = widenStoriesGlob(NX_LIB_MAIN_VITE_WORKSPACE);
+    expect(result.status === 'applied' && result.text).toContain("    '../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'\n");
+    expect(result.status === 'applied' && result.text.includes('src/lib/**')).toBe(false);
+  });
+
   it("widens Nx's react-vite glob to the whole source root", () => {
     expect(widenStoriesGlob(NX_VITE_MAIN)).toEqual({ status: 'applied', text: NX_VITE_MAIN.replace("'../src/app/**/", "'../src/**/") });
   });
@@ -154,5 +267,105 @@ describe('ensurePreviewImport', () => {
       status: 'applied',
       text: "import '../src/styles.css';\r\nimport './a.css';\r\nexport default {};\r\n",
     });
+  });
+});
+
+describe("a library's viteFinal", () => {
+  it("wires tailwindcss() into Nx's library viteFinal (Vite workspace: [react(), ])", () => {
+    const result = wireTailwindVitePlugin(NX_LIB_MAIN_VITE_WORKSPACE);
+    expect(result.status).toBe('applied');
+    const text = result.status === 'applied' ? result.text : '';
+    expect(text).toContain("import react from '@vitejs/plugin-react'\nimport tailwindcss from '@tailwindcss/vite';\n");
+    expect(text).toContain('plugins: [react(), tailwindcss(), ],');
+  });
+
+  it("wires tailwindcss() into Nx's library viteFinal (Next workspace: [react(), tsconfigPaths(…)])", () => {
+    const result = wireTailwindVitePlugin(NX_LIB_MAIN_NEXT_WORKSPACE);
+    expect(result.status === 'applied' && result.text).toContain('plugins: [react(), tailwindcss(), tsconfigPaths({ loose: true })],');
+    expect(result.status === 'applied' && loadsTailwindVitePlugin(result.text)).toBe(true);
+  });
+
+  it("a main that still imports the plugin but no longer calls it gets the call back in viteFinal's plugins", () => {
+    const result = wireTailwindVitePlugin(`import tailwindcss from '@tailwindcss/vite';\n${NX_LIB_MAIN_VITE_WORKSPACE}`);
+    const text = result.status === 'applied' ? result.text : '';
+    expect(text).toContain('plugins: [react(), tailwindcss(), ],');
+    expect(text.match(/@tailwindcss\/vite/g)).toHaveLength(1);
+  });
+
+  it('a main that still calls the plugin but no longer imports it gets the import back, and no second call', () => {
+    const result = wireTailwindVitePlugin(NX_LIB_MAIN_VITE_WORKSPACE.replace('plugins: [react(), ]', 'plugins: [react(), tailwindcss(), ]'));
+    const text = result.status === 'applied' ? result.text : '';
+    expect(text).toContain("import react from '@vitejs/plugin-react'\nimport tailwindcss from '@tailwindcss/vite';\n");
+    expect(text.match(/tailwindcss\(\)/g)).toHaveLength(1);
+    expect(loadsTailwindVitePlugin(text)).toBe(true);
+  });
+
+  it('a second run changes nothing', () => {
+    const once = wireTailwindVitePlugin(NX_LIB_MAIN_VITE_WORKSPACE);
+    expect(once.status === 'applied' && wireTailwindVitePlugin(once.text)).toEqual({ status: 'already-applied' });
+  });
+});
+
+describe('storybookMainFramework', () => {
+  it('reads the framework name', () => {
+    expect(storybookMainFramework(NX_LIB_MAIN_NEXT_WORKSPACE)).toBe('@storybook/react-vite');
+    expect(storybookMainFramework(NX_LIB_MAIN_NEXT_WORKSPACE.replace("getAbsolutePath('@storybook/react-vite')", "getAbsolutePath('@storybook/nextjs')"))).toBe('@storybook/nextjs');
+    expect(storybookMainFramework("export default { framework: { name: '@storybook/react-vite', options: {} } };")).toBe('@storybook/react-vite');
+    expect(storybookMainFramework('export default { framework: "@storybook/nextjs" };')).toBe('@storybook/nextjs');
+  });
+
+  it("reads the name, not another string, when options come first or hold strings (a library built with Vite)", () => {
+    expect(storybookMainFramework(NX_LIB_MAIN_BUNDLER_VITE)).toBe('@storybook/react-vite');
+    expect(storybookMainFramework("export default { framework: { options: { builder: { viteConfigPath: 'vite.config.ts' } }, name: '@storybook/react-vite' } };")).toBe('@storybook/react-vite');
+    expect(storybookMainFramework("export default { framework: { options: { builder: { viteConfigPath: 'vite.config.ts' } } } };")).toBeNull();
+  });
+
+  it('none, or only in a comment', () => {
+    expect(storybookMainFramework(NX_VITE_MAIN)).toBeNull();
+    expect(storybookMainFramework("// framework: '@storybook/react-vite'\nexport default {};")).toBeNull();
+  });
+});
+
+describe('storybookViteTarget', () => {
+  it("viteFinal (Nx's library setup without a bundler)", () => {
+    expect(storybookViteTarget(NX_LIB_MAIN_VITE_WORKSPACE)).toEqual({ kind: 'viteFinal' });
+    expect(storybookViteTarget('export default { async viteFinal(config) { return config; } };')).toEqual({ kind: 'viteFinal' });
+  });
+
+  it("the Vite config viteConfigPath names (Nx's setup for a library built with Vite)", () => {
+    expect(storybookViteTarget(NX_LIB_MAIN_BUNDLER_VITE)).toEqual({ kind: 'viteConfigPath', path: 'vite.config.mts' });
+  });
+
+  it('neither, outside comments', () => {
+    expect(storybookViteTarget(NX_VITE_MAIN)).toEqual({ kind: 'none' });
+    expect(storybookViteTarget(`${NX_VITE_MAIN}// viteFinal: async (config) => config,\n`)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('storybookDefaultViteConfig', () => {
+  const existing = (...paths: string[]) => (path: string) => paths.includes(path);
+
+  it("the project root's one Vite config, under any name Vite looks for", () => {
+    expect(storybookDefaultViteConfig('libs/ui', existing('libs/ui/vite.config.mts'))).toBe('libs/ui/vite.config.mts');
+    expect(storybookDefaultViteConfig('libs/ui', existing('libs/ui/vite.config.cjs'))).toBe('libs/ui/vite.config.cjs');
+    expect(storybookDefaultViteConfig('.', existing('vite.config.ts'))).toBe('vite.config.ts');
+  });
+
+  it('none, or several', () => {
+    expect(storybookDefaultViteConfig('libs/ui', existing('vite.config.ts', 'libs/ui/vitest.config.mts'))).toBeNull();
+    expect(storybookDefaultViteConfig('libs/ui', existing('libs/ui/vite.config.ts', 'libs/ui/vite.config.mts'))).toBeNull();
+  });
+});
+
+describe('loadsTailwindVitePlugin on a library main', () => {
+  it('the import and the call', () => {
+    expect(loadsTailwindVitePlugin(NX_LIB_MAIN_VITE_WORKSPACE)).toBe(false);
+    expect(loadsTailwindVitePlugin(NX_LIB_MAIN_VITE_WORKSPACE.replace('plugins: [react(), ]', 'plugins: [react(), tailwindcss(), ]'))).toBe(false);
+    expect(loadsTailwindVitePlugin(`import tw from '@tailwindcss/vite';\n${NX_LIB_MAIN_VITE_WORKSPACE}`)).toBe(false);
+    expect(loadsTailwindVitePlugin(`import tw from '@tailwindcss/vite';\n${NX_LIB_MAIN_VITE_WORKSPACE.replace('plugins: [react(), ]', 'plugins: [react(), tw(), ]')}`)).toBe(true);
+  });
+
+  it('commented out does not count', () => {
+    expect(loadsTailwindVitePlugin(`// import tailwindcss from '@tailwindcss/vite';\n${NX_LIB_MAIN_VITE_WORKSPACE.replace('plugins: [react(), ]', 'plugins: [react(), /* tailwindcss() */ ]')}`)).toBe(false);
   });
 });
