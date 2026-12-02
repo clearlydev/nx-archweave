@@ -105,6 +105,13 @@ describe('tailwind-setup is part of the report', () => {
   });
 });
 
+describe('storybook-setup is part of the report', () => {
+  it('runs on every Nx workspace, and passes when nothing recorded Storybook', () => {
+    const report = runDoctorChecks(join(FIXTURES, 'empty-nx-workspace'), []);
+    expect(report.checks.find((c) => c.id === 'storybook-setup')).toMatchObject({ status: 'pass', label: 'Storybook setup' });
+  });
+});
+
 describe('nx-version range judgment', () => {
   const mkWorkspace = (nxVersion?: string) => {
     const root = mkdtempSync(join(tmpdir(), 'nxver-'));
