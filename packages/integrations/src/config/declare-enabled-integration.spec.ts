@@ -36,7 +36,7 @@ describe('declareEnabledIntegration', () => {
   });
   const configPath = () => join(root, 'toolkit.config.json');
 
-  it('never creates toolkit.config.json — its existence marks a toolkit-managed workspace', () => {
+  it('never creates toolkit.config.json — that is init\'s to create', () => {
     expect(declareEnabledIntegration(root, 'ponytail', { write: true })).toEqual({ action: 'no-config' });
     expect(existsSync(configPath())).toBe(false);
   });
