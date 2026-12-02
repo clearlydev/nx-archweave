@@ -1,0 +1,14 @@
+import type { Meta, StoryObj } from '<%- storybookFramework %>';
+import { Button } from './button';
+
+const meta: Meta<typeof Button> = {
+  component: Button,
+  title: 'shared/ui/Button',
+};
+export default meta;
+
+type Story = StoryObj<typeof Button>;
+
+export const Primary: Story = {
+  args: { children: 'Button' },
+};
