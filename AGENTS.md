@@ -1,6 +1,6 @@
 # nx-archweave — notes for coding agents
 
-An Nx plugin (`@clearlydev/nx-archweave`, 17 generators and the `archweave/fsd-boundaries` ESLint
+An Nx plugin (`@clearlydev/nx-archweave`, 18 generators and the `archweave/fsd-boundaries` ESLint
 rule) and a create CLI (`create-nx-archweave`), built from one pnpm + Nx monorepo. Human-oriented
 details are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
