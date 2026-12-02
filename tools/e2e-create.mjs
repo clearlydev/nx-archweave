@@ -409,7 +409,14 @@ if (fsdApp !== null) {
 const TAILWIND_APP_CLASS = 'a1a1a1';
 const TAILWIND_LIB_CLASS = 'd4d4d4';
 if (tailwind) {
-  run('tailwind library', pm, nxArgs(['g', '@nx/react:library', 'libs/ui-kit', '--bundler=none', '--unitTestRunner=none', '--linter=eslint', '--style=none', '--no-interactive']), { cwd: demoDir });
+  // scope:frontend, as the boundary check expects of every project; the generator installs, so
+  // yarn berry must be let write the lockfile under CI=true, as the installs below are.
+  run(
+    'tailwind library',
+    pm,
+    nxArgs(['g', '@nx/react:library', 'libs/ui-kit', '--bundler=none', '--unitTestRunner=none', '--linter=eslint', '--style=none', '--tags=scope:frontend', '--no-interactive']),
+    { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } },
+  );
   const libDir = join(demoDir, 'libs', 'ui-kit');
   const libComponent = join(libDir, 'src', 'lib', 'ui-kit.tsx');
   if (!existsSync(libComponent)) fail('tailwind library', 'libs/ui-kit/src/lib/ui-kit.tsx is missing', readdirSync(join(libDir, 'src')).join('\n'));
@@ -476,6 +483,7 @@ if (tailwind) {
   for (const [where, color] of [['the app\'s shared/ui', TAILWIND_APP_CLASS], ['libs/ui-kit', TAILWIND_LIB_CLASS]]) {
     if (!css.includes(color)) fail('tailwind build', `the built CSS (${found.length} files under ${outDir}) lacks #${color}, the class in ${where}`);
   }
+  console.log(`tailwind build: #${TAILWIND_APP_CLASS} (app shared/ui) and #${TAILWIND_LIB_CLASS} (libs/ui-kit) in ${found.length} CSS file(s) under ${outDir}`);
   stepLog.record('tailwind build');
 }
 // typecheck runs after build, never alongside it: in Nx's generated tsconfigs both write to the
@@ -550,15 +558,17 @@ if (report.schema !== 'archweave/doctor-report@1') fail('doctor --json', `schema
 console.log(`doctor overallStatus: ${report.overallStatus}`);
 // With review on, the review checks must all pass on a freshly generated workflow.
 const acceptedStatuses = review ? ['safe'] : ['safe', 'manual-review-required'];
+// tailwind-setup first: its own result shows even when another check fails the gate.
+if (tailwind) {
+  const check = report.checks.find((entry) => entry.id === 'tailwind-setup');
+  console.log(`doctor tailwind-setup: ${check?.status ?? 'missing'} — ${check?.message ?? ''}`);
+  if (check?.status !== 'pass') fail('doctor tailwind-setup', `tailwind-setup is ${check?.status ?? 'missing'}`, JSON.stringify(check, null, 2));
+  stepLog.record('doctor tailwind-setup');
+}
 if (!acceptedStatuses.includes(report.overallStatus)) {
   fail('doctor gate', `overallStatus: ${report.overallStatus} (accepted: ${acceptedStatuses.join(', ')})`, JSON.stringify(report, null, 2));
 }
 stepLog.record('doctor gate');
-if (tailwind) {
-  const check = report.checks.find((entry) => entry.id === 'tailwind-setup');
-  if (check?.status !== 'pass') fail('doctor tailwind-setup', `tailwind-setup is ${check?.status ?? 'missing'}`, JSON.stringify(check, null, 2));
-  stepLog.record('doctor tailwind-setup');
-}
 
 console.log(`\ne2e-create (${pm}, ${frontend}, backend ${backend}${review ? ', review' : ''}${tailwind ? ', tailwind' : ''}) PASSED — ${steps.length} steps: ${steps.join(' → ')}`);
 console.log(`\ntimings:\n${stepLog.timings()}`);
