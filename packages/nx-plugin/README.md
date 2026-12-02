@@ -76,6 +76,7 @@ pnpm nx g @clearlydev/nx-archweave:init --preset=quick-start --frontend=next --a
 | `add-review` | AI PR review workflow |
 | `add-backend` | Wires a backend app in |
 | `add-tailwind` | Tailwind CSS v4 for a React (Vite) or Next.js app |
+| `add-storybook` | Finishes an app's Nx Storybook setup for FSD |
 | `page` / `widget` / `feature` / `entity` / `shared` | Scaffold an FSD slice or segment |
 | `add-integration` | Previews a catalog plugin's install flow |
 | `install-integration` | Installs a catalog plugin (with `--apply`) |
@@ -104,6 +105,7 @@ A read-only diagnosis. `doctor` never writes. It checks:
 - review consistency
 - drift states
 - the Tailwind setup of each app `add-tailwind` recorded
+- the Storybook setup of each app `add-storybook` recorded
 
 Options: `--liveIntegrations`, `--json`
 
@@ -166,6 +168,19 @@ Adds Tailwind CSS v4 to one React (Vite) or Next.js app:
 Every file gets only the line it needs; a shape the generator doesn't recognise is left alone and the lines to add are reported. It refuses an app on Tailwind v3 or with Sass global styles, and records the app in `toolkit.config.json` so `doctor` can check it.
 
 Options: `--project`, `--dryRun`
+
+### `add-storybook`
+
+Finishes Nx's Storybook setup (`@nx/storybook:configuration`, which runs first) of one React (Vite) or Next.js app for FSD:
+
+- stories reach the whole source root (Nx's React (Vite) glob covers only `src/app/**`)
+- `eslint-plugin-storybook` and a `storybook-static` ignore in the app's ESLint config (written only with `--applyEslint`)
+- for an app add-tailwind recorded, the preview imports the app's Tailwind stylesheet first
+- `--example`: a Button, its story and the `shared/ui` public API
+
+Without Nx's setup it writes nothing and lists the commands, including the pnpm 11 × Next.js core-js-pure step. The app is recorded in `toolkit.config.json` so `doctor` can check it. Libraries are not supported yet.
+
+Options: `--project`, `--example`, `--applyEslint`, `--dryRun`
 
 ### `page` / `widget` / `feature` / `entity` / `shared`
 

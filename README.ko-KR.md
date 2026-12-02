@@ -42,7 +42,7 @@ npm install -D @clearlydev/nx-archweave
 
 | 패키지 | 설명 |
 | --- | --- |
-| [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | Nx 플러그인, 제너레이터 17종 |
+| [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | Nx 플러그인, 제너레이터 18종 |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | CLI: 빈 디렉터리에서 설정 완료된 워크스페이스까지 한 번에 |
 
 **요구 사항:** Nx 24, Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
@@ -94,7 +94,7 @@ nx-archweave는 이 5가지 질문에 **프리셋 기반** 제너레이터로 �
 ## 문서
 
 - **[시작하기](docs/ko-KR/getting-started.md)** — 설치, create CLI의 질문과 플래그, 기존 워크스페이스에 플러그인 추가
-- **[제너레이터와 프리셋](docs/ko-KR/generators.md)** — 제너레이터 17종과 프리셋별로 켜지는 것
+- **[제너레이터와 프리셋](docs/ko-KR/generators.md)** — 제너레이터 18종과 프리셋별로 켜지는 것
 - **[자동 PR 리뷰](docs/ko-KR/pr-review.md)** — 설정하기, 프로바이더, 체크가 초록·빨강이 되는 경우, 문제 해결
 - **[FSD Lite](docs/ko-KR/fsd-lite.md)** — 레이어 규칙, `archweave/fsd-boundaries` ESLint 규칙, Steiger
 - **[강제되는 경계](docs/ko-KR/boundaries.md)** — 풀스택 워크스페이스의 프론트엔드·백엔드·shared 범위 규칙

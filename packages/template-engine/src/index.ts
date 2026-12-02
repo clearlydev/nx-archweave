@@ -12,4 +12,5 @@ export * from './backend/eslint-boundaries.ts';
 export * from './pnpm/allow-builds.ts';
 export * from './tailwind/tailwind-edits.ts';
 export * from './tailwind/loaded-stylesheets.ts';
+export * from './storybook/storybook-edits.ts';
 export * from './ai-hosts/ai-hosts.ts';

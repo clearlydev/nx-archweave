@@ -14,9 +14,9 @@ import {
   TAILWIND_VITE_PLUGIN,
   tailwindSourceLine,
   loadedViteStylesheets,
+  tailwindEntryStylesheet,
   viteAppLayerStylesheet,
   viteTailwindEntry,
-  type StylesheetFiles,
   wireTailwindVitePlugin,
 } from '@nx-archweave/template-engine';
 import type { AddTailwindGeneratorSchema } from './schema.d.ts';
@@ -25,7 +25,9 @@ import { resolveDryRun } from '../shared/dry-run.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
 import { resolveToolTarget } from '../shared/tool-target.ts';
-import { readToolkitConfig, recordToolProject, treePackageManager } from '../shared/toolkit-config-file.ts';
+import { storybookPreviewStep } from '../shared/storybook-preview.ts';
+import { readToolkitConfig, recordedToolProjects, recordToolProject, treePackageManager } from '../shared/toolkit-config-file.ts';
+import { treeFiles } from '../shared/tree-files.ts';
 
 type Framework = 'react-vite' | 'next';
 interface AppTarget {
@@ -40,11 +42,6 @@ const TAILWIND_V3_CONFIGS = ['tailwind.config.js', 'tailwind.config.cjs', 'tailw
 /** How the app module imports the app-layer stylesheet. */
 const VITE_STYLESHEET_SPEC = './styles/index.css';
 
-const treeFiles = (tree: Tree): StylesheetFiles => ({
-  read: (path) => tree.read(path, 'utf-8'),
-  children: (dir) => tree.children(dir),
-  isFile: (path) => tree.isFile(path),
-});
 
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 const firstExisting = (tree: Tree, candidates: string[]): string | null => candidates.find((path) => tree.exists(path)) ?? null;
@@ -117,12 +114,7 @@ function sassEvidence(tree: Tree, app: AppTarget): string[] {
  * when that isn't one file. add-storybook imports it in Storybook's preview.
  */
 export function tailwindStylesheet(tree: Tree, app: AppTarget): string | null {
-  const src = prefixOf(app.sourceRoot);
-  if (app.framework === 'react-vite') return viteTailwindEntry(app, treeFiles(tree)) ?? viteAppLayerStylesheet(app.sourceRoot);
-  const layout = firstExisting(tree, [`${src}app/layout.tsx`, `${src}app/layout.jsx`]);
-  const text = layout === null ? null : tree.read(layout, 'utf-8');
-  const found = text === null ? null : layoutStylesheet(text);
-  return layout !== null && found?.status === 'found' ? posix.normalize(posix.join(posix.dirname(layout), found.spec)) : null;
+  return tailwindEntryStylesheet(app, treeFiles(tree));
 }
 
 /** `@source` for the workspace libraries, as the stylesheet at `stylesheet` sees them. */
@@ -278,6 +270,8 @@ export function runAddTailwind(tree: Tree, options: AddTailwindGeneratorSchema):
   if (sass.length > 0) return refusedReport(dryRun, { reason: 'sass', evidence: sass } satisfies TailwindRefusal);
 
   const { steps, handWired } = app.framework === 'react-vite' ? wireReactVite(tree, app, write) : { steps: wireNext(tree, app, write), handWired: null };
+  // an app add-storybook recorded: its Storybook preview loads the same stylesheet
+  if (recordedToolProjects(readToolkitConfig(tree), 'storybook').includes(target.project)) steps.push(storybookPreviewStep(tree, app, write));
   const { dependencies, added } = addDependencies(tree, app, write);
 
   const config = readToolkitConfig(tree);

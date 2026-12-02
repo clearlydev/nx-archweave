@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { hasTailwindImport } from './tailwind-edits.ts';
+import { hasTailwindImport, layoutStylesheet } from './tailwind-edits.ts';
 
 /** How a caller reads workspace files, by workspace-relative path: add-tailwind through the Nx
  * Tree, doctor from disk. */
@@ -58,4 +58,23 @@ export function viteTailwindEntry(app: { root: string; sourceRoot: string }, fil
   const wired = loaded.filter((path) => hasTailwindImport(files.read(path) ?? ''));
   const appLayer = viteAppLayerStylesheet(app.sourceRoot);
   return wired.includes(appLayer) ? appLayer : (wired[0] ?? null);
+}
+
+/** A Next.js app's root layout under the source root (`app/layout.tsx` or `.jsx`), if any. */
+export function nextRootLayout(app: { sourceRoot: string }, files: StylesheetFiles): string | null {
+  const src = prefixOf(app.sourceRoot);
+  return [`${src}app/layout.tsx`, `${src}app/layout.jsx`].find((path) => files.isFile(path) && files.read(path) !== null) ?? null;
+}
+
+/**
+ * The stylesheet that loads Tailwind for an app. React + Vite: the one the app already loads
+ * Tailwind from, else the app layer's `app/styles/index.css`. Next.js: the one local stylesheet
+ * the root layout imports, or null when that isn't exactly one file. add-tailwind writes to it,
+ * add-storybook imports it in Storybook's preview, and doctor checks both against it.
+ */
+export function tailwindEntryStylesheet(app: { root: string; sourceRoot: string; framework: 'react-vite' | 'next' }, files: StylesheetFiles): string | null {
+  if (app.framework === 'react-vite') return viteTailwindEntry(app, files) ?? viteAppLayerStylesheet(app.sourceRoot);
+  const layout = nextRootLayout(app, files);
+  const found = layout === null ? null : layoutStylesheet(files.read(layout) ?? '');
+  return layout !== null && found?.status === 'found' ? posix.normalize(posix.join(posix.dirname(layout), found.spec)) : null;
 }

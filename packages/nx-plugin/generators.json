@@ -41,6 +41,11 @@
       "schema": "./src/generators/add-tailwind/schema.json",
       "description": "Add Tailwind CSS v4 to a React (Vite) or Next.js app, wired to the FSD layers"
     },
+    "add-storybook": {
+      "factory": "./dist/generators/add-storybook/generator",
+      "schema": "./src/generators/add-storybook/schema.json",
+      "description": "Finish an app's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example"
+    },
     "add-fsd-lite": {
       "factory": "./dist/generators/add-fsd-lite/generator",
       "schema": "./src/generators/add-fsd-lite/schema.json",

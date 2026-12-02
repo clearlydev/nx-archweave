@@ -14,6 +14,7 @@ import { featureGenerator } from './feature/generator.ts';
 import { entityGenerator } from './entity/generator.ts';
 import { sharedGenerator } from './shared/generator.ts';
 import { allowBuildsGenerator } from './allow-builds/generator.ts';
+import { addStorybookGenerator } from './add-storybook/generator.ts';
 import { addTailwindGenerator } from './add-tailwind/generator.ts';
 
 /**
@@ -32,6 +33,12 @@ const withViteApp = (tree: Tree) => {
   tree.write('package.json', JSON.stringify({ name: 'ws', devDependencies: { react: '19.0.0' } }));
   tree.write('vite.config.mts', "import react from '@vitejs/plugin-react';\nexport default { plugins: [react()] };\n");
   tree.write('src/app/app.tsx', "import { x } from './x';\n");
+};
+// add-storybook also needs Nx's Storybook setup there (.storybook/main and storybook)
+const withStorybookApp = (tree: Tree) => {
+  withViteApp(tree);
+  tree.write('package.json', JSON.stringify({ name: 'ws', devDependencies: { react: '19.0.0', storybook: '^10.6.2' } }));
+  tree.write('.storybook/main.ts', "export default { stories: ['../src/app/**/*.stories.tsx'] };\n");
 };
 const withLayer = (layer: string) => (tree: Tree) => {
   withApp(tree);
@@ -52,6 +59,7 @@ const ENTRIES: [string, (tree: Tree) => Promise<unknown>, RegExp, (tree: Tree) =
   ['add-fsd-lite', (tree) => addFsdLiteGenerator(tree, { frontend: 'react-vite' }), /add-fsd-lite dry-run/, withApp],
   ['add-agent-rules', (tree) => addAgentRulesGenerator(tree, {}), /add-agent-rules dry-run/, noop],
   ['add-tailwind', (tree) => addTailwindGenerator(tree, {}), /add-tailwind dry-run/, withViteApp],
+  ['add-storybook', (tree) => addStorybookGenerator(tree, {}), /add-storybook dry-run/, withStorybookApp],
   ['add-github-templates', (tree) => addGithubTemplatesGenerator(tree, {}), /add-github-templates dry-run/, noop],
   ['add-review', (tree) => addReviewGenerator(tree, {}), /add-review dry-run/, noop],
   ['add-backend', (tree) => addBackendGenerator(tree, { backend: 'express' }), /add-backend \(express\) — dry run/, noop],

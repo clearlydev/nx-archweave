@@ -9,6 +9,7 @@ import { isToolkitManaged } from './toolkit-managed.ts';
 import { buildFsdEnforcementCheck, buildFsdRuleAnchoredCheck } from './fsd-enforcement-check.ts';
 import { buildLintCacheCheck, buildLintInputsSpreadCheck } from './lint-cache-check.ts';
 import type { DoctorProject } from './doctor-projects.ts';
+import { buildStorybookSetupCheck } from './storybook-setup-check.ts';
 import { buildTailwindSetupCheck } from './tailwind-setup-check.ts';
 
 const NOT_APPLICABLE_IDS = [
@@ -18,6 +19,7 @@ const NOT_APPLICABLE_IDS = [
   'fsd-lint-cache',
   'lint-inputs-spread',
   'tailwind-setup',
+  'storybook-setup',
   'nx-version',
   'package-manager',
   'workspace-root',
@@ -87,6 +89,7 @@ export function runDoctorChecks(root: string, projects?: DoctorProject[], nxSupp
     buildLintCacheCheck(root, projects),
     buildLintInputsSpreadCheck(root, projects),
     buildTailwindSetupCheck(root, projects),
+    buildStorybookSetupCheck(root, projects),
     createDoctorCheck({
       id: 'package-manager',
       label: 'Package manager',

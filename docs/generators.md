@@ -2,11 +2,11 @@
 
 English | [한국어](ko-KR/generators.md)
 
-This page covers all 17 generators and their options, plus the two presets (`quick-start` and `team`) that `init` turns into concrete defaults. `solo` is an alias of `quick-start`.
+This page covers all 18 generators and their options, plus the two presets (`quick-start` and `team`) that `init` turns into concrete defaults. `solo` is an alias of `quick-start`.
 
 ## Generators
 
-The 17 generators are grouped by what they do. Each group starts with a short table, then gives each generator its own section with its options.
+The 18 generators are grouped by what they do. Each group starts with a short table, then gives each generator its own section with its options.
 
 The commands the generators print use the workspace's package manager (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`), read from its lockfile or from `toolkit.config.json`. When neither says, nx commands are printed as `npx nx`, and install commands in pnpm's form with a note to use your package manager's.
 
@@ -74,6 +74,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 - a review workflow nx-archweave did not generate, review workflows of two providers, and a pinned pnpm version next to a `packageManager` field
 - a review workflow generated before 0.2.2, as an error: its `review` check passes when the AI review posts no summary (fail-open). Re-run `add-review --onConflict=overwrite`
 - for each app `add-tailwind` recorded (`tailwind.projects`): the Vite plugin or the PostCSS config, a stylesheet the app loads with `@import "tailwindcss"` (for React + Vite, any stylesheet a module imports or `index.html` links counts, so Tailwind set up by hand passes), and an `@source` line in it for each workspace library the app uses that lives outside the app (`tailwind-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked. Doctor finds the libraries an app uses from its `package.json` dependencies only, so a library reached only through tsconfig `paths` is not checked, even when no `@source` covers it
+- for each app `add-storybook` recorded (`storybook.projects`): Nx's `.storybook/main`, stories that reach the whole source root, `eslint-plugin-storybook` and the `storybook-static` ignore in the app's ESLint config, and — when `add-tailwind` recorded the app too — the preview importing the app's Tailwind stylesheet (`storybook-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked
 
 ### Wiring
 
@@ -85,6 +86,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 | `add-review` | Installs the automated PR review workflow |
 | `add-backend` | Wires a backend app into the workspace |
 | `add-tailwind` | Adds Tailwind CSS v4 to a React (Vite) or Next.js app |
+| `add-storybook` | Finishes an app's Nx Storybook setup for FSD |
 
 #### `add-fsd-lite`
 
@@ -148,6 +150,27 @@ What it writes:
 - A shape it doesn't recognise (no `plugins` array, more than one Vite config, an existing PostCSS config without Tailwind, a root layout importing two stylesheets, no `src/app/app.tsx`) is left alone, and the report shows the lines to add.
 - It refuses, and writes and records nothing, when the app is on Tailwind v3 (a `tailwindcss` range below 4 or a `tailwind.config.*` file; upgrade with `npx @tailwindcss/upgrade` first) or its global styles are Sass ([Tailwind v4 is not designed to be used with Sass](https://tailwindcss.com/docs/compatibility#sass-less-and-stylus)).
 - The app is recorded in `toolkit.config.json` (`tailwind.projects`) even when some lines are left to you. `add-agent-rules` records only when every file got its block; here the record is what lets `doctor` report the lines that are still missing.
+
+#### `add-storybook`
+
+Finishes Nx's Storybook setup of one React (Vite) or Next.js app for FSD. Nx's own setup comes first; add-storybook doesn't re-implement it.
+
+- `--project` — when you leave it out: the one frontend app (recorded in `frontends`, else detected)
+- `--example` — also add an example Button, its story and the `shared/ui` public API (default: off)
+- `--applyEslint` — write the ESLint lines (without it they are shown to paste)
+- `--dryRun`
+
+Without `.storybook/main` it writes nothing and lists Nx's steps with the app's full project name: `nx add @nx/storybook`, then `nx g @nx/storybook:configuration <project> --uiFramework=<@storybook/react-vite | @storybook/nextjs>`, then add-storybook again. On pnpm 11 with Next.js, the configuration step can stop with `ERR_PNPM_IGNORED_BUILDS: core-js-pure` (its postinstall only prints a banner); the report then gives `pnpm approve-builds '!core-js-pure'` and `pnpm install`.
+
+What it does after Nx's setup:
+
+- Stories: Nx's React (Vite) glob covers only `src/app/**`; add-storybook widens it to `src/**` so stories next to `shared/ui` and the other layers are found. Next.js's glob already covers them.
+- ESLint (`--applyEslint`): `eslint-plugin-storybook`, `{ ignores: ['storybook-static'] }` and its recommended configs, after the FSD entry. build-storybook writes `storybook-static/` inside the app, and ESLint doesn't read `.gitignore`, so lint fails on the bundle without the ignore. `eslint-plugin-storybook` is added at the range `storybook` has.
+- Tailwind: for an app in `tailwind.projects`, the preview imports the stylesheet the app loads Tailwind from, as its first import (above any other stylesheet, so Preflight can't override it), also when the preview has code. If Tailwind comes later, `add-tailwind` adds the same line, so the order doesn't matter.
+- `--example`: `shared/ui/button/button.tsx`, its CSF3 story (titled `shared/ui/Button`) and `shared/ui/index.ts`; if any of them exists, none is written and the report lists them.
+- The app is recorded in `toolkit.config.json` (`storybook.projects`), and doctor's `storybook-setup` checks it.
+
+Every file gets only the line it needs; a shape it doesn't recognise is left alone with the lines to add, and a second run changes nothing. Nx's interaction tests stay at Nx's default (on); the `test-storybook` target they add is not part of `test`. Libraries are refused for now (a later pull request adds them).
 
 ### Slices
 

@@ -1,5 +1,6 @@
 import { INSTALL_ASSUMES_PNPM } from '@nx-archweave/template-engine';
 import type { ToolTargetRefusal } from '../shared/tool-target.ts';
+import { toolTargetRefusalLines } from '../shared/tool-target-report.ts';
 import type { AiHostsRecordOutcome } from '../shared/toolkit-config-file.ts';
 
 /** Why add-tailwind left the app alone, on top of the app-picking refusals. */
@@ -57,46 +58,19 @@ const NOT_WIRED_REASONS: Record<string, string> = {
   'no-css-import': 'the root layout imports no local stylesheet',
   'several-css-imports': 'the root layout imports more than one local stylesheet',
   'stylesheet-missing': 'the stylesheet the root layout imports does not exist',
+  'no-preview': 'no .storybook/preview file',
+  'no-tailwind-stylesheet': "the app's Tailwind stylesheet could not be found (see the lines above)",
 };
 
 function renderRefusal(refusal: ToolTargetRefusal | TailwindRefusal, lines: string[]): void {
-  switch (refusal.reason) {
-    case 'project-not-found':
-      lines.push(`  --project=${refusal.project} names no project in this workspace.`);
-      break;
-    case 'ambiguous-frontend':
-      lines.push('  More than one frontend app — rerun with --project=<one of them>:');
-      for (const name of refusal.candidates) lines.push(`    - ${name}`);
-      break;
-    case 'no-frontend-app':
-      if (refusal.otherProjects.length > 0) {
-        lines.push('  No project was recognised as a frontend app. If one of these is it, rerun with --project=<name>:');
-        for (const name of refusal.otherProjects) lines.push(`    - ${name}`);
-      } else {
-        lines.push('  The workspace has no frontend app — create one (nx g @nx/react:app or nx g @nx/next:app), then rerun.');
-      }
-      break;
-    case 'invalid-project-json':
-      lines.push(`  A project.json could not be parsed (${refusal.detail}) — fix it, then rerun.`);
-      break;
-    case 'not-a-frontend':
-      lines.push(`  ${refusal.project} is not a frontend app (a backend, a library, or not in toolkit.config.json's frontends).`);
-      if (refusal.recordedFrontends.length > 0) {
-        lines.push('  The frontend apps recorded in toolkit.config.json:');
-        for (const name of refusal.recordedFrontends) lines.push(`    - ${name}`);
-      }
-      break;
-    case 'unsupported-framework':
-      lines.push(`  ${refusal.project} is a ${refusal.framework} app; add-tailwind supports React (Vite) and Next.js apps.`);
-      break;
-    case 'tailwind-v3':
-      lines.push(`  Tailwind CSS v3 is set up here (${refusal.evidence.join(', ')}).`);
-      lines.push('  Upgrade it to v4 first (npx @tailwindcss/upgrade), then rerun add-tailwind.');
-      break;
-    case 'sass':
-      lines.push(`  The app's global styles are Sass (${refusal.evidence.join(', ')}), and Tailwind CSS v4 is not designed to be used with Sass, Less or Stylus:`);
-      lines.push(`  ${SASS_DOCS}`);
-      break;
+  if (refusal.reason === 'tailwind-v3') {
+    lines.push(`  Tailwind CSS v3 is set up here (${refusal.evidence.join(', ')}).`);
+    lines.push('  Upgrade it to v4 first (npx @tailwindcss/upgrade), then rerun add-tailwind.');
+  } else if (refusal.reason === 'sass') {
+    lines.push(`  The app's global styles are Sass (${refusal.evidence.join(', ')}), and Tailwind CSS v4 is not designed to be used with Sass, Less or Stylus:`);
+    lines.push(`  ${SASS_DOCS}`);
+  } else {
+    lines.push(...toolTargetRefusalLines(refusal, 'add-tailwind'));
   }
 }
 
@@ -113,7 +87,7 @@ function renderStep(step: TailwindStep, lines: string[]): void {
       break;
     case 'not-wired':
       lines.push(
-        `  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}. ${step.target === undefined ? 'Add this yourself:' : `Add these lines to ${step.target}:`}`,
+        `  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}.${(step.lines ?? []).length === 0 ? '' : step.target === undefined ? ' Add this yourself:' : ` Add these lines to ${step.target}:`}`,
       );
       for (const line of step.lines ?? []) lines.push(`    ${line}`);
       break;

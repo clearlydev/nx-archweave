@@ -197,6 +197,52 @@ describe('add-tailwind — React (Vite)', () => {
   });
 });
 
+describe('add-tailwind — a Storybook add-storybook recorded', () => {
+  const withStorybook = (tree: Tree, preview: string | null = ''): Tree => {
+    tree.write('toolkit.config.json', JSON.stringify({ storybook: { projects: ['@a/web'] } }, null, 2) + '\n');
+    if (preview !== null) tree.write('apps/web/.storybook/preview.ts', preview);
+    return tree;
+  };
+
+  it('add-tailwind after add-storybook adds the preview import once', () => {
+    const tree = withStorybook(viteWorkspace());
+    const report = runAddTailwind(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/styles/index.css';\n");
+    expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBe('applied');
+    const again = runAddTailwind(tree, {});
+    expect(outcomes(again)['apps/web/.storybook/preview.ts']).toBe('already-applied');
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/styles/index.css';\n");
+  });
+
+  it('the preview imports the hand-wired stylesheet, above its other imports', () => {
+    const tree = withStorybook(viteWorkspace(), "import './fonts.css';\nexport default {};\n");
+    tree.write('apps/web/src/styles.css', '@import "tailwindcss";\n');
+    runAddTailwind(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/styles.css';\nimport './fonts.css';\nexport default {};\n");
+  });
+
+  it('no Storybook record: no preview step', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/.storybook/preview.ts', '');
+    const report = runAddTailwind(tree, {});
+    expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBeUndefined();
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe('');
+  });
+
+  it('recorded but no preview file: the line is reported', () => {
+    const report = runAddTailwind(withStorybook(viteWorkspace(), null), {});
+    expect(report.steps.find((step) => step.file === 'apps/web/.storybook/preview.ts')).toMatchObject({ outcome: 'not-wired', reason: 'no-preview', lines: ["import '../src/app/styles/index.css';"] });
+  });
+
+  it("Next.js: the root layout's stylesheet", () => {
+    const tree = nextWorkspace();
+    tree.write('toolkit.config.json', JSON.stringify({ storybook: { projects: ['@a/web'] } }));
+    tree.write('apps/web/.storybook/preview.ts', '');
+    runAddTailwind(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/global.css';\n");
+  });
+});
+
 describe('add-tailwind — Next.js', () => {
   it('creates the PostCSS config and loads Tailwind from the stylesheet the root layout imports', () => {
     const tree = nextWorkspace();

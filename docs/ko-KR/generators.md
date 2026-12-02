@@ -2,11 +2,11 @@
 
 [English](../generators.md) | 한국어
 
-제너레이터 17종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
+제너레이터 18종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
 
 ## 제너레이터
 
-제너레이터 17종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
+제너레이터 18종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
 
 제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요.
 
@@ -74,6 +74,7 @@
 - nx-archweave가 만들지 않은 리뷰 워크플로, 두 공급자의 리뷰 워크플로가 함께 있는 경우, `packageManager`가 있는데 pnpm 버전을 고정한 경우
 - 0.2.2 이전에 생성된 리뷰 워크플로(error). AI 리뷰가 요약을 게시하지 않아도 `review` check가 통과해요(fail-open). `add-review --onConflict=overwrite`를 다시 실행하세요
 - `add-tailwind`가 기록한 앱(`tailwind.projects`)마다: Vite plugin이나 PostCSS 설정, 앱이 불러오는 스타일 파일의 `@import "tailwindcss"`(React + Vite는 모듈이 import하거나 `index.html`이 링크하는 스타일 파일이면 어느 것이든 인정해서, 손으로 붙인 Tailwind도 통과해요), 그 파일 안에 앱 밖에 있는 워크스페이스 라이브러리를 쓰면 그 라이브러리를 가리키는 `@source` 줄(`tailwind-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요. 앱이 쓰는 라이브러리는 `package.json`의 의존 목록으로만 찾기 때문에, tsconfig `paths`로만 연결된 라이브러리는 `@source` 밖에 있어도 검사하지 못해요
+- `add-storybook`이 기록한 앱(`storybook.projects`)마다: Nx의 `.storybook/main`, 소스 루트 전체에 닿는 stories 범위, 앱 ESLint 설정의 `eslint-plugin-storybook`과 `storybook-static` ignore, 그리고 `add-tailwind`도 기록한 앱이면 preview가 앱의 Tailwind 스타일 파일을 import하는지(`storybook-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요
 
 ### 배선
 
@@ -85,6 +86,7 @@
 | `add-review` | 자동 PR 리뷰 워크플로 설치 |
 | `add-backend` | 워크스페이스에 백엔드 앱 배선 |
 | `add-tailwind` | React(Vite)나 Next.js 앱에 Tailwind CSS v4 추가 |
+| `add-storybook` | 앱의 Nx Storybook 설정을 FSD에 맞게 마무리 |
 
 #### `add-fsd-lite`
 
@@ -148,6 +150,27 @@ React(Vite)나 Next.js 앱 하나에 Tailwind CSS v4를 붙여요.
 - 모르는 모양(`plugins` 배열이 없음, Vite 설정이 둘 이상, Tailwind가 없는 기존 PostCSS 설정, 스타일 파일 두 개를 import하는 root layout, `src/app/app.tsx` 없음)은 고치지 않고, 넣을 줄을 리포트에 보여 줘요.
 - 앱이 Tailwind v3이거나(`tailwindcss` 범위가 4 미만, 또는 `tailwind.config.*` 파일. 먼저 `npx @tailwindcss/upgrade`로 올려 주세요) 전역 스타일이 Sass이면([Tailwind v4는 Sass와 함께 쓰도록 만들어지지 않았어요](https://tailwindcss.com/docs/compatibility#sass-less-and-stylus)) 거절하고, 아무것도 쓰거나 기록하지 않아요.
 - 줄 일부를 직접 넣어야 하는 경우에도 앱을 `toolkit.config.json`(`tailwind.projects`)에 기록해요. `add-agent-rules`는 모든 파일에 블록이 들어갔을 때만 기록하지만, 여기서는 기록이 있어야 `doctor`가 아직 빠진 줄을 알려 줄 수 있기 때문이에요.
+
+#### `add-storybook`
+
+React(Vite)나 Next.js 앱 하나에서 Nx가 해 둔 Storybook 설정을 FSD에 맞게 마무리해요. Nx의 설정이 먼저이고, add-storybook이 그 일을 다시 구현하지는 않아요.
+
+- `--project` — 생략하면 유일한 프론트엔드 앱(`frontends`에 기록된 앱, 없으면 감지한 앱)
+- `--example` — 예시 Button, 그 스토리, `shared/ui` public API도 추가(기본값: 꺼짐)
+- `--applyEslint` — ESLint 줄을 직접 써요(없으면 붙여 넣을 줄을 보여 줘요)
+- `--dryRun`
+
+`.storybook/main`이 없으면 아무것도 쓰지 않고, 앱의 프로젝트 전체 이름으로 Nx 단계를 순서대로 보여 줘요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <프로젝트> --uiFramework=<@storybook/react-vite | @storybook/nextjs>`, 그리고 add-storybook 다시. pnpm 11 × Next.js에서는 설정 단계가 `ERR_PNPM_IGNORED_BUILDS: core-js-pure`로 멈출 수 있어요(이 패키지의 postinstall은 배너만 출력해요). 그때 할 `pnpm approve-builds '!core-js-pure'`와 `pnpm install`도 리포트에 있어요.
+
+Nx 설정 뒤에 하는 일:
+
+- 스토리 범위: Nx의 React(Vite) glob은 `src/app/**`만 봐요. add-storybook이 `src/**`로 넓혀서 `shared/ui`와 다른 레이어의 스토리도 찾게 해요. Next.js의 glob은 이미 덮고 있어요.
+- ESLint(`--applyEslint`): FSD 항목 뒤에 `eslint-plugin-storybook`, `{ ignores: ['storybook-static'] }`, recommended 설정을 넣어요. build-storybook이 앱 안에 `storybook-static/`을 쓰고 ESLint는 `.gitignore`를 읽지 않아서, ignore가 없으면 번들 때문에 lint가 실패해요. `eslint-plugin-storybook`은 `storybook`과 같은 범위로 추가해요.
+- Tailwind: `tailwind.projects`에 있는 앱이면, 앱이 Tailwind를 불러오는 스타일 파일을 preview의 첫 import로 넣어요. 다른 스타일 파일보다 앞에 둬서 Preflight가 그 스타일을 덮지 않게 하고, preview에 코드가 있어도 넣어요. Tailwind를 나중에 붙이면 `add-tailwind`가 같은 줄을 넣어서, 순서와 상관없이 같아요.
+- `--example`: `shared/ui/button/button.tsx`, CSF3 스토리(제목 `shared/ui/Button`), `shared/ui/index.ts`. 하나라도 이미 있으면 하나도 쓰지 않고 그 파일들을 리포트에 적어요.
+- 앱을 `toolkit.config.json`(`storybook.projects`)에 기록하고, doctor의 `storybook-setup`이 점검해요.
+
+파일마다 필요한 줄만 넣고, 모르는 모양은 고치지 않고 넣을 줄을 보여 주며, 두 번째 실행은 아무것도 바꾸지 않아요. Nx의 interaction tests는 Nx 기본값(켜짐)을 따르고, 그때 생기는 `test-storybook` 타깃은 `test`에 들어가지 않아요. 라이브러리는 아직 거절해요(다음 pull request에서 추가해요).
 
 ### 슬라이스
 
