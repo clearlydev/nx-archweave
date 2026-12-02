@@ -237,9 +237,26 @@ try {
       "await page(tree, { name: 'home', segments: ['ui'] });",
       'console.log = log;',
       "console.log(JSON.stringify(tree.listChanges().map((c) => c.path).filter((p) => p.startsWith('.github/') || p.startsWith('src/')).sort()));",
+      // add-tailwind's two templates: the React + Vite stylesheet and the Next.js PostCSS config
+      "const { runAddTailwind } = await import(`${dir}/add-tailwind/generator.js`);",
+      'const vite = createTreeWithEmptyWorkspace();',
+      "vite.write('package.json', JSON.stringify({ devDependencies: { react: '19.0.0', vite: '^8.0.0' } }));",
+      "vite.write('apps/web/project.json', JSON.stringify({ name: 'web', projectType: 'application', sourceRoot: 'apps/web/src' }));",
+      "vite.write('apps/web/vite.config.mts', \"import react from '@vitejs/plugin-react';\\nexport default { plugins: [react()] };\\n\");",
+      "vite.write('apps/web/src/app/app.tsx', 'export default function App() { return null; }\\n');",
+      'runAddTailwind(vite, {});',
+      'const next = createTreeWithEmptyWorkspace();',
+      "next.write('package.json', JSON.stringify({ dependencies: { next: '~16.4.1', react: '19.0.0' } }));",
+      "next.write('apps/web/project.json', JSON.stringify({ name: 'web', projectType: 'application', sourceRoot: 'apps/web' }));",
+      "next.write('apps/web/next.config.js', 'module.exports = {};\\n');",
+      "next.write('apps/web/src/app/layout.tsx', \"import './global.css';\\n\");",
+      "next.write('apps/web/src/app/global.css', 'html {}\\n');",
+      'runAddTailwind(next, {});',
+      "console.log(JSON.stringify({ stylesheet: vite.read('apps/web/src/app/styles/index.css', 'utf-8'), postcss: next.read('apps/web/postcss.config.mjs', 'utf-8') }));",
     ].join('\n'),
   );
-  const written = JSON.parse(run('node', [render], { cwd: installDir }).trim().split('\n').pop());
+  const [writtenLine, tailwindLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-2);
+  const written = JSON.parse(writtenLine);
   const expected = [
     '.github/CODEOWNERS',
     '.github/ISSUE_TEMPLATE/bug-report.yml',
@@ -254,6 +271,14 @@ try {
     throw new Error(`generated files differ:\n  expected ${JSON.stringify(expected)}\n  got      ${JSON.stringify(written)}`);
   }
   log(`  OK  add-github-templates and page wrote ${written.length} files from their templates`);
+  const tailwind = JSON.parse(tailwindLine);
+  if (tailwind.stylesheet !== '@import "tailwindcss";\n@source "../../../../../libs";\n') {
+    throw new Error(`add-tailwind's stylesheet template rendered ${JSON.stringify(tailwind.stylesheet)}`);
+  }
+  if (!tailwind.postcss?.includes("'@tailwindcss/postcss': {}")) {
+    throw new Error(`add-tailwind's PostCSS template rendered ${JSON.stringify(tailwind.postcss)}`);
+  }
+  log('  OK  add-tailwind rendered its stylesheet and PostCSS config templates');
 
   log('all generator factories imported successfully from the installed tarball');
 } catch (error) {
