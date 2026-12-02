@@ -105,18 +105,31 @@ describe('ensurePreviewImport', () => {
     expect(ensurePreviewImport('', '../src/app/styles/index.css')).toEqual({ status: 'applied', text: "import '../src/app/styles/index.css';\n" });
   });
 
-  it('a preview with only imports gets it first', () => {
+  it('a preview that imports another stylesheet gets ours first, so Tailwind comes before it', () => {
     expect(ensurePreviewImport("import './fonts.css';\n", '../src/styles.css')).toEqual({ status: 'applied', text: "import '../src/styles.css';\nimport './fonts.css';\n" });
   });
 
-  it('already imported', () => {
-    expect(ensurePreviewImport("import \"../src/styles.css\";\n", '../src/styles.css')).toEqual({ status: 'already-applied' });
+  it('already imported, also when the path is written another way', () => {
+    expect(ensurePreviewImport('import "../src/styles.css";\n', '../src/styles.css')).toEqual({ status: 'already-applied' });
+    expect(ensurePreviewImport("import './../src/styles.css';\nconst preview = {};\nexport default preview;\n", '../src/styles.css')).toEqual({ status: 'already-applied' });
   });
 
-  it('a preview with code is reported', () => {
-    expect(ensurePreviewImport("import type { Preview } from '@storybook/react';\nconst preview: Preview = {};\nexport default preview;\n", '../src/styles.css')).toEqual({
-      status: 'unrecognized',
-      reason: 'preview-has-code',
+  it("a preview with code (Storybook's own shape) gets the import above its first import", () => {
+    const preview = "// Storybook preview\nimport type { Preview } from '@storybook/react-vite';\n\nconst preview: Preview = { parameters: {} };\nexport default preview;\n";
+    expect(ensurePreviewImport(preview, '../src/styles.css')).toEqual({
+      status: 'applied',
+      text: "// Storybook preview\nimport '../src/styles.css';\nimport type { Preview } from '@storybook/react-vite';\n\nconst preview: Preview = { parameters: {} };\nexport default preview;\n",
+    });
+  });
+
+  it('a preview with code and no imports gets it at the top', () => {
+    expect(ensurePreviewImport('export default {};\n', '../src/styles.css')).toEqual({ status: 'applied', text: "import '../src/styles.css';\nexport default {};\n" });
+  });
+
+  it('keeps CRLF line endings', () => {
+    expect(ensurePreviewImport("import './a.css';\r\nexport default {};\r\n", '../src/styles.css')).toEqual({
+      status: 'applied',
+      text: "import '../src/styles.css';\r\nimport './a.css';\r\nexport default {};\r\n",
     });
   });
 });

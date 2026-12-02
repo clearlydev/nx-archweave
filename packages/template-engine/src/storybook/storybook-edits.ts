@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { STORYBOOK_ESLINT_IGNORE, STORYBOOK_ESLINT_IMPORT, STORYBOOK_ESLINT_SPREAD, stylesheetImportLine } from '@nx-archweave/templates';
 import { maskComments } from '../backend/eslint-boundaries.ts';
 import { insertConfigEntries } from '../lib/eslint-config-array.ts';
@@ -56,15 +57,21 @@ export function applyStorybookEslintConfig(configText: string): EditResult {
   return result.status === 'applied' ? result : { status: 'unrecognized', reason: 'unknown-eslint-config' };
 }
 
-const ANY_IMPORT = /^[ \t]*import\b[^;]*;?[ \t]*\r?$/gm;
+/** The specifier of every top-level import, side-effect or not. */
+const IMPORT_SPEC = /^[ \t]*import\b(?:[^;'"]*?\bfrom\s*)?\s*['"]([^'"]+)['"]/gm;
 
-/** Storybook's preview imports `spec` first. Nx writes an empty preview; one with only imports
- * gets the line on top; one with code is left to the user. */
+/**
+ * Storybook's preview imports `spec` (the app's Tailwind stylesheet) as its very first import —
+ * above any other stylesheet, so Tailwind's Preflight can't override the styles those set. A
+ * preview with code gets it too (Storybook's own preview has a `Preview` object). One that
+ * already imports the same file, however the path is written, is left as it is.
+ */
 export function ensurePreviewImport(previewText: string, spec: string): EditResult {
-  const escaped = spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const masked = maskComments(previewText);
-  if (new RegExp(`^\\s*import\\s+['"]${escaped}['"]`, 'm').test(masked)) return { status: 'already-applied' };
-  if (masked.replace(ANY_IMPORT, '').trim() !== '') return { status: 'unrecognized', reason: 'preview-has-code' };
+  const imports = [...masked.matchAll(IMPORT_SPEC)];
+  if (imports.some((match) => posix.normalize(match[1]) === posix.normalize(spec))) return { status: 'already-applied' };
   const eol = previewText.includes('\r\n') ? '\r\n' : '\n';
-  return { status: 'applied', text: `${stylesheetImportLine(spec)}${eol}${previewText}` };
+  const line = `${stylesheetImportLine(spec)}${eol}`;
+  const first = imports[0]?.index ?? 0;
+  return { status: 'applied', text: `${previewText.slice(0, first)}${line}${previewText.slice(first)}` };
 }
