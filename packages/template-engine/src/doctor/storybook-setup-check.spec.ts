@@ -78,6 +78,19 @@ describe('storybook-setup', () => {
     expect(check.evidence).toContain("@a/web: apps/web/eslint.config.mjs does not ignore storybook-static — lint reads the built Storybook otherwise");
   });
 
+  it('an app without an ESLint flat config: no ESLint lines (lint is not set up there)', () => {
+    const check = buildStorybookSetupCheck(viteApp({ 'apps/web/eslint.config.mjs': null }), [web]);
+    expect(check.status).toBe('pass');
+    expect(check.evidence.some((line) => line.includes('eslint'))).toBe(false);
+  });
+
+  it('a recorded app that is neither React (Vite) nor Next.js is a warning, as in tailwind-setup', () => {
+    const root = workspace({ 'toolkit.config.json': record(['@a/web']), 'apps/web/src/main.ts': 'export {};\n' });
+    const check = buildStorybookSetupCheck(root, [web]);
+    expect(check.status).toBe('warning');
+    expect(check.evidence.some((line) => line.startsWith('@a/web: not a React (Vite) or Next.js app'))).toBe(true);
+  });
+
   it('a Tailwind app whose preview does not import the stylesheet', () => {
     const check = buildStorybookSetupCheck(nextApp({ 'apps/web/.storybook/preview.ts': '' }), [web]);
     expect(check.evidence).toContain("@a/web: apps/web/.storybook/preview.ts does not import apps/web/src/app/global.css — add import '../src/app/global.css'; first");

@@ -253,9 +253,15 @@ try {
       "next.write('apps/web/src/app/global.css', 'html {}\\n');",
       'runAddTailwind(next, {});',
       "console.log(JSON.stringify({ stylesheet: vite.read('apps/web/src/app/styles/index.css', 'utf-8'), postcss: next.read('apps/web/postcss.config.mjs', 'utf-8') }));",
+      // add-storybook's --example templates, on the same React + Vite app after Nx's Storybook setup
+      "const { runAddStorybook } = await import(`${dir}/add-storybook/generator.js`);",
+      "vite.write('package.json', JSON.stringify({ devDependencies: { react: '19.0.0', vite: '^8.0.0', storybook: '^10.6.2' } }));",
+      "vite.write('apps/web/.storybook/main.ts', \"export default { stories: ['../src/app/**/*.stories.tsx'] };\\n\");",
+      "runAddStorybook(vite, { example: true });",
+      "console.log(JSON.stringify({ story: vite.read('apps/web/src/shared/ui/button/button.stories.tsx', 'utf-8'), api: vite.read('apps/web/src/shared/ui/index.ts', 'utf-8') }));",
     ].join('\n'),
   );
-  const [writtenLine, tailwindLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-2);
+  const [writtenLine, tailwindLine, storybookLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-3);
   const written = JSON.parse(writtenLine);
   const expected = [
     '.github/CODEOWNERS',
@@ -279,6 +285,12 @@ try {
     throw new Error(`add-tailwind's PostCSS template rendered ${JSON.stringify(tailwind.postcss)}`);
   }
   log('  OK  add-tailwind rendered its stylesheet and PostCSS config templates');
+  const storybook = JSON.parse(storybookLine);
+  if (!storybook.story?.includes("from '@storybook/react-vite'") || !storybook.story.includes('satisfies Meta<typeof Button>')) {
+    throw new Error(`add-storybook's example story rendered ${JSON.stringify(storybook.story)}`);
+  }
+  if (storybook.api !== "export { Button } from './button/button';\n") throw new Error(`add-storybook's shared/ui public API rendered ${JSON.stringify(storybook.api)}`);
+  log("  OK  add-storybook rendered its --example templates");
 
   log('all generator factories imported successfully from the installed tarball');
 } catch (error) {
