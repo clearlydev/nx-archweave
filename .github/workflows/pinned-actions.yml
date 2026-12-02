@@ -1,7 +1,7 @@
-# The actions nx-archweave's generated review workflows use, pinned exactly as
-# packages/template-engine/src/review/action-pins.ts pins them. Nothing runs here: the file
-# exists so Dependabot (which reads only workflow files) opens pull requests when a pinned
-# action releases. A spec fails until action-pins.ts matches this file again.
+# The actions nx-archweave's generated review workflows use, and the one place their pins live:
+# the generate-pins target writes packages/template-engine/src/review/action-pins.generated.ts
+# from this file. Nothing runs here: Dependabot reads only workflow files, so this is where its
+# update pull requests land. CI checks each pin against its version tag (tools/sync-pins.mjs).
 name: Pinned actions
 
 on: workflow_dispatch

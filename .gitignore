@@ -35,3 +35,5 @@ Thumbs.db
 .nx/self-healing
 .nx/migrate-runs
 
+# Written from .github/workflows/pinned-actions.yml by the generate-pins target
+packages/template-engine/src/review/action-pins.generated.ts

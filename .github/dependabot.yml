@@ -1,7 +1,8 @@
 version: 2
 updates:
-  # Covers this repository's workflows and pinned-actions.yml, which mirrors the SHAs the
-  # generated review workflows use (packages/template-engine/src/review/action-pins.ts).
+  # Covers this repository's workflows and pinned-actions.yml, where the generated review
+  # workflows take their action pins from. Its pull requests are titled fix: because those pins
+  # reach users' workspaces, so the update belongs in the changelog.
   # Minor and patch updates arrive once a month in one pull request, at least 7 days after
   # their release; a major update gets a pull request of its own. Security updates don't
   # follow this schedule.
@@ -9,6 +10,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: fix
     cooldown:
       default-days: 7
     groups:

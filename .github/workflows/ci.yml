@@ -75,6 +75,40 @@ jobs:
       # project, assert generators.json loads and every factory imports.
       - run: node tools/verify-tarball.mjs
 
+  # Each pin in pinned-actions.yml has to be the commit its version tag points at: the generated
+  # review workflows take their pins from that file, and they run with repository secrets. The
+  # job runs on every pull request, so it can be a required check without leaving others
+  # waiting, and does its work only when the file changed. It reads the GitHub API, nothing more.
+  pins:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether this PR changes pinned-actions.yml
+        id: filter
+        run: |
+          if git diff --name-only "origin/$GITHUB_BASE_REF"...HEAD | grep -qx '.github/workflows/pinned-actions.yml'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "pinned-actions.yml unchanged — pin check skipped"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.filter.outputs.run == 'true'
+        with:
+          node-version: 22
+
+      - run: node tools/sync-pins.mjs
+        if: steps.filter.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # The unit tests on Windows, so a test (or a file comparison) that assumes POSIX paths,
   # permissions or LF-only text is caught. Nightly and on a manual run only: pull requests
   # don't wait on a Windows runner. The CRLF handling itself is covered by unit tests that

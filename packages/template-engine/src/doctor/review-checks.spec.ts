@@ -2,8 +2,28 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildReviewChecks } from './review-checks.ts';
+import { REVIEW_PROVIDERS } from '../review/provider.ts';
 
-const FIXTURES = join(__dirname, '../../../../tools/fixtures/doctor');
+/** The fixtures, copied so the three that hold "the workflow add-review writes today" get it
+ * rendered now: their pins come from pinned-actions.yml and change with each Dependabot update. */
+const FIXTURES = mkdtempSync(join(tmpdir(), 'review-fixtures-'));
+cpSync(join(__dirname, '../../../../tools/fixtures/doctor'), FIXTURES, { recursive: true });
+for (const [dir, file, packageManager] of [
+  ['review-config-matches-workflow', 'claude-code-review.yml', 'pnpm'],
+  ['review-gemini-matches-workflow', 'gemini-code-review.yml', 'pnpm'],
+  ['review-npm-matches-workflow', 'claude-code-review.yml', 'npm'],
+] as const) {
+  const { review } = JSON.parse(readFileSync(join(FIXTURES, dir, 'toolkit.config.json'), 'utf-8'));
+  const yaml = REVIEW_PROVIDERS[review.provider as keyof typeof REVIEW_PROVIDERS].buildWorkflowYaml({
+    mode: review.mode,
+    locale: review.locale,
+    maxRounds: review.maxRounds,
+    packageManager,
+  });
+  mkdirSync(join(FIXTURES, dir, '.github/workflows'), { recursive: true });
+  writeFileSync(join(FIXTURES, dir, '.github/workflows', file), yaml);
+}
+afterAll(() => rmSync(FIXTURES, { recursive: true, force: true }));
 
 function checkFor(root: string, id: string) {
   return buildReviewChecks(root).find((c) => c.id === id);

@@ -20,7 +20,34 @@
   "nx": {
     "tags": [
       "type:engine"
-    ]
+    ],
+    "targets": {
+      "generate-pins": {
+        "command": "node tools/generate-action-pins.mjs",
+        "cache": false
+      },
+      "build": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/.github/workflows/pinned-actions.yml"
+        ],
+        "dependsOn": [
+          "generate-pins",
+          "^build"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "generate-pins",
+          "^build"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "generate-pins"
+        ]
+      }
+    }
   },
   "dependencies": {
     "@nx-archweave/review-policy": "workspace:*",
