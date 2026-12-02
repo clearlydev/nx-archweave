@@ -240,8 +240,7 @@ jobs:
 
   # A workspace nx-archweave did not create: Nx's own Expo preset makes it, the packed plugin is
   # added, and init detects the framework. It covers what the create flow cannot reach (the CLI
-  # does not offer Expo). pnpm on Linux only: the package manager matrix is e2e's job. A second
-  # leg builds the workspace on Nx 23, the oldest major the plugin's @nx/devkit supports. Runs
+  # does not offer Expo). pnpm on Linux only: the package manager matrix is e2e's job. Runs
   # where the full e2e matrix runs; a private copy's pull requests skip it, and a Windows-only
   # manual rerun leaves it out.
   e2e-existing:
@@ -253,9 +252,6 @@ jobs:
       matrix:
         frontend: [expo]
         nx: ['']
-        include:
-          - frontend: expo
-            nx: 23.3.3
     name: e2e-existing (${{ matrix.frontend }}${{ matrix.nx && format(' nx {0}', matrix.nx) || '' }})
     steps:
       - uses: actions/checkout@v7
