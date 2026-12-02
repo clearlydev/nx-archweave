@@ -17,7 +17,6 @@ import {
   tailwindEntryStylesheet,
   viteAppLayerStylesheet,
   viteTailwindEntry,
-  type StylesheetFiles,
   wireTailwindVitePlugin,
 } from '@nx-archweave/template-engine';
 import type { AddTailwindGeneratorSchema } from './schema.d.ts';
@@ -26,7 +25,9 @@ import { resolveDryRun } from '../shared/dry-run.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
 import { resolveToolTarget } from '../shared/tool-target.ts';
-import { readToolkitConfig, recordToolProject, treePackageManager } from '../shared/toolkit-config-file.ts';
+import { storybookPreviewStep } from '../shared/storybook-preview.ts';
+import { readToolkitConfig, recordedToolProjects, recordToolProject, treePackageManager } from '../shared/toolkit-config-file.ts';
+import { treeFiles } from '../shared/tree-files.ts';
 
 type Framework = 'react-vite' | 'next';
 interface AppTarget {
@@ -41,11 +42,6 @@ const TAILWIND_V3_CONFIGS = ['tailwind.config.js', 'tailwind.config.cjs', 'tailw
 /** How the app module imports the app-layer stylesheet. */
 const VITE_STYLESHEET_SPEC = './styles/index.css';
 
-const treeFiles = (tree: Tree): StylesheetFiles => ({
-  read: (path) => tree.read(path, 'utf-8'),
-  children: (dir) => tree.children(dir),
-  isFile: (path) => tree.isFile(path),
-});
 
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 const firstExisting = (tree: Tree, candidates: string[]): string | null => candidates.find((path) => tree.exists(path)) ?? null;
@@ -274,6 +270,8 @@ export function runAddTailwind(tree: Tree, options: AddTailwindGeneratorSchema):
   if (sass.length > 0) return refusedReport(dryRun, { reason: 'sass', evidence: sass } satisfies TailwindRefusal);
 
   const { steps, handWired } = app.framework === 'react-vite' ? wireReactVite(tree, app, write) : { steps: wireNext(tree, app, write), handWired: null };
+  // an app add-storybook recorded: its Storybook preview loads the same stylesheet
+  if (recordedToolProjects(readToolkitConfig(tree), 'storybook').includes(target.project)) steps.push(storybookPreviewStep(tree, app, write));
   const { dependencies, added } = addDependencies(tree, app, write);
 
   const config = readToolkitConfig(tree);

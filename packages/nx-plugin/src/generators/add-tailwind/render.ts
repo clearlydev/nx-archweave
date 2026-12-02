@@ -58,6 +58,8 @@ const NOT_WIRED_REASONS: Record<string, string> = {
   'no-css-import': 'the root layout imports no local stylesheet',
   'several-css-imports': 'the root layout imports more than one local stylesheet',
   'stylesheet-missing': 'the stylesheet the root layout imports does not exist',
+  'no-preview': 'no .storybook/preview file',
+  'no-tailwind-stylesheet': "the app's Tailwind stylesheet could not be found (see the lines above)",
 };
 
 function renderRefusal(refusal: ToolTargetRefusal | TailwindRefusal, lines: string[]): void {
@@ -85,7 +87,7 @@ function renderStep(step: TailwindStep, lines: string[]): void {
       break;
     case 'not-wired':
       lines.push(
-        `  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}. ${step.target === undefined ? 'Add this yourself:' : `Add these lines to ${step.target}:`}`,
+        `  ${step.file}: NOT changed — ${NOT_WIRED_REASONS[step.reason ?? ''] ?? step.reason}.${(step.lines ?? []).length === 0 ? '' : step.target === undefined ? ' Add this yourself:' : ` Add these lines to ${step.target}:`}`,
       );
       for (const line of step.lines ?? []) lines.push(`    ${line}`);
       break;
