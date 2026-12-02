@@ -78,6 +78,34 @@ describe('missing-input errors carry no stack, so Nx prints only the message', (
   });
 });
 
+describe("storybook.tailwind — the library Storybooks that load Tailwind", () => {
+  const config = (tree: ReturnType<typeof createTreeWithEmptyWorkspace>) => tree.read(TOOLKIT_CONFIG_PATH, 'utf-8');
+
+  it('records next to storybook.projects, keeping it', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    expect(recordToolProject(tree, 'storybook', '@a/ui', true)).toBe('created');
+    expect(recordToolProject(tree, 'storybook', '@a/ui', true, 'tailwind')).toBe('updated');
+    expect(JSON.parse(config(tree) ?? 'null')).toEqual({ storybook: { projects: ['@a/ui'], tailwind: ['@a/ui'] } });
+    expect(recordedToolProjects(readToolkitConfig(tree), 'storybook', 'tailwind')).toEqual(['@a/ui']);
+    expect(recordedToolProjects(readToolkitConfig(tree), 'storybook')).toEqual(['@a/ui']);
+  });
+
+  it('a new file, and no duplicates', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    expect(recordToolProject(tree, 'storybook', '@a/ui', true, 'tailwind')).toBe('created');
+    expect(recordToolProject(tree, 'storybook', '@a/ui', true, 'tailwind')).toBe('unchanged');
+    expect(recordToolProject(tree, 'storybook', '@a/kit', true, 'tailwind')).toBe('updated');
+    expect(JSON.parse(config(tree) ?? 'null')).toEqual({ storybook: { tailwind: ['@a/ui', '@a/kit'] } });
+  });
+
+  it('a config that is not an object is never rewritten', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '[]\n');
+    expect(recordToolProject(tree, 'storybook', '@a/ui', true, 'tailwind')).toBe('unrecognized');
+    expect(config(tree)).toBe('[]\n');
+  });
+});
+
 describe('recordToolProject / recordedToolProjects', () => {
   const config = (tree: ReturnType<typeof createTreeWithEmptyWorkspace>) => tree.read(TOOLKIT_CONFIG_PATH, 'utf-8');
 

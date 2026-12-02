@@ -155,30 +155,33 @@ export function recordedFrontends(config: Record<string, unknown> | null): strin
 
 /** A frontend tool whose apps toolkit.config.json records under `<key>.projects`. */
 export type ToolKey = 'tailwind' | 'storybook';
+/** `projects` (every tool), or `tailwind` (storybook only: library Storybooks that load Tailwind). */
+export type ToolField = 'projects' | 'tailwind';
 
-/** The apps recorded under `<key>.projects`, strings only, in order. */
-export function recordedToolProjects(config: Record<string, unknown> | null, key: ToolKey): string[] {
+/** The projects recorded under `<key>.<field>`, strings only, in order. */
+export function recordedToolProjects(config: Record<string, unknown> | null, key: ToolKey, field: ToolField = 'projects'): string[] {
   const section = config?.[key];
   if (typeof section !== 'object' || section === null) return [];
-  const projects = (section as Record<string, unknown>)['projects'];
+  const projects = (section as Record<string, unknown>)[field];
   return Array.isArray(projects) ? projects.filter((entry): entry is string => typeof entry === 'string') : [];
 }
 
-/** Adds `project` to `<key>.projects` once: other keys and the indent kept, a project already
+/** Adds `project` to `<key>.<field>` once (`storybook.tailwind` lists the library Storybooks
+ * add-storybook loaded Tailwind in): other keys and the indent kept, a project already
  * there left alone, nothing written for a file that isn't a JSON object. */
-export function recordToolProject(tree: Tree, key: ToolKey, project: string, write: boolean): AiHostsRecordOutcome {
+export function recordToolProject(tree: Tree, key: ToolKey, project: string, write: boolean, field: ToolField = 'projects'): AiHostsRecordOutcome {
   const { raw, parsed } = readToolkitConfigFile(tree);
   if (raw !== null && parsed === null) return 'unrecognized';
-  if (recordedToolProjects(parsed, key).includes(project)) return 'unchanged';
+  if (recordedToolProjects(parsed, key, field).includes(project)) return 'unchanged';
   if (write) {
     const section = parsed?.[key];
-    const projects = typeof section === 'object' && section !== null ? (section as Record<string, unknown>)['projects'] : undefined;
+    const projects = typeof section === 'object' && section !== null ? (section as Record<string, unknown>)[field] : undefined;
     const text =
       raw !== null && Array.isArray(projects)
-        ? appendJsonArrayItem(raw, [key, 'projects'], project)
+        ? appendJsonArrayItem(raw, [key, field], project)
         : typeof section === 'object' && section !== null && !Array.isArray(section)
-          ? applyJsonEdits(raw, [[[key, 'projects'], [project]]])
-          : applyJsonEdits(raw, [[[key], { projects: [project] }]]);
+          ? applyJsonEdits(raw, [[[key, field], [project]]])
+          : applyJsonEdits(raw, [[[key], { [field]: [project] }]]);
     tree.write(TOOLKIT_CONFIG_PATH, text);
   }
   return raw === null ? 'created' : 'updated';
