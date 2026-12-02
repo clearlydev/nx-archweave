@@ -260,7 +260,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
       },
       // init records aiHosts below, with its other choices; the FSD section follows this run's
       // frontend axis, the Module Boundaries section its backend axis
-      { recordHosts: false, fsdStructure: fsdEnabled, moduleBoundaries: backend === 'none' ? null : readBoundaryTags(recorded) },
+      { recordChoices: false, fsdStructure: fsdEnabled, moduleBoundaries: backend === 'none' ? null : readBoundaryTags(recorded) },
     );
     sections.push({ id: 'agentRules', enabled: true, report: { kind: 'agentRules', report } });
   } else {
@@ -336,14 +336,35 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
   const anyChoiceApplied = fsdApplied || agentRulesApplied || reviewApplied;
   const notRecorded: InitConfigOutcome['notRecorded'] = [];
   if (fsdRan && !fsdApplied) {
-    notRecorded.push({ field: 'fsd.enforcement', rerun: `add-fsd-lite --enforcement=${config.fsd.enforcement}` });
+    notRecorded.push({
+      fields: ['fsd.enforcement'],
+      reason: 'the FSD section aborted',
+      reruns: [{ note: null, rerun: `add-fsd-lite --enforcement=${config.fsd.enforcement}` }],
+    });
   }
   if (agentRulesRan && !agentRulesApplied) {
-    notRecorded.push({
-      field: 'agentRules.teamRules',
-      rerun: config.agentRules.teamRules ? 'add-agent-rules --teamRules' : 'add-agent-rules --teamRules=false',
-    });
-    notRecorded.push({ field: 'aiHosts', rerun: `add-agent-rules --hosts=${config.aiHosts.join(',')}` });
+    // One add-agent-rules run records both choices, and only once every block carries them.
+    const rerun = `add-agent-rules ${config.agentRules.teamRules ? '--teamRules' : '--teamRules=false'} --hosts=${config.aiHosts.join(',')}`;
+    const files = agentRulesSection?.report?.kind === 'agentRules' ? agentRulesSection.report.report.files : [];
+    const named = (action: string) => files.filter((file) => file.action === action).map((file) => file.filePath).join(', ');
+    const unplaced = named('unrecognized');
+    notRecorded.push(
+      unplaced !== ''
+        ? {
+            fields: ['agentRules.teamRules', 'aiHosts'],
+            reason: `the agent rules markers in ${unplaced} could not be placed`,
+            reruns: [{ note: 'fix the markers, then', rerun }],
+          }
+        : // A kept edit: matching the block first keeps the user's work, so it comes first.
+          {
+            fields: ['agentRules.teamRules', 'aiHosts'],
+            reason: `the agent rules block in ${named('user-modified')} was edited by hand and kept`,
+            reruns: [
+              { note: 'make the block match the generated one, then', rerun },
+              { note: 'or replace the block (your edits to it are lost)', rerun: `${rerun} --overwriteBlock` },
+            ],
+          },
+    );
   }
   // The FSD rule reads toolkit.config.json: lint's cache has to see it.
   const lintInputs = fsdApplied

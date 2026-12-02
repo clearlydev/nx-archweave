@@ -44,10 +44,15 @@ export type InitConfigAction = 'created' | 'updated' | 'unchanged' | 'unrecogniz
 export interface InitConfigOutcome {
   action: InitConfigAction;
   fields: string[];
-  /** Fields whose section ran but did not apply cleanly this run (aborted, or an alternate
-   * file was written), so the choice is deliberately NOT recorded — with the standalone
-   * rerun that records it once the workspace is resolved. */
-  notRecorded: { field: string; rerun: string }[];
+  /** The sections that ran but didn't carry their choices this run. */
+  notRecorded: {
+    /** The toolkit.config.json fields this section would have recorded. */
+    fields: string[];
+    /** Why the section didn't carry them this run. */
+    reason: string;
+    /** How to record them once that's resolved, in the order to try: a note, then the generator call. */
+    reruns: { note: string | null; rerun: string }[];
+  }[];
 }
 
 export interface InitReport {
@@ -194,11 +199,11 @@ export function renderInitReport(report: InitReport): string {
       case 'skipped':
         break;
     }
-    if (report.config.notRecorded.length > 0) {
-      lines.push(`  not recorded: ${report.config.notRecorded.map((n) => n.field).join(', ')} — that section did not apply cleanly`);
-      lines.push('  this run (aborted, or written as an alternate file). Once resolved, record it with:');
-      const runNx = report.runNx ?? runNxCommand(report.packageManager);
-      for (const entry of report.config.notRecorded) lines.push(`    ${runNx} g @clearlydev/nx-archweave:${entry.rerun}`);
+    const runNx = report.runNx ?? runNxCommand(report.packageManager);
+    for (const entry of report.config.notRecorded) {
+      const how = entry.reruns.every((rerun) => rerun.note === null) ? `Once resolved, record ${entry.fields.length > 1 ? 'them' : 'it'} with:` : `Record ${entry.fields.length > 1 ? 'them' : 'it'} with:`;
+      lines.push(`  not recorded: ${entry.fields.join(', ')} — ${entry.reason}. ${how}`);
+      for (const { note, rerun } of entry.reruns) lines.push(`    ${note === null ? '' : `${note}: `}${runNx} g @clearlydev/nx-archweave:${rerun}`);
     }
   }
 
@@ -244,8 +249,9 @@ export function renderLintInputs(outcome: LintInputsOutcome, dryRun: boolean): s
     'no-plugin': "@nx/eslint/plugin is not registered, so targetDefaults would replace the lint targets' inputs",
     'several-plugins': `@nx/eslint/plugin is registered more than once, so which ${outcome.target} targets it infers is up to each registration`,
     'own-targets': `${(outcome.ownTargets ?? []).join(', ')} write their own ${outcome.target} target, which keeps only what targetDefaults lists`,
-    'run-commands-defaults': `targetDefaults["nx:run-commands"] comes before targetDefaults.${outcome.target} for the inferred ${outcome.target} targets`,
-    'other-key': `targetDefaults["${outcome.key ?? ''}"] is the entry Nx applies to ${outcome.target}, ahead of targetDefaults.${outcome.target}`,
+    // The snippet below says why that entry wins; the reason only names it.
+    'run-commands-defaults': `targetDefaults["nx:run-commands"] decides the ${outcome.target} targets' inputs (below)`,
+    'other-key': `a glob key in targetDefaults decides the ${outcome.target} targets' inputs (below)`,
     'list-defaults': `targetDefaults.${outcome.target} is a list of entries, and the input belongs in each one that covers an FSD project`,
     'unreadable-defaults': `targetDefaults.${outcome.target} is neither an object nor a list of entries`,
     'existing-inputs': `targetDefaults already gives ${outcome.target} inputs of its own`,
