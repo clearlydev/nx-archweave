@@ -9,7 +9,7 @@ export type StorybookRefusal =
    * two that settle core-js-pure's skipped build when pnpm 11 stops the Next.js install. */
   | { reason: 'no-storybook-config'; project: string; commands: string[]; coreJsPure: string[] | null }
   /** `.storybook/main` exists but the workspace doesn't declare `storybook`. */
-  | { reason: 'no-storybook-dependency'; project: string };
+  | { reason: 'no-storybook-dependency'; project: string; command: string };
 
 /** One file add-storybook touches. `not-wired`: a shape it doesn't edit — `lines` are what the
  * user adds by hand, in `target` when that isn't `file`. */
@@ -49,10 +49,9 @@ const NOT_WIRED_REASONS: Record<string, string> = {
   'narrow-stories-glob': "the stories don't reach the whole source root",
   'no-eslint-config': 'no ESLint flat config found',
   'unknown-eslint-config': 'an ESLint config shape this generator does not edit',
-  'storybook-imported-under-another-name': 'eslint-plugin-storybook is imported under another name',
   'without-apply-eslint': 'ESLint configs are written only with --applyEslint',
   'no-preview': 'no .storybook/preview file',
-  'no-tailwind-stylesheet': "the app's Tailwind stylesheet could not be found — see add-tailwind's report",
+  'no-tailwind-stylesheet': "the app's Tailwind stylesheet doesn't exist — rerun add-tailwind, or see doctor's tailwind-setup",
 };
 
 function renderStep(step: StorybookStep, lines: string[]): void {
@@ -88,7 +87,7 @@ function renderRefusal(refusal: ToolTargetRefusal | StorybookRefusal, lines: str
       }
     });
   } else if (refusal.reason === 'no-storybook-dependency') {
-    lines.push(`  ${refusal.project} has a .storybook/main, but no package.json in the workspace declares storybook. Rerun Nx's setup (nx add @nx/storybook), then rerun add-storybook.`);
+    lines.push(`  ${refusal.project} has a .storybook/main, but no package.json in the workspace declares storybook. Rerun Nx's setup (${refusal.command}), then rerun add-storybook.`);
   } else {
     lines.push(...toolTargetRefusalLines(refusal, 'add-storybook'));
   }

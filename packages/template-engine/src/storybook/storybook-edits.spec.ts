@@ -85,10 +85,33 @@ describe('applyStorybookEslintConfig', () => {
     expect(storybookEslintStatus(NEXT_ESLINT)).toEqual({ plugin: false, ignore: false });
   });
 
-  it('the plugin imported under another name is reported, not given a second import', () => {
-    const other = NEXT_ESLINT.replace("import { fsdBoundaries }", "import sb from 'eslint-plugin-storybook';\nimport { fsdBoundaries }");
-    expect(applyStorybookEslintConfig(other)).toEqual({ status: 'unrecognized', reason: 'storybook-imported-under-another-name' });
+  it('the plugin imported under another name: its spread is recognised, and a missing one uses that name', () => {
+    const named = NEXT_ESLINT.replace("import { fsdBoundaries }", "import sb from 'eslint-plugin-storybook';\nimport { fsdBoundaries }");
+    const complete = named.replace('];', `  ${STORYBOOK_ESLINT_IGNORE}\n  ...sb.configs['flat/recommended'],\n];`);
+    expect(applyStorybookEslintConfig(complete)).toEqual({ status: 'already-applied' });
+    expect(storybookEslintStatus(complete)).toEqual({ plugin: true, ignore: true });
+    const result = applyStorybookEslintConfig(named);
+    expect(result.status === 'applied' && result.text).toContain("  ...sb.configs['flat/recommended'],\n];");
+    expect(result.status === 'applied' && result.text.split('eslint-plugin-storybook').length - 1).toBe(1);
   });
+
+  it("the ignore written as '**/storybook-static' or 'storybook-static/**' counts", () => {
+    for (const glob of ['**/storybook-static', 'storybook-static/**', '**/storybook-static/**']) {
+      const config = NEXT_ESLINT.replace('];', `  { ignores: ['${glob}'] },\n];`);
+      expect(storybookEslintStatus(config).ignore).toBe(true);
+      const result = applyStorybookEslintConfig(config);
+      expect(result.status === 'applied' && result.text.split('storybook-static').length - 1).toBe(1);
+    }
+  });
+
+  it("an ignore in the root config the app's config spreads counts", () => {
+    const root = "export default [\n  { ignores: ['**/storybook-static'] },\n];\n";
+    expect(storybookEslintStatus(NEXT_ESLINT, root).ignore).toBe(true);
+    const result = applyStorybookEslintConfig(NEXT_ESLINT, root);
+    expect(result.status === 'applied' && result.text).not.toContain('storybook-static');
+    expect(result.status === 'applied' && result.text).toContain(STORYBOOK_ESLINT_SPREAD);
+  });
+
 
   it('an unknown config shape', () => {
     expect(applyStorybookEslintConfig('module.exports = [];\n')).toEqual({ status: 'unrecognized', reason: 'unknown-eslint-config' });

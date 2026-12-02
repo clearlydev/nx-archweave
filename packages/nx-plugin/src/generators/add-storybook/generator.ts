@@ -105,7 +105,9 @@ function eslintStep(tree: Tree, app: AppTarget, applyEslint: boolean, write: boo
   const lines = [STORYBOOK_ESLINT_IMPORT, STORYBOOK_ESLINT_IGNORE, STORYBOOK_ESLINT_SPREAD];
   const config = ESLINT_CONFIGS.map((name) => `${prefixOf(app.root)}${name}`).find((path) => tree.exists(path));
   if (config === undefined) return { file: `${prefixOf(app.root)}eslint.config.mjs`, outcome: 'not-wired', reason: 'no-eslint-config', lines, note: STORYBOOK_IGNORE_REASON };
-  const result = applyStorybookEslintConfig(tree.read(config, 'utf-8') ?? '');
+  // an Nx app's config spreads the root one in, so an ignore there counts
+  const rootConfig = prefixOf(app.root) === '' ? undefined : ESLINT_CONFIGS.find((name) => tree.exists(name));
+  const result = applyStorybookEslintConfig(tree.read(config, 'utf-8') ?? '', rootConfig === undefined ? '' : (tree.read(rootConfig, 'utf-8') ?? ''));
   if (result.status === 'already-applied') return { file: config, outcome: 'already-applied' };
   if (result.status === 'unrecognized') return { file: config, outcome: 'not-wired', reason: result.reason, lines, note: STORYBOOK_IGNORE_REASON };
   if (!applyEslint) return { file: config, outcome: 'not-wired', reason: 'without-apply-eslint', lines, note: STORYBOOK_IGNORE_REASON };
@@ -116,7 +118,7 @@ function eslintStep(tree: Tree, app: AppTarget, applyEslint: boolean, write: boo
 /** A Tailwind app's Storybook loads the stylesheet the app loads Tailwind from. */
 function previewStep(tree: Tree, app: AppTarget, write: boolean): StorybookStep | null {
   if (!recordedToolProjects(readToolkitConfig(tree), 'tailwind').includes(app.project)) return null;
-  return storybookPreviewStep(tree, app, write);
+  return storybookPreviewStep(tree, app, write, { stylesheetMustExist: true });
 }
 
 /** `eslint-plugin-storybook` at the range `storybook` has, in the root devDependencies, unless
@@ -171,7 +173,10 @@ export function runAddStorybook(tree: Tree, options: AddStorybookGeneratorSchema
   if (main === undefined) return refusedReport(dryRun, setupCommands(tree, target.project, target.framework, options.project));
 
   const range = storybookRange(tree, target.root);
-  if (range === null) return refusedReport(dryRun, { reason: 'no-storybook-dependency', project: target.project });
+  if (range === null) {
+    const nx = runNxFor((path) => tree.exists(path), (path) => tree.read(path, 'utf-8'));
+    return refusedReport(dryRun, { reason: 'no-storybook-dependency', project: target.project, command: `${nx} add @nx/storybook` });
+  }
 
   const write = !dryRun;
   const app: AppTarget = { project: target.project, root: target.root, sourceRoot: target.sourceRoot, framework: target.framework };

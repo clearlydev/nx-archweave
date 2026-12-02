@@ -34,7 +34,9 @@ function appProblems(root: string, project: DoctorProject, tailwindApps: string[
 
   const eslint = ESLINT_CONFIGS.map((file) => `${appDir}${file}`).find(exists);
   if (eslint !== undefined) {
-    const status = storybookEslintStatus(files.read(eslint) ?? '');
+    // an Nx app's config spreads the root one in, so an ignore there counts
+    const rootConfig = appDir === '' ? undefined : ESLINT_CONFIGS.find(exists);
+    const status = storybookEslintStatus(files.read(eslint) ?? '', rootConfig === undefined ? '' : (files.read(rootConfig) ?? ''));
     if (!status.plugin) problems.push(`${name}: ${eslint} does not load eslint-plugin-storybook`);
     if (!status.ignore) problems.push(`${name}: ${eslint} does not ignore storybook-static — lint reads the built Storybook otherwise`);
   }
@@ -42,7 +44,9 @@ function appProblems(root: string, project: DoctorProject, tailwindApps: string[
   if (tailwindApps.includes(name)) {
     const stylesheet = tailwindEntryStylesheet({ root: project.root, sourceRoot: project.sourceRoot, framework }, files);
     const preview = STORYBOOK_PREVIEWS.map((file) => `${storybookDir}/${file}`).find(exists) ?? `${storybookDir}/preview.ts`;
-    if (stylesheet !== null) {
+    if (stylesheet !== null && !exists(stylesheet)) {
+      problems.push(`${name}: the app's Tailwind stylesheet ${stylesheet} is missing (see tailwind-setup), so the preview can't import it`);
+    } else if (stylesheet !== null) {
       const relative = posix.relative(storybookDir, stylesheet);
       const spec = relative.startsWith('.') ? relative : `./${relative}`;
       const text = files.read(preview);

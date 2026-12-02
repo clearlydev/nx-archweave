@@ -32,26 +32,31 @@ export function widenStoriesGlob(mainText: string): EditResult {
 }
 
 const PLUGIN_IMPORT = /^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+['"]eslint-plugin-storybook['"]/m;
-const SPREAD = /\.\.\.\s*storybook\.configs\s*\[/;
-const IGNORE = /ignores\s*:\s*\[[^\]]*['"]storybook-static/;
+// `storybook-static` in an `ignores` list, also written `**/storybook-static` or `storybook-static/**`.
+const IGNORE = /ignores\s*:\s*\[[^\]]*['"](?:\*\*\/)?storybook-static(?:\/\*\*)?['"]/;
+/** The plugin's recommended configs spread in, under the name the plugin was imported as. */
+const spreadOf = (name: string): RegExp => new RegExp(`\\.\\.\\.\\s*${name.replace(/\$/g, '\\$')}\\.configs\\s*\\[`);
 
 /** Doctor's view: the plugin (its import and its recommended configs) and the
- * `storybook-static` ignore, outside comments. */
-export function storybookEslintStatus(configText: string): { plugin: boolean; ignore: boolean } {
+ * `storybook-static` ignore, outside comments. The ignore may also sit in the root config,
+ * which an Nx app's config spreads in. */
+export function storybookEslintStatus(configText: string, rootConfigText = ''): { plugin: boolean; ignore: boolean } {
   const masked = maskComments(configText);
-  return { plugin: PLUGIN_IMPORT.test(masked) && SPREAD.test(masked), ignore: IGNORE.test(masked) };
+  const imported = PLUGIN_IMPORT.exec(masked);
+  return { plugin: imported !== null && spreadOf(imported[1]).test(masked), ignore: IGNORE.test(masked) || IGNORE.test(maskComments(rootConfigText)) };
 }
 
 /** Adds what is missing of the three Storybook lines: the import after the last import, the
- * ignore and the recommended configs at the end of the config array. */
-export function applyStorybookEslintConfig(configText: string): EditResult {
+ * ignore (unless the root config has it) and the recommended configs — under the name the
+ * plugin is already imported as — at the end of the config array. */
+export function applyStorybookEslintConfig(configText: string, rootConfigText = ''): EditResult {
   const masked = maskComments(configText);
   const imported = PLUGIN_IMPORT.exec(masked);
-  if (imported !== null && imported[1] !== 'storybook' && !SPREAD.test(masked)) {
-    return { status: 'unrecognized', reason: 'storybook-imported-under-another-name' };
-  }
+  const name = imported?.[1] ?? 'storybook';
   const imports = imported === null ? [STORYBOOK_ESLINT_IMPORT] : [];
-  const entries = [...(IGNORE.test(masked) ? [] : [STORYBOOK_ESLINT_IGNORE]), ...(SPREAD.test(masked) ? [] : [STORYBOOK_ESLINT_SPREAD])];
+  const ignored = IGNORE.test(masked) || IGNORE.test(maskComments(rootConfigText));
+  const spread = name === 'storybook' ? STORYBOOK_ESLINT_SPREAD : STORYBOOK_ESLINT_SPREAD.replace('storybook.', `${name}.`);
+  const entries = [...(ignored ? [] : [STORYBOOK_ESLINT_IGNORE]), ...(spreadOf(name).test(masked) ? [] : [spread])];
   if (imports.length === 0 && entries.length === 0) return { status: 'already-applied' };
   const result = insertConfigEntries(configText, imports, entries);
   return result.status === 'applied' ? result : { status: 'unrecognized', reason: 'unknown-eslint-config' };

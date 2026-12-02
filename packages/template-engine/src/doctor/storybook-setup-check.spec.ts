@@ -91,6 +91,23 @@ describe('storybook-setup', () => {
     expect(check.evidence.some((line) => line.startsWith('@a/web: not a React (Vite) or Next.js app'))).toBe(true);
   });
 
+  it("ignores written another way, or in the root config, and the plugin under another name all pass", () => {
+    expect(buildStorybookSetupCheck(viteApp({ 'apps/web/eslint.config.mjs': ESLINT.replace("'storybook-static'", "'**/storybook-static'") }), [web]).status).toBe('pass');
+    const rootIgnore = viteApp({
+      'apps/web/eslint.config.mjs': ESLINT.replace("  { ignores: ['storybook-static'] },\n", ''),
+      'eslint.config.mjs': "export default [\n  { ignores: ['**/storybook-static'] },\n];\n",
+    });
+    expect(buildStorybookSetupCheck(rootIgnore, [web]).status).toBe('pass');
+    const renamed = viteApp({ 'apps/web/eslint.config.mjs': ESLINT.replace('import storybook', 'import sb').replace('...storybook.configs', '...sb.configs') });
+    expect(buildStorybookSetupCheck(renamed, [web]).status).toBe('pass');
+  });
+
+  it("a Tailwind app whose stylesheet is missing: the line says so instead of asking for an import of it", () => {
+    const check = buildStorybookSetupCheck(viteApp({ 'toolkit.config.json': record(['@a/web'], ['@a/web']) }), [web]);
+    expect(check.evidence).toContain("@a/web: the app's Tailwind stylesheet apps/web/src/app/styles/index.css is missing (see tailwind-setup), so the preview can't import it");
+    expect(check.evidence.some((line) => line.includes('add import'))).toBe(false);
+  });
+
   it('a Tailwind app whose preview does not import the stylesheet', () => {
     const check = buildStorybookSetupCheck(nextApp({ 'apps/web/.storybook/preview.ts': '' }), [web]);
     expect(check.evidence).toContain("@a/web: apps/web/.storybook/preview.ts does not import apps/web/src/app/global.css — add import '../src/app/global.css'; first");

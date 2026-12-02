@@ -101,7 +101,7 @@ describe('add-storybook — prerequisites', () => {
   it('storybook missing from package.json while .storybook/main exists', () => {
     const tree = viteWorkspace({ storybook: false });
     const report = runAddStorybook(tree, {});
-    expect(report.refusal).toEqual({ reason: 'no-storybook-dependency', project: '@a/web' });
+    expect(report.refusal).toEqual({ reason: 'no-storybook-dependency', project: '@a/web', command: 'npx nx add @nx/storybook' });
     expect(renderAddStorybookReport(report)).toContain('storybook');
   });
 });
@@ -158,8 +158,10 @@ const withEslint = (tree: Tree): Tree => {
   tree.write('apps/web/eslint.config.mjs', FSD_ESLINT);
   return tree;
 };
-const withTailwindRecord = (tree: Tree): Tree => {
+/** As add-tailwind leaves an app: the record, and for React + Vite the app layer's stylesheet. */
+const withTailwindRecord = (tree: Tree, options: { stylesheet?: boolean } = {}): Tree => {
   tree.write('toolkit.config.json', JSON.stringify({ tailwind: { projects: ['@a/web'] } }, null, 2) + '\n');
+  if (options.stylesheet !== false && tree.exists('apps/web/vite.config.mts')) tree.write('apps/web/src/app/styles/index.css', '@import "tailwindcss";\n');
   return tree;
 };
 
@@ -306,6 +308,36 @@ describe('add-storybook — React (Vite)', () => {
     const report = runAddStorybook(tree, {});
     expect(read(tree, 'toolkit.config.json')).toBe('[]\n');
     expect(renderAddStorybookReport(report)).toContain('not recorded');
+  });
+});
+
+describe('add-storybook — configs written another way', () => {
+  it("an ignore in the root ESLint config counts: --applyEslint adds only the plugin lines", () => {
+    const tree = withEslint(viteWorkspace());
+    tree.write('eslint.config.mjs', "export default [\n  { ignores: ['**/storybook-static'] },\n];\n");
+    runAddStorybook(tree, { applyEslint: true });
+    const config = read(tree, 'apps/web/eslint.config.mjs') ?? '';
+    expect(config).toContain("import storybook from 'eslint-plugin-storybook';");
+    expect(config).not.toContain('storybook-static');
+  });
+
+  it('the plugin under another name, with its spread and the ignore: already set up', () => {
+    const tree = viteWorkspace();
+    tree.write('apps/web/eslint.config.mjs', FSD_ESLINT.replace("import { fsdBoundaries }", "import sb from 'eslint-plugin-storybook';\nimport { fsdBoundaries }").replace('];', "  { ignores: ['**/storybook-static'] },\n  ...sb.configs['flat/recommended'],\n];"));
+    const report = runAddStorybook(tree, { applyEslint: true });
+    expect(outcomes(report)['apps/web/eslint.config.mjs']).toBe('already-applied');
+  });
+
+  it("a Tailwind app whose stylesheet doesn't exist: the preview is left alone and the report says why", () => {
+    const tree = withTailwindRecord(viteWorkspace(), { stylesheet: false });
+    const report = runAddStorybook(tree, {});
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe('');
+    expect(report.steps.find((step) => step.file === 'apps/web/.storybook/preview.ts')).toMatchObject({ outcome: 'not-wired', reason: 'no-tailwind-stylesheet' });
+  });
+
+  it("storybook missing: the command uses the workspace's nx", () => {
+    const report = runAddStorybook(viteWorkspace({ storybook: false, lockfile: 'pnpm-lock.yaml' }), {});
+    expect(renderAddStorybookReport(report)).toContain('pnpm nx add @nx/storybook');
   });
 });
 
