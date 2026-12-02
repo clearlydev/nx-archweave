@@ -1,4 +1,5 @@
-import { stylesheetImportLine, TAILWIND_CSS_IMPORT, TAILWIND_VITE_IMPORT, TAILWIND_VITE_PLUGIN } from '@nx-archweave/templates';
+import { stylesheetImportLine, TAILWIND_CSS_IMPORT, TAILWIND_VITE_IMPORT } from '@nx-archweave/templates';
+import { maskComments } from '../backend/eslint-boundaries.ts';
 
 export {
   stylesheetImportLine,
@@ -37,21 +38,43 @@ function pluginArrays(text: string): number[] {
   return openings;
 }
 
+const TAILWIND_VITE_IMPORT_NAME = /^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+['"]@tailwindcss\/vite['"]/m;
+const callOf = (name: string): RegExp => new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\s*\\(`);
+
+/** Whether a Vite config (or a Storybook main) imports `@tailwindcss/vite` and calls the plugin,
+ * outside comments. */
+export function loadsTailwindVitePlugin(configText: string): boolean {
+  const masked = maskComments(configText);
+  const name = TAILWIND_VITE_IMPORT_NAME.exec(masked)?.[1];
+  return name !== undefined && callOf(name).test(masked);
+}
+
 /**
  * Adds `tailwindcss()` right after the React plugin in the config's `plugins` array, and its
  * import right after the React plugin's. Knows Nx's two shapes — `[react(), nxReadySignal()]`
  * (24) and `[react()]` (23) — and anything with one `plugins` array that calls the imported
- * React plugin. Already importing `@tailwindcss/vite` counts as done.
+ * React plugin. The import and the call are checked apart, so a config missing one of them
+ * gets only that one; a commented-out import or call doesn't count. Only a call inside the
+ * `plugins` array counts, and one outside it is refused: adding the import or the call then
+ * could declare the name twice or load the plugin twice.
  */
 export function wireTailwindVitePlugin(configText: string): EditResult {
-  if (configText.includes('@tailwindcss/vite')) return { status: 'already-applied' };
+  const masked = maskComments(configText);
+  const imported = TAILWIND_VITE_IMPORT_NAME.exec(masked)?.[1];
+  if (imported === undefined && masked.includes('@tailwindcss/vite')) return { status: 'unrecognized', reason: 'tailwind-import-shape' };
+  const name = imported ?? 'tailwindcss';
   const arrays = pluginArrays(configText);
+  const open = arrays.length === 1 ? arrays[0] : -1;
+  const close = open === -1 ? -1 : closingIndex(configText, open, '[', ']');
+  const calledAnywhere = callOf(name).test(masked);
+  // with no single array to look in, a call anywhere counts, as it always has
+  const called = close === -1 ? calledAnywhere : callOf(name).test(masked.slice(open, close));
+  if (imported !== undefined && called) return { status: 'already-applied' };
   if (arrays.length === 0) return { status: 'unrecognized', reason: 'no-plugins-array' };
   if (arrays.length > 1) return { status: 'unrecognized', reason: 'several-plugins-arrays' };
+  if (calledAnywhere && !called) return { status: 'unrecognized', reason: 'tailwind-call-outside-plugins' };
   const reactImport = /^import\s+(\w+)\s+from\s+['"]@vitejs\/plugin-react(?:-swc)?['"];?[ \t]*\r?$/m.exec(configText);
   if (reactImport === null) return { status: 'unrecognized', reason: 'no-react-plugin' };
-  const open = arrays[0];
-  const close = closingIndex(configText, open, '[', ']');
   const call = new RegExp(`\\b${reactImport[1]}\\s*\\(`).exec(configText.slice(open, close));
   if (close === -1 || call === null) return { status: 'unrecognized', reason: 'no-react-plugin' };
   const callOpen = open + call.index + call[0].length - 1;
@@ -59,8 +82,8 @@ export function wireTailwindVitePlugin(configText: string): EditResult {
   if (callEnd === -1) return { status: 'unrecognized', reason: 'no-react-plugin' };
   const eol = eolOf(configText);
   const importEnd = reactImport.index + reactImport[0].replace(/\r$/, '').length;
-  const withPlugin = `${configText.slice(0, callEnd)}, ${TAILWIND_VITE_PLUGIN}${configText.slice(callEnd)}`;
-  const text = `${withPlugin.slice(0, importEnd)}${eol}${TAILWIND_VITE_IMPORT}${withPlugin.slice(importEnd)}`;
+  const withPlugin = called ? configText : `${configText.slice(0, callEnd)}, ${name}()${configText.slice(callEnd)}`;
+  const text = imported !== undefined ? withPlugin : `${withPlugin.slice(0, importEnd)}${eol}${TAILWIND_VITE_IMPORT}${withPlugin.slice(importEnd)}`;
   return { status: 'applied', text };
 }
 

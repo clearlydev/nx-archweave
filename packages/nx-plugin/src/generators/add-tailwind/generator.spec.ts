@@ -106,6 +106,15 @@ describe('add-tailwind — React (Vite)', () => {
     expect(renderAddTailwindReport(report)).toContain("import tailwindcss from '@tailwindcss/vite';");
   });
 
+  it('a vite config calling the plugin outside its plugins array is left alone, and the report says why', () => {
+    const tree = viteWorkspace();
+    const hoisted = NX24_VITE.replace("import react from '@vitejs/plugin-react';", "import react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';\nconst tw = tailwindcss();");
+    tree.write('apps/web/vite.config.mts', hoisted);
+    const report = runAddTailwind(tree, {});
+    expect(read(tree, 'apps/web/vite.config.mts')).toBe(hoisted);
+    expect(renderAddTailwindReport(report)).toContain('apps/web/vite.config.mts: NOT changed — tailwindcss() is called outside the plugins array.');
+  });
+
   it('already wired by hand: no file changes, only the record', () => {
     const tree = viteWorkspace();
     tree.write('apps/web/vite.config.mts', NX24_VITE.replace("import react from '@vitejs/plugin-react';", "import react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';").replace('[react(), ', '[react(), tailwindcss(), '));
@@ -392,6 +401,16 @@ describe('add-tailwind — dry run and the record', () => {
     expect(read(tree, 'toolkit.config.json')).toBe('[]\n');
     expect(outcomes(report)['apps/web/vite.config.mts']).toBe('applied');
     expect(renderAddTailwindReport(report)).toContain('not recorded');
+  });
+
+  it("not recorded and a step left to the user: the report doesn't claim the app is recorded", () => {
+    const tree = viteWorkspace();
+    tree.write('toolkit.config.json', '[]\n');
+    tree.delete('apps/web/src/app/app.tsx');
+    const text = renderAddTailwindReport(runAddTailwind(tree, {}));
+    expect(text).toContain('not recorded');
+    expect(text).not.toContain('The app is recorded');
+    expect(text).toContain('Some files were left for you (above).');
   });
 
   it('says so when a non-object "tailwind" value is replaced by the project list', () => {
