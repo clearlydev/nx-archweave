@@ -23,14 +23,14 @@ export type FrontendAppResolution =
 
 const baseNameOf = (root: string): string => root.split('/').pop() ?? root;
 
-function isEndToEnd(root: string): boolean {
+export function isEndToEnd(root: string): boolean {
   const dir = baseNameOf(root);
   return dir === 'e2e' || dir.endsWith('-e2e');
 }
 
 /** add-backend's api app (default name `api`) and anything carrying the backend tag
  * (`boundaries.tags.backend`, `scope:backend` by default) are applications, but not frontends. */
-function isBackend(root: string, config: ProjectConfiguration, backendTag: string): boolean {
+export function isBackend(root: string, config: ProjectConfiguration, backendTag: string): boolean {
   return baseNameOf(root) === 'api' || (config.tags ?? []).includes(backendTag);
 }
 
