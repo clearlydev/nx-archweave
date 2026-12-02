@@ -17,8 +17,7 @@
   "scripts": {
     "release": "nx release --skip-publish",
     "sync-pins": "node tools/sync-pins.mjs",
-    "dependabot:sync": "node tools/dependabot-sync.mjs",
-    "test": "node --test tools/dependabot-sync.test.mjs"
+    "test": "node --test tools/generate-action-pins.test.mjs tools/sync-pins.test.mjs"
   },
   "private": true,
   "devDependencies": {
