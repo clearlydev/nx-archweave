@@ -49,7 +49,7 @@ function steiger(over: Partial<SteigerOutcome> = {}): SteigerOutcome {
 }
 
 function agentRules(files: AddAgentRulesReport['files']): InitSection {
-  const report: AddAgentRulesReport = { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: true, files, hostsRecord: 'not-requested' };
+  const report: AddAgentRulesReport = { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: true, files, hostsRecord: 'not-requested', teamRulesRecord: 'not-requested' };
   return { id: 'agentRules', enabled: true, report: { kind: 'agentRules', report } };
 }
 

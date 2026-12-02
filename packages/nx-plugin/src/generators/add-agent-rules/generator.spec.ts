@@ -270,3 +270,52 @@ describe('runAddAgentRules — the Module Boundaries section follows the recorde
     expect(tree.read('CLAUDE.md', 'utf-8')).not.toContain('Module Boundaries');
   });
 });
+
+describe('runAddAgentRules — a choice is recorded only when every block carries it', () => {
+  let tree: Tree;
+  beforeEach(() => {
+    tree = createTreeWithEmptyWorkspace();
+  });
+  const config = () => JSON.parse(tree.read(CONFIG_PATH, 'utf-8') as string);
+
+  it('--hosts on a block the user edited and kept: aiHosts is not recorded', () => {
+    tree.write(CONFIG_PATH, '{ "aiHosts": ["claude-code"] }\n');
+    tree.write('CLAUDE.md', blockFile('en').replace('## ', '## Edited\n\n## '));
+    const report = runAddAgentRules(tree, { hosts: ['claude-code', 'codex'] });
+    expect(report.files.find((file) => file.filePath === 'CLAUDE.md')?.action).toBe('user-modified');
+    expect(report.hostsRecord).toBe('not-applied');
+    expect(config().aiHosts).toEqual(['claude-code']);
+    expect(renderAddAgentRulesReport(report)).toContain('toolkit.config.json: aiHosts not recorded — a block above was kept or not written');
+  });
+
+  it('an explicit --teamRules is recorded as agentRules.teamRules, keeping every other key', () => {
+    tree.write(CONFIG_PATH, '{\n  "locale": "en"\n}\n');
+    const report = runAddAgentRules(tree, { teamRules: true });
+    expect(report.teamRulesRecord).toBe('updated');
+    expect(config()).toEqual({ locale: 'en', agentRules: { teamRules: true } });
+    expect(renderAddAgentRulesReport(report)).toContain('toolkit.config.json: agentRules.teamRules recorded');
+    expect(runAddAgentRules(tree, { teamRules: true }).teamRulesRecord).toBe('unchanged');
+    expect(runAddAgentRules(tree, { teamRules: false }).teamRulesRecord).toBe('updated');
+    expect(config().agentRules).toEqual({ teamRules: false });
+  });
+
+  it('creates the config when there is none; dryRun computes it but writes nothing', () => {
+    expect(runAddAgentRules(tree, { teamRules: true, dryRun: true }).teamRulesRecord).toBe('created');
+    expect(tree.exists(CONFIG_PATH)).toBe(false);
+  });
+
+  it('not recorded without the option, on a kept or unplaceable block, or when init runs it', () => {
+    expect(runAddAgentRules(tree, {}).teamRulesRecord).toBe('not-requested');
+    tree.write('CLAUDE.md', blockFile('en').replace('## ', '## Edited\n\n## '));
+    expect(runAddAgentRules(tree, { teamRules: true }).teamRulesRecord).toBe('not-applied');
+    const broken = createTreeWithEmptyWorkspace();
+    broken.write('CLAUDE.md', '<!-- nx-archweave:agent-rules start -->\n');
+    expect(runAddAgentRules(broken, { teamRules: true }).teamRulesRecord).toBe('not-applied');
+    const fromInit = createTreeWithEmptyWorkspace();
+    expect(runAddAgentRules(fromInit, { teamRules: true, hosts: ['codex'] }, { recordChoices: false })).toMatchObject({
+      teamRulesRecord: 'not-requested',
+      hostsRecord: 'not-requested',
+    });
+    expect(fromInit.exists(CONFIG_PATH)).toBe(false);
+  });
+});
