@@ -1,5 +1,14 @@
 import { stylesheetImportLine, TAILWIND_CSS_IMPORT, TAILWIND_VITE_IMPORT, TAILWIND_VITE_PLUGIN } from '@nx-archweave/templates';
 
+export {
+  stylesheetImportLine,
+  TAILWIND_CSS_IMPORT,
+  TAILWIND_DEPENDENCIES,
+  TAILWIND_VITE_IMPORT,
+  TAILWIND_VITE_PLUGIN,
+  tailwindSourceLine,
+} from '@nx-archweave/templates';
+
 /** The outcome of one edit: the new text, nothing to do, or a shape the edit doesn't touch
  * (the caller then reports the lines to add instead of guessing). */
 export type EditResult = { status: 'applied'; text: string } | { status: 'already-applied' } | { status: 'unrecognized'; reason: string };
