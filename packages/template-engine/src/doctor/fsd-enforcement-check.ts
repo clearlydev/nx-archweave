@@ -5,12 +5,13 @@ import { ESLINT_CONFIG_CANDIDATES } from '../backend/eslint-boundaries.ts';
 import { classifyFsdEslintConfig } from '../fsd/fsd-eslint-config.ts';
 import { maskComments } from '../backend/eslint-boundaries.ts';
 import { projectPrefix, type DoctorProject } from './doctor-projects.ts';
+import { isToolkitManaged } from './toolkit-managed.ts';
 
 /** Whether toolkit.config.json says FSD is on: `fsd.enabled` when recorded, else a frontend
- * other than `none`. Unreadable → not managed (another check's finding). */
+ * other than `none`. null when init hasn't set the workspace up (no recorded preset). */
 function fsdEnabledPerConfig(root: string): boolean | null {
+  if (!isToolkitManaged(root)) return null;
   const path = join(root, 'toolkit.config.json');
-  if (!existsSync(path)) return null;
   try {
     const config = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>;
     const fsd = config['fsd'];
