@@ -14,6 +14,7 @@ import {
   TAILWIND_VITE_PLUGIN,
   tailwindSourceLine,
   loadedViteStylesheets,
+  tailwindEntryStylesheet,
   viteAppLayerStylesheet,
   viteTailwindEntry,
   type StylesheetFiles,
@@ -117,12 +118,7 @@ function sassEvidence(tree: Tree, app: AppTarget): string[] {
  * when that isn't one file. add-storybook imports it in Storybook's preview.
  */
 export function tailwindStylesheet(tree: Tree, app: AppTarget): string | null {
-  const src = prefixOf(app.sourceRoot);
-  if (app.framework === 'react-vite') return viteTailwindEntry(app, treeFiles(tree)) ?? viteAppLayerStylesheet(app.sourceRoot);
-  const layout = firstExisting(tree, [`${src}app/layout.tsx`, `${src}app/layout.jsx`]);
-  const text = layout === null ? null : tree.read(layout, 'utf-8');
-  const found = text === null ? null : layoutStylesheet(text);
-  return layout !== null && found?.status === 'found' ? posix.normalize(posix.join(posix.dirname(layout), found.spec)) : null;
+  return tailwindEntryStylesheet(app, treeFiles(tree));
 }
 
 /** `@source` for the workspace libraries, as the stylesheet at `stylesheet` sees them. */

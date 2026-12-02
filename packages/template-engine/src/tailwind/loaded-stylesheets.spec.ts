@@ -1,4 +1,4 @@
-import { loadedViteStylesheets, viteTailwindEntry, type StylesheetFiles } from './loaded-stylesheets.ts';
+import { loadedViteStylesheets, nextRootLayout, tailwindEntryStylesheet, viteTailwindEntry, type StylesheetFiles } from './loaded-stylesheets.ts';
 
 /** A file map read the way the generator (Nx Tree) and doctor (disk) read theirs. */
 function files(map: Record<string, string>): StylesheetFiles {
@@ -46,5 +46,30 @@ describe('viteTailwindEntry', () => {
 
     const notLoaded = files({ 'apps/web/src/main.tsx': '', 'apps/web/src/app/styles/index.css': '@import "tailwindcss";\n' });
     expect(viteTailwindEntry(app, notLoaded)).toBeNull();
+  });
+});
+
+describe('tailwindEntryStylesheet', () => {
+  const vite = { ...app, framework: 'react-vite' as const };
+  const next = { root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'next' as const };
+
+  it("React + Vite: the app layer's stylesheet when nothing loads Tailwind yet", () => {
+    expect(tailwindEntryStylesheet(vite, files({ 'apps/web/src/main.tsx': '' }))).toBe('apps/web/src/app/styles/index.css');
+  });
+
+  it('React + Vite: the hand-wired stylesheet the app loads Tailwind from', () => {
+    const handWired = files({ 'apps/web/index.html': '<link rel="stylesheet" href="/src/styles.css" />', 'apps/web/src/styles.css': '@import "tailwindcss";\n' });
+    expect(tailwindEntryStylesheet(vite, handWired)).toBe('apps/web/src/styles.css');
+  });
+
+  it('Next.js: the one local stylesheet the root layout imports', () => {
+    expect(tailwindEntryStylesheet(next, files({ 'apps/web/src/app/layout.tsx': "import './global.css';\n" }))).toBe('apps/web/src/app/global.css');
+    expect(nextRootLayout(next, files({ 'apps/web/src/app/layout.jsx': '' }))).toBe('apps/web/src/app/layout.jsx');
+  });
+
+  it('Next.js: no root layout, or one importing no or two stylesheets: none', () => {
+    expect(tailwindEntryStylesheet(next, files({ 'apps/web/src/app/page.tsx': '' }))).toBeNull();
+    expect(tailwindEntryStylesheet(next, files({ 'apps/web/src/app/layout.tsx': "import './a.css';\nimport './b.css';\n" }))).toBeNull();
+    expect(tailwindEntryStylesheet(next, files({ 'apps/web/src/app/layout.tsx': 'export default 1;\n' }))).toBeNull();
   });
 });

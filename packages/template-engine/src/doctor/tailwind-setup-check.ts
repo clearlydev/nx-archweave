@@ -3,8 +3,8 @@ import { join, posix } from 'node:path';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import { tailwindSourceLine } from '@nx-archweave/templates';
 import { detectFramework } from '../frameworks/profiles.ts';
-import { loadedViteStylesheets, viteAppLayerStylesheet, viteTailwindEntry, type StylesheetFiles } from '../tailwind/loaded-stylesheets.ts';
-import { hasTailwindImport, layoutStylesheet, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
+import { loadedViteStylesheets, nextRootLayout, tailwindEntryStylesheet, viteAppLayerStylesheet, viteTailwindEntry, type StylesheetFiles } from '../tailwind/loaded-stylesheets.ts';
+import { hasTailwindImport, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
 import type { DoctorProject } from './doctor-projects.ts';
 
 const VITE_CONFIGS = ['vite.config.mts', 'vite.config.ts', 'vite.config.mjs', 'vite.config.js', 'vite.config.cts', 'vite.config.cjs'];
@@ -98,12 +98,9 @@ function appProblems(root: string, project: DoctorProject, projects: DoctorProje
     if (!POSTCSS_CONFIGS.map((file) => `${appDir}${file}`).some((path) => postcssHasTailwind(read(path) ?? ''))) {
       problems.push(`${name}: no PostCSS config in ${project.root} loads @tailwindcss/postcss`);
     }
-    const layout = [`${src}app/layout.tsx`, `${src}app/layout.jsx`].find(exists) ?? null;
-    const found = layout === null ? null : layoutStylesheet(read(layout) ?? '');
-    if (layout === null || found === null || found.status !== 'found') {
-      problems.push(`${name}: ${layout ?? `${src}app/layout.tsx`} imports no single local stylesheet to load Tailwind from`);
-    } else {
-      stylesheet = posix.normalize(posix.join(posix.dirname(layout), found.spec));
+    stylesheet = tailwindEntryStylesheet({ ...project, framework }, files);
+    if (stylesheet === null) {
+      problems.push(`${name}: ${nextRootLayout(project, files) ?? `${src}app/layout.tsx`} imports no single local stylesheet to load Tailwind from`);
     }
   } else {
     problems.push(`${name}: not a React (Vite) or Next.js app (${framework}) — add-tailwind supports those two`);
