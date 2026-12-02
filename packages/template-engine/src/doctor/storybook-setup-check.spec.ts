@@ -24,8 +24,10 @@ afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-const record = (storybook: string[], tailwind: string[] = []) => JSON.stringify({ storybook: { projects: storybook }, ...(tailwind.length > 0 ? { tailwind: { projects: tailwind } } : {}) });
-const web: DoctorProject = { name: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', tags: [], packageName: '@a/web', dependencies: [] };
+const record = (storybook: string[], tailwind: string[] = [], storybookTailwind: string[] = []) =>
+  JSON.stringify({ storybook: { projects: storybook, ...(storybookTailwind.length > 0 ? { tailwind: storybookTailwind } : {}) }, ...(tailwind.length > 0 ? { tailwind: { projects: tailwind } } : {}) });
+const web: DoctorProject = { name: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', tags: [], packageName: '@a/web', dependencies: [], projectType: 'application' };
+const ui: DoctorProject = { name: '@a/ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', tags: [], projectType: 'library' };
 
 const viteApp = (overrides: Record<string, string | null> = {}) =>
   workspace({
@@ -121,5 +123,125 @@ describe('storybook-setup', () => {
 
   it('without the project list it cannot check the recorded apps', () => {
     expect(buildStorybookSetupCheck(viteApp(), undefined)).toMatchObject({ status: 'warning', message: 'Could not read the workspace projects — the recorded Storybook apps were not checked' });
+  });
+
+  describe('a library', () => {
+    /** Nx's react-vite library main after add-storybook --tailwind (the parts the check reads). */
+    const LIB_MAIN =
+      "import { mergeConfig } from 'vite';\nimport react from '@vitejs/plugin-react'\nimport tailwindcss from '@tailwindcss/vite';\n\nconst config = {\n  stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],\n  framework: { name: getAbsolutePath('@storybook/react-vite'), options: {} },\n  viteFinal: async (config) => mergeConfig(config, { plugins: [react(), tailwindcss(), ] }),\n};\nexport default config;\n";
+    const library = (overrides: Record<string, string | null> = {}, tailwind = true) =>
+      workspace({
+        'toolkit.config.json': record(['@a/ui'], [], tailwind ? ['@a/ui'] : []),
+        'libs/ui/.storybook/main.ts': LIB_MAIN,
+        'libs/ui/.storybook/tailwind.css': '@import "tailwindcss";\n@source "../src";\n',
+        'libs/ui/.storybook/preview.ts': "import './tailwind.css';\n",
+        'libs/ui/eslint.config.mjs': ESLINT,
+        ...overrides,
+      });
+
+    it('all set up: pass, with and without Tailwind', () => {
+      expect(buildStorybookSetupCheck(library(), [ui])).toMatchObject({ status: 'pass', message: 'Storybook is set up in @a/ui' });
+      const plain = library({ 'libs/ui/.storybook/main.ts': LIB_MAIN.replace("import tailwindcss from '@tailwindcss/vite';\n", '').replace('tailwindcss(), ', ''), 'libs/ui/.storybook/tailwind.css': null, 'libs/ui/.storybook/preview.ts': '' }, false);
+      expect(buildStorybookSetupCheck(plain, [ui]).status).toBe('pass');
+    });
+
+    it('no .storybook/main: the setup command with react-vite', () => {
+      const check = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/main.ts': null }), [ui]);
+      expect(check.evidence).toContain("@a/ui: no .storybook/main in libs/ui — run Nx's Storybook setup (nx g @nx/storybook:configuration @a/ui --uiFramework=@storybook/react-vite)");
+    });
+
+    it("Nx's library glob, and ESLint without the plugin", () => {
+      const check = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/main.ts': LIB_MAIN.replace('../src/**/', '../src/lib/**/'), 'libs/ui/eslint.config.mjs': 'export default [];\n' }), [ui]);
+      expect(check.evidence).toContain("@a/ui: libs/ui/.storybook/main.ts's stories don't reach every layer under libs/ui/src — use '../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'");
+      expect(check.evidence).toContain('@a/ui: libs/ui/eslint.config.mjs does not load eslint-plugin-storybook');
+    });
+
+    it('recorded with Tailwind: the Vite plugin, tailwind.css and the preview import, one line each', () => {
+      const noPlugin = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/main.ts': LIB_MAIN.replace('tailwindcss(), ', '') }), [ui]);
+      expect(noPlugin.evidence).toEqual([
+        "@a/ui: libs/ui/.storybook/main.ts does not load Tailwind — add import tailwindcss from '@tailwindcss/vite'; and tailwindcss() in viteFinal's plugins, after react()",
+      ]);
+      const noCss = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/tailwind.css': null }), [ui]);
+      expect(noCss.evidence).toEqual(['@a/ui: libs/ui/.storybook/tailwind.css is missing — rerun add-storybook --project=@a/ui']);
+      const noSource = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/tailwind.css': '@import "tailwindcss";\n' }), [ui]);
+      expect(noSource.evidence).toEqual(['@a/ui: libs/ui/.storybook/tailwind.css does not load Tailwind with @source "../src" — add @import "tailwindcss"; and @source "../src";']);
+      const noImport = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/preview.ts': '' }), [ui]);
+      expect(noImport.evidence).toEqual(["@a/ui: libs/ui/.storybook/preview.ts does not import ./tailwind.css — add import './tailwind.css'; first"]);
+    });
+
+    it('not recorded with Tailwind: no Tailwind lines even when parts are missing', () => {
+      const check = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/tailwind.css': null, 'libs/ui/.storybook/preview.ts': '' }, false), [ui]);
+      expect(check.status).toBe('pass');
+    });
+
+    it('a library built with Vite: Tailwind is checked in the Vite config its main names', () => {
+      const BUNDLER_VITE_MAIN =
+        "const config = {\n  stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],\n  framework: {\n    name: getAbsolutePath('@storybook/react-vite'),\n    options: {\n      builder: {\n        viteConfigPath: 'vite.config.mts',\n      },\n    },\n  },\n};\nexport default config;\n";
+      const VITE_CONFIG = "import react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';\nexport default { plugins: [react(), tailwindcss()] };\n";
+      const wired = library({ 'libs/ui/.storybook/main.ts': BUNDLER_VITE_MAIN, 'libs/ui/vite.config.mts': VITE_CONFIG });
+      expect(buildStorybookSetupCheck(wired, [ui]).status).toBe('pass');
+      const unwired = library({ 'libs/ui/.storybook/main.ts': BUNDLER_VITE_MAIN, 'libs/ui/vite.config.mts': VITE_CONFIG.replace('tailwindcss()', '') });
+      expect(buildStorybookSetupCheck(unwired, [ui]).evidence).toEqual([
+        "@a/ui: libs/ui/vite.config.mts does not load Tailwind — its Storybook loads this Vite config (viteConfigPath); add import tailwindcss from '@tailwindcss/vite'; and tailwindcss() in its plugins array, right after react()",
+      ]);
+      const neither = library({ 'libs/ui/.storybook/main.ts': BUNDLER_VITE_MAIN.replace(/\n {6}builder: \{\n.*\n {6}\},/, '') });
+      const evidence = buildStorybookSetupCheck(neither, [ui]).evidence;
+      expect(evidence).toEqual([
+        "@a/ui: libs/ui/.storybook/main.ts has no viteFinal or viteConfigPath — add import tailwindcss from '@tailwindcss/vite'; and tailwindcss() in the plugins of the Vite config this Storybook uses",
+      ]);
+    });
+
+    it("a main with neither viteFinal nor viteConfigPath: Tailwind is checked in the library's one vite.config, which its Storybook loads by default", () => {
+      const NO_TARGET_MAIN = "const config = {\n  stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],\n  framework: { name: getAbsolutePath('@storybook/react-vite') },\n};\nexport default config;\n";
+      const VITE_CONFIG = "import react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';\nexport default { plugins: [react(), tailwindcss()] };\n";
+      const wired = library({ 'libs/ui/.storybook/main.ts': NO_TARGET_MAIN, 'libs/ui/vite.config.ts': VITE_CONFIG });
+      expect(buildStorybookSetupCheck(wired, [ui]).status).toBe('pass');
+      const unwired = library({ 'libs/ui/.storybook/main.ts': NO_TARGET_MAIN, 'libs/ui/vite.config.ts': VITE_CONFIG.replace('tailwindcss()', '') });
+      expect(buildStorybookSetupCheck(unwired, [ui]).evidence).toEqual([
+        "@a/ui: libs/ui/vite.config.ts does not load Tailwind — .storybook/main names no viteConfigPath, so its Storybook loads this Vite config; add import tailwindcss from '@tailwindcss/vite'; and tailwindcss() in its plugins array, right after react()",
+      ]);
+      const several = library({ 'libs/ui/.storybook/main.ts': NO_TARGET_MAIN, 'libs/ui/vite.config.ts': VITE_CONFIG, 'libs/ui/vite.config.mts': VITE_CONFIG });
+      expect(buildStorybookSetupCheck(several, [ui]).evidence).toEqual([
+        "@a/ui: libs/ui/.storybook/main.ts has no viteFinal or viteConfigPath — add import tailwindcss from '@tailwindcss/vite'; and tailwindcss() in the plugins of the Vite config this Storybook uses",
+      ]);
+    });
+
+    it('a library whose Storybook is neither @storybook/react-vite nor @storybook/nextjs: no switch steps to point at', () => {
+      const check = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/main.ts': "export default { stories: ['../src/**/*.stories.ts'], framework: { name: '@storybook/vue3-vite' } };\n" }), [ui]);
+      expect(check.evidence).toEqual(['@a/ui: its Storybook uses @storybook/vue3-vite — add-storybook supports React (Vite) libraries only']);
+    });
+
+    it('a library whose Storybook is not @storybook/react-vite', () => {
+      const check = buildStorybookSetupCheck(library({ 'libs/ui/.storybook/main.ts': "export default { stories: ['../**/*.stories.tsx'], framework: { name: '@storybook/nextjs' } };\n" }), [ui]);
+      expect(check.evidence).toEqual([
+        '@a/ui: its Storybook uses @storybook/nextjs — add-storybook supports React (Vite) libraries only; rerun add-storybook --project=@a/ui for the steps that switch it',
+      ]);
+    });
+
+    it('an app and a library recorded together: Tailwind follows tailwind.projects for the app and storybook.tailwind for the library', () => {
+      const both = (overrides: Record<string, string | null> = {}) =>
+        nextApp({
+          'toolkit.config.json': record(['@a/web', '@a/ui'], ['@a/web'], ['@a/ui']),
+          'libs/ui/.storybook/main.ts': LIB_MAIN,
+          'libs/ui/.storybook/tailwind.css': '@import "tailwindcss";\n@source "../src";\n',
+          'libs/ui/.storybook/preview.ts': "import './tailwind.css';\n",
+          'libs/ui/eslint.config.mjs': ESLINT,
+          ...overrides,
+        });
+      expect(buildStorybookSetupCheck(both(), [web, ui])).toMatchObject({ status: 'pass', message: 'Storybook is set up in @a/web, @a/ui' });
+      expect(buildStorybookSetupCheck(both({ 'libs/ui/.storybook/preview.ts': '' }), [web, ui]).evidence).toEqual([
+        "@a/ui: libs/ui/.storybook/preview.ts does not import ./tailwind.css — add import './tailwind.css'; first",
+      ]);
+      expect(buildStorybookSetupCheck(both({ 'apps/web/.storybook/preview.ts': '' }), [web, ui]).evidence).toEqual([
+        "@a/web: apps/web/.storybook/preview.ts does not import apps/web/src/app/global.css — add import '../src/app/global.css'; first",
+      ]);
+    });
+
+    it('the suggested action names a project, not only apps', () => {
+      expect(buildStorybookSetupCheck(library({ 'libs/ui/.storybook/preview.ts': '' }), [ui])).toMatchObject({
+        message: 'Storybook setup is incomplete in the recorded projects',
+        suggestedAction: expect.stringContaining('rerun add-storybook --project=<project>'),
+      });
+    });
   });
 });

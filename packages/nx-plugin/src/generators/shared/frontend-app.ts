@@ -112,8 +112,9 @@ export function resolveFrontendApp(tree: Tree, explicitProject: string | undefin
 }
 
 /** A root package.json Nx does not list as a project (no `nx` key) whose framework is recognised
- * at the workspace root — a plain app repository opened as a workspace. */
-function inferredRootApp(tree: Tree, projects: Map<string, ProjectConfiguration>): FrontendAppResolution | null {
+ * at the workspace root — a plain app repository opened as a workspace (`nx init`). Null when
+ * there is a root project, or the root isn't a recognised app. */
+export function inferredRootApp(tree: Tree, projects: Map<string, ProjectConfiguration>): FrontendAppResolution | null {
   if ([...projects.values()].some((config) => config.root === '' || config.root === '.')) return null;
   const raw = tree.read('package.json', 'utf-8');
   if (raw === null) return null;

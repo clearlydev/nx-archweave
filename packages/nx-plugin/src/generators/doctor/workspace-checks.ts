@@ -4,7 +4,8 @@ import { readBoundaryTags, type DoctorProject } from '@nx-archweave/template-eng
 import { indexFilePattern } from '../../eslint/fsd-boundaries.ts';
 import { resolveFsdPolicy } from '../../eslint/fsd-policy.ts';
 import { createGroupDetector } from '../../eslint/slice-groups.ts';
-import { isBackend, isEndToEnd, resolveFrontendApp, sourceRootOf } from '../shared/frontend-app.ts';
+import { inferredRootApp, isBackend, isEndToEnd, resolveFrontendApp, sourceRootOf } from '../shared/frontend-app.ts';
+import { resolveProjectType } from '../shared/project-type.ts';
 import { detectUnitTestRunner } from '../slice/core.ts';
 import { readToolkitConfig, recordedFrontends } from '../shared/toolkit-config-file.ts';
 
@@ -38,16 +39,20 @@ export function doctorProjects(tree: Tree): DoctorProject[] | undefined {
     // A backend or an e2e project, told apart the way init tells the frontend app apart, keeps
     // app/ and shared/ folders that aren't FSD layers: the FSD-like check skips it.
     const backendTag = readBoundaryTags(readToolkitConfig(tree)).backend;
-    return [...getProjects(tree).entries()]
-      .map(([name, config]) => ({
-        name,
-        root: config.root,
-        sourceRoot: sourceRootOf(tree, config),
-        tags: config.tags ?? [],
-        ...(isEndToEnd(config.root) || isBackend(config.root, config, backendTag) ? { fsdScan: false } : {}),
-        ...packageFacts(tree, config.root),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const projects = getProjects(tree);
+    const listed: DoctorProject[] = [...projects.entries()].map(([name, config]) => ({
+      name,
+      root: config.root,
+      sourceRoot: sourceRootOf(tree, config),
+      tags: config.tags ?? [],
+      projectType: resolveProjectType(tree, config.root, config.projectType),
+      ...(isEndToEnd(config.root) || isBackend(config.root, config, backendTag) ? { fsdScan: false } : {}),
+      ...packageFacts(tree, config.root),
+    }));
+    // the root app the generators find without a root project (add-tailwind can record it)
+    const rootApp = inferredRootApp(tree, projects);
+    if (rootApp?.kind === 'found') listed.push({ name: rootApp.project, root: '.', sourceRoot: rootApp.sourceRoot, tags: [], projectType: 'application', ...packageFacts(tree, '.') });
+    return listed.sort((a, b) => a.name.localeCompare(b.name));
   } catch {
     return undefined;
   }

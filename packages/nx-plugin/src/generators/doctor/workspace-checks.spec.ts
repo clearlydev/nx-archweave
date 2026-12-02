@@ -15,13 +15,40 @@ function webApp(extra: Record<string, string> = {}): Tree {
 }
 
 describe('doctorProjects', () => {
-  it('lists every project with its source root and tags', () => {
+  it('lists every project with its source root, tags and type', () => {
     const tree = webApp();
     tree.write('libs/ui/project.json', JSON.stringify({ name: 'ui', projectType: 'library', sourceRoot: 'libs/ui/src', tags: ['scope:shared'] }));
     expect(doctorProjects(tree)).toEqual([
-      { name: 'ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', tags: ['scope:shared'] },
-      { name: 'web', root: 'web', sourceRoot: 'web/src', tags: ['scope:frontend'] },
+      { name: 'ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', tags: ['scope:shared'], projectType: 'library' },
+      { name: 'web', root: 'web', sourceRoot: 'web/src', tags: ['scope:frontend'], projectType: 'application' },
     ]);
+  });
+
+  it('a project without a declared type gets the one Nx infers (tsconfig.lib.json: a library)', () => {
+    const tree = webApp();
+    tree.write('libs/kit/package.json', JSON.stringify({ name: '@a/kit', nx: {} }));
+    tree.write('libs/kit/tsconfig.lib.json', '{}');
+    expect((doctorProjects(tree) ?? []).find((project) => project.root === 'libs/kit')).toMatchObject({ projectType: 'library' });
+  });
+});
+
+describe('doctorProjects — an inferred root app', () => {
+  const rootApp = (): Tree => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write('package.json', JSON.stringify({ name: '@a/site', devDependencies: { react: '19.0.0', vite: '^8.0.0' } }));
+    tree.write('vite.config.mts', "import react from '@vitejs/plugin-react';\nexport default { plugins: [react()] };\n");
+    tree.write('src/main.tsx', '');
+    return tree;
+  };
+
+  it('a root package.json without an nx key that is a recognised app is listed, as the generators find it', () => {
+    expect((doctorProjects(rootApp()) ?? []).find((project) => project.root === '.')).toMatchObject({ name: '@a/site', root: '.', sourceRoot: 'src', tags: [], projectType: 'application' });
+  });
+
+  it('not when a root project already exists', () => {
+    const tree = rootApp();
+    tree.write('project.json', JSON.stringify({ name: 'root-app', projectType: 'application', sourceRoot: 'src' }));
+    expect((doctorProjects(tree) ?? []).filter((project) => project.root === '.' || project.root === '').map((project) => project.name)).toEqual(['root-app']);
   });
 });
 
