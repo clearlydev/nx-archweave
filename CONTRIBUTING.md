@@ -125,7 +125,7 @@ A second script covers a workspace nx-archweave did not create. Nx's own Expo pr
 ```bash
 node tools/e2e-existing.mjs --frontend=expo
 
-# on another Nx version (CI runs one leg on Nx 23)
+# on another Nx version, for example the next major before CI covers it
 node tools/e2e-existing.mjs --frontend=expo --nx=23.3.3
 ```
 

@@ -8,7 +8,7 @@ Feature-Sliced Design(FSD) import 린트, 프론트엔드·백엔드 모듈 경�
 
 > Nx, JavaScript 풀스택 개발자가 쉽게 쓸 수 있도록.
 
-**대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 23·24를 지원해요. CI는 Nx 23·24로 돌아요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
+**대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 24를 지원해요. CI는 Nx 24로 돌아요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
 
 **시작:** 새 워크스페이스는 `npx create-nx-archweave my-app`, 기존 워크스페이스는 [플러그인 추가](#빠른-시작).
 
@@ -45,7 +45,7 @@ npm install -D @clearlydev/nx-archweave
 | [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | Nx 플러그인, 제너레이터 16종 |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | CLI: 빈 디렉터리에서 설정 완료된 워크스페이스까지 한 번에 |
 
-**요구 사항:** Nx 23 또는 24, Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
+**요구 사항:** Nx 24, Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
 
 > [!NOTE]
 > 도구의 리포트는 항상 영어로 출력돼요. `--locale` 옵션은 *생성되는 콘텐츠*(에이전트 규칙, 템플릿, 리뷰 프롬프트)의 언어를 정해요. CLI 출력은 바뀌지 않아요.
@@ -70,7 +70,7 @@ nx-archweave는 Nx 위에서 동작하고, Nx를 대신하지 않아요. create-
 
 ### 기존 Nx 워크스페이스에도 쓸 수 있나요?
 
-네. 워크스페이스의 패키지 매니저로 `@clearlydev/nx-archweave`를 설치하고 커밋한 뒤 `init`을 실행하세요. 커밋하지 않은 변경이 있으면 `init`은 실행을 거절하고, `--dryRun`으로 먼저 미리 볼 수 있어요. Nx 23·24를 지원해요. CI는 Nx 23·24로 돌아요.
+네. 워크스페이스의 패키지 매니저로 `@clearlydev/nx-archweave`를 설치하고 커밋한 뒤 `init`을 실행하세요. 커밋하지 않은 변경이 있으면 `init`은 실행을 거절하고, `--dryRun`으로 먼저 미리 볼 수 있어요. Nx 24를 지원해요. CI는 Nx 24로 돌아요.
 
 ### AI 프로바이더가 꼭 있어야 하나요?
 
