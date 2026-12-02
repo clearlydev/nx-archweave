@@ -5,6 +5,7 @@ import { detectEnvironment, type EnvironmentDetection } from './detect-environme
 import { buildReviewChecks, REVIEW_CHECK_IDS } from './review-checks.ts';
 import { buildBackendChecks, BACKEND_CHECK_IDS } from './backend-checks.ts';
 import { buildFsdLikeCheck } from './fsd-like-check.ts';
+import { isToolkitManaged } from './toolkit-managed.ts';
 import { buildFsdEnforcementCheck, buildFsdRuleAnchoredCheck } from './fsd-enforcement-check.ts';
 import { buildLintCacheCheck, buildLintInputsSpreadCheck } from './lint-cache-check.ts';
 import type { DoctorProject } from './doctor-projects.ts';
@@ -257,22 +258,21 @@ function buildFrameworkChecks(env: EnvironmentDetection): DoctorCheck[] {
   ];
 }
 
-/** toolkit.config.json is nx-archweave's own file: when it exists the workspace is
- * toolkit-managed (the same rule as the FSD-like check). Not a conflict either way — init
- * and the generators merge into it, changing only their own fields. */
-function isToolkitManaged(root: string): boolean {
-  return existsSync(join(root, 'toolkit.config.json'));
-}
 
+/** toolkit.config.json is nx-archweave's own file, but other generators and the user write it
+ * too: only init's recorded preset says init set the workspace up. Not a conflict either way —
+ * init and the generators merge into it, changing only their own fields. */
 function buildExistingConfigCheck(root: string): DoctorCheck {
-  const exists = isToolkitManaged(root);
+  const exists = existsSync(join(root, 'toolkit.config.json'));
   return createDoctorCheck({
     id: 'existing-config',
     label: 'toolkit.config.json',
     status: 'pass',
-    message: exists
-      ? 'Found — the workspace is managed by nx-archweave; init and the generators merge into it, changing only their own fields'
-      : 'Not found — init creates it',
+    message: !exists
+      ? 'Not found — init creates it'
+      : isToolkitManaged(root)
+        ? 'Found — the workspace is managed by nx-archweave; init and the generators merge into it, changing only their own fields'
+        : "Found — init hasn't set this workspace up yet (no preset recorded); init and the generators merge into it",
     evidence: exists ? ['toolkit.config.json'] : [],
   });
 }

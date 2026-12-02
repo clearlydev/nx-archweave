@@ -8,6 +8,9 @@ export interface DoctorProject {
   /** Where the code (and FSD layers) live, relative to the workspace root. */
   sourceRoot: string;
   tags: string[];
+  /** false for a project whose source holds no FSD layers by design (a backend, an e2e project):
+   * the FSD-like check skips it. Unset means scan it, as for every project before. */
+  fsdScan?: boolean;
 }
 
 export function projectPrefix(root: string): string {

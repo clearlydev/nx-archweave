@@ -6,9 +6,9 @@ const CONFIG_FILENAME = 'toolkit.config.json';
 
 /**
  * - updated / unchanged: the id is now declared (unchanged = it already was).
- * - no-config: there is no toolkit.config.json — this writer never creates one,
- *   because its existence is what marks a workspace as toolkit-managed (doctor's
- *   pre-init checks key off it).
+ * - no-config: there is no toolkit.config.json — this writer never creates one:
+ *   the file is init's to create, along with the preset doctor reads to tell a
+ *   workspace init set up.
  * - unrecognized: the file is not a shape this writer understands (or is a
  *   symlink) and was left byte-untouched.
  */

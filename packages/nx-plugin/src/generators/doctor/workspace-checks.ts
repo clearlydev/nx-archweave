@@ -1,10 +1,10 @@
 import { getProjects, joinPathFragments, type Tree } from '@nx/devkit';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
-import type { DoctorProject } from '@nx-archweave/template-engine';
+import { readBoundaryTags, type DoctorProject } from '@nx-archweave/template-engine';
 import { indexFilePattern } from '../../eslint/fsd-boundaries.ts';
 import { resolveFsdPolicy } from '../../eslint/fsd-policy.ts';
 import { createGroupDetector } from '../../eslint/slice-groups.ts';
-import { resolveFrontendApp, sourceRootOf } from '../shared/frontend-app.ts';
+import { isBackend, isEndToEnd, resolveFrontendApp, sourceRootOf } from '../shared/frontend-app.ts';
 import { detectUnitTestRunner } from '../slice/core.ts';
 import { readToolkitConfig, recordedFrontends } from '../shared/toolkit-config-file.ts';
 
@@ -12,8 +12,17 @@ import { readToolkitConfig, recordedFrontends } from '../shared/toolkit-config-f
  * undefined when a project.json cannot be parsed (those checks then fall back to the scan). */
 export function doctorProjects(tree: Tree): DoctorProject[] | undefined {
   try {
+    // A backend or an e2e project, told apart the way init tells the frontend app apart, keeps
+    // app/ and shared/ folders that aren't FSD layers: the FSD-like check skips it.
+    const backendTag = readBoundaryTags(readToolkitConfig(tree)).backend;
     return [...getProjects(tree).entries()]
-      .map(([name, config]) => ({ name, root: config.root, sourceRoot: sourceRootOf(tree, config), tags: config.tags ?? [] }))
+      .map(([name, config]) => ({
+        name,
+        root: config.root,
+        sourceRoot: sourceRootOf(tree, config),
+        tags: config.tags ?? [],
+        ...(isEndToEnd(config.root) || isBackend(config.root, config, backendTag) ? { fsdScan: false } : {}),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch {
     return undefined;

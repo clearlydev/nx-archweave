@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import type { DoctorProject } from './doctor-projects.ts';
+import { isToolkitManaged } from './toolkit-managed.ts';
 
 // _app/_pages: FSD's Next.js naming (Next.js reads src/app and src/pages as its routers)
 const FSD_LAYERS = ['app', '_app', 'pages', '_pages', 'widgets', 'features', 'entities', 'shared'] as const;
@@ -21,10 +22,11 @@ function conventionalSourceRoots(root: string): string[] {
 
 /** Pre-install safety: an existing FSD-like layout in a project's source root can collide
  * with init's FSD section. Presence-only — no content comparison (no fuzzy verdicts). A
- * workspace that already carries toolkit.config.json is OUR structure, so it never warns
- * about itself. Scans every project's source root when the projects are given. */
+ * workspace init set up (a recorded preset) is OUR structure, so it never warns about itself.
+ * Scans the source root of every project given, except the ones marked fsdScan: false
+ * (backends and e2e projects, whose app/ or shared/ folders aren't FSD layers). */
 export function buildFsdLikeCheck(root: string, projects?: DoctorProject[]): DoctorCheck {
-  const scanRoots = projects === undefined ? conventionalSourceRoots(root) : [...new Set(projects.map((project) => project.sourceRoot))].sort();
+  const scanRoots = projects === undefined ? conventionalSourceRoots(root) : [...new Set(projects.filter((project) => project.fsdScan !== false).map((project) => project.sourceRoot))].sort();
 
   let found: string[] = [];
   for (const scanRoot of scanRoots) {
@@ -35,7 +37,7 @@ export function buildFsdLikeCheck(root: string, projects?: DoctorProject[]): Doc
 
   found = found.sort();
 
-  if (existsSync(join(root, 'toolkit.config.json'))) {
+  if (isToolkitManaged(root)) {
     return createDoctorCheck({
       id: 'fsd-like-structure',
       label: 'FSD-like structure',
