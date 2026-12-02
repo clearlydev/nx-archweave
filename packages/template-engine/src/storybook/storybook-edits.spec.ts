@@ -1,0 +1,122 @@
+import { STORYBOOK_ESLINT_IGNORE, STORYBOOK_ESLINT_IMPORT, STORYBOOK_ESLINT_SPREAD } from '@nx-archweave/templates';
+import { applyStorybookEslintConfig, ensurePreviewImport, storiesCoverSource, storybookEslintStatus, widenStoriesGlob } from './storybook-edits.ts';
+
+/** What `@nx/storybook:configuration` writes (Nx 24.1.0), around the stories array. */
+const NX_VITE_MAIN = [
+  '',
+  "import type { StorybookConfig } from '@storybook/react-vite';",
+  '',
+  '',
+  'const config: StorybookConfig = {',
+  '  stories: [',
+  '    ',
+  "    '../src/app/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'",
+  '  ],',
+  '  addons: [],',
+  '};',
+  '',
+  'export default config;',
+  '',
+].join('\n');
+const NX_NEXT_MAIN = NX_VITE_MAIN.replace("@storybook/react-vite", '@storybook/nextjs').replace("    '../src/app/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'\n  ],", "    '../**/*.@(mdx|stories.@(js|jsx|ts|tsx))' ],");
+
+/** Nx 24's Next.js app config after add-fsd-lite --applyEslint. */
+const NEXT_ESLINT = [
+  'import nx from "@nx/eslint-plugin";',
+  'import nextVitals from "eslint-config-next/core-web-vitals";',
+  'import baseConfig from "../../eslint.config.mjs";',
+  "import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';",
+  '',
+  'const eslintConfig = [',
+  '    ...nextVitals,',
+  '    ...baseConfig,',
+  "  ...fsdBoundaries({ severity: 'warn', cwd: import.meta.dirname, root: 'src', routerDirs: ['pages'] }),",
+  '];',
+  '',
+  'export default eslintConfig;',
+  '',
+].join('\n');
+
+describe('widenStoriesGlob', () => {
+  it("widens Nx's react-vite glob to the whole source root", () => {
+    expect(widenStoriesGlob(NX_VITE_MAIN)).toEqual({ status: 'applied', text: NX_VITE_MAIN.replace("'../src/app/**/", "'../src/**/") });
+  });
+
+  it("keeps Nx's next glob, which already covers src", () => {
+    expect(widenStoriesGlob(NX_NEXT_MAIN)).toEqual({ status: 'already-applied' });
+    expect(storiesCoverSource(NX_NEXT_MAIN)).toBe(true);
+  });
+
+  it('an unknown stories shape is reported', () => {
+    expect(widenStoriesGlob(NX_VITE_MAIN.replace("'../src/app/**/", "'../src/features/**/"))).toEqual({ status: 'unrecognized', reason: 'narrow-stories-glob' });
+    expect(widenStoriesGlob('export default {};\n')).toEqual({ status: 'unrecognized', reason: 'no-stories-glob' });
+    expect(storiesCoverSource(NX_VITE_MAIN)).toBe(false);
+  });
+
+  it('a commented-out glob does not count', () => {
+    expect(storiesCoverSource(NX_VITE_MAIN.replace("    '../src/app/", "    // '../src/**/*.tsx',\n    '../src/app/"))).toBe(false);
+  });
+});
+
+describe('applyStorybookEslintConfig', () => {
+  it('adds the storybook lines after the FSD entry, keeping it', () => {
+    const result = applyStorybookEslintConfig(NEXT_ESLINT);
+    expect(result).toEqual({
+      status: 'applied',
+      text: NEXT_ESLINT.replace(
+        "import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';",
+        `import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';\n${STORYBOOK_ESLINT_IMPORT}`,
+      ).replace("routerDirs: ['pages'] }),\n];", `routerDirs: ['pages'] }),\n  ${STORYBOOK_ESLINT_IGNORE}\n  ${STORYBOOK_ESLINT_SPREAD}\n];`),
+    });
+  });
+
+  it('adds only what is missing', () => {
+    const withIgnore = NEXT_ESLINT.replace('];', `  ${STORYBOOK_ESLINT_IGNORE}\n];`);
+    const result = applyStorybookEslintConfig(withIgnore);
+    expect(result.status === 'applied' && result.text.split("storybook-static").length - 1).toBe(1);
+    expect(result.status === 'applied' && result.text).toContain(STORYBOOK_ESLINT_IMPORT);
+    expect(result.status === 'applied' && result.text).toContain(STORYBOOK_ESLINT_SPREAD);
+  });
+
+  it('already has all three: nothing to do', () => {
+    const done = applyStorybookEslintConfig(NEXT_ESLINT);
+    expect(done.status === 'applied' && applyStorybookEslintConfig(done.text)).toEqual({ status: 'already-applied' });
+    expect(done.status === 'applied' && storybookEslintStatus(done.text)).toEqual({ plugin: true, ignore: true });
+    expect(storybookEslintStatus(NEXT_ESLINT)).toEqual({ plugin: false, ignore: false });
+  });
+
+  it('the plugin imported under another name is reported, not given a second import', () => {
+    const other = NEXT_ESLINT.replace("import { fsdBoundaries }", "import sb from 'eslint-plugin-storybook';\nimport { fsdBoundaries }");
+    expect(applyStorybookEslintConfig(other)).toEqual({ status: 'unrecognized', reason: 'storybook-imported-under-another-name' });
+  });
+
+  it('an unknown config shape', () => {
+    expect(applyStorybookEslintConfig('module.exports = [];\n')).toEqual({ status: 'unrecognized', reason: 'unknown-eslint-config' });
+  });
+
+  it('keeps CRLF line endings', () => {
+    const result = applyStorybookEslintConfig(NEXT_ESLINT.replace(/\n/g, '\r\n'));
+    expect(result.status === 'applied' && /[^\r]\n/.test(result.text)).toBe(false);
+  });
+});
+
+describe('ensurePreviewImport', () => {
+  it("Nx's empty preview gets the import", () => {
+    expect(ensurePreviewImport('', '../src/app/styles/index.css')).toEqual({ status: 'applied', text: "import '../src/app/styles/index.css';\n" });
+  });
+
+  it('a preview with only imports gets it first', () => {
+    expect(ensurePreviewImport("import './fonts.css';\n", '../src/styles.css')).toEqual({ status: 'applied', text: "import '../src/styles.css';\nimport './fonts.css';\n" });
+  });
+
+  it('already imported', () => {
+    expect(ensurePreviewImport("import \"../src/styles.css\";\n", '../src/styles.css')).toEqual({ status: 'already-applied' });
+  });
+
+  it('a preview with code is reported', () => {
+    expect(ensurePreviewImport("import type { Preview } from '@storybook/react';\nconst preview: Preview = {};\nexport default preview;\n", '../src/styles.css')).toEqual({
+      status: 'unrecognized',
+      reason: 'preview-has-code',
+    });
+  });
+});
