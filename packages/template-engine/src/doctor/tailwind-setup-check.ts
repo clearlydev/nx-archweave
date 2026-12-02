@@ -1,11 +1,11 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { posix } from 'node:path';
 import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import { tailwindSourceLine } from '@nx-archweave/templates';
 import { detectFramework } from '../frameworks/profiles.ts';
-import { loadedViteStylesheets, nextRootLayout, tailwindEntryStylesheet, viteAppLayerStylesheet, viteTailwindEntry, type StylesheetFiles } from '../tailwind/loaded-stylesheets.ts';
+import { loadedViteStylesheets, nextRootLayout, tailwindEntryStylesheet, viteAppLayerStylesheet, viteTailwindEntry } from '../tailwind/loaded-stylesheets.ts';
 import { hasTailwindImport, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
 import type { DoctorProject } from './doctor-projects.ts';
+import { diskFiles, recordedToolProjects } from './recorded-tools.ts';
 
 const VITE_CONFIGS = ['vite.config.mts', 'vite.config.ts', 'vite.config.mjs', 'vite.config.js', 'vite.config.cts', 'vite.config.cjs'];
 const POSTCSS_CONFIGS = ['postcss.config.mjs', 'postcss.config.js', 'postcss.config.cjs', 'postcss.config.ts', 'postcss.config.mts', 'postcss.config.json'];
@@ -13,16 +13,6 @@ const POSTCSS_CONFIGS = ['postcss.config.mjs', 'postcss.config.js', 'postcss.con
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 const within = (path: string, dir: string): boolean => dir === '' || dir === '.' || path === dir || path.startsWith(`${dir}/`);
 
-function recordedTailwindProjects(root: string): string[] {
-  try {
-    const config: unknown = JSON.parse(readFileSync(join(root, 'toolkit.config.json'), 'utf-8'));
-    const section = typeof config === 'object' && config !== null ? (config as Record<string, unknown>)['tailwind'] : undefined;
-    const projects = typeof section === 'object' && section !== null ? (section as Record<string, unknown>)['projects'] : undefined;
-    return Array.isArray(projects) ? projects.filter((entry): entry is string => typeof entry === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 /** The folder a glob `@source` scans from: the path up to the last `/` before its first
  * wildcard (`libs/**` → `libs`); a path without one is returned as is. */
@@ -33,33 +23,6 @@ function globBase(path: string): string {
   return slash === -1 ? '.' : path.slice(0, slash);
 }
 
-/** The workspace on disk, read the way add-tailwind reads its Tree. */
-function diskFiles(root: string): StylesheetFiles {
-  return {
-    read: (path) => {
-      try {
-        return readFileSync(join(root, path), 'utf-8');
-      } catch {
-        return null;
-      }
-    },
-    children: (dir) => {
-      try {
-        return readdirSync(join(root, dir));
-      } catch {
-        return [];
-      }
-    },
-    isFile: (path) => {
-      try {
-        return statSync(join(root, path)).isFile();
-      } catch {
-        // a broken link: nothing to read
-        return true;
-      }
-    },
-  };
-}
 
 /** What is missing for one recorded app, as evidence lines; empty when it is all wired. */
 function appProblems(root: string, project: DoctorProject, projects: DoctorProject[]): string[] {
@@ -130,7 +93,7 @@ function appProblems(root: string, project: DoctorProject, projects: DoctorProje
  * and the others are still checked.
  */
 export function buildTailwindSetupCheck(root: string, projects?: DoctorProject[]): DoctorCheck {
-  const recorded = recordedTailwindProjects(root);
+  const recorded = recordedToolProjects(root, 'tailwind');
   const base = { id: 'tailwind-setup', label: 'Tailwind setup' } as const;
   if (recorded.length === 0) {
     return createDoctorCheck({ ...base, status: 'pass', message: 'Tailwind was not added by nx-archweave — nothing to check', evidence: [] });
