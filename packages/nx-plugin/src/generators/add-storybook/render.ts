@@ -52,7 +52,6 @@ const NOT_WIRED_REASONS: Record<string, string> = {
   'storybook-imported-under-another-name': 'eslint-plugin-storybook is imported under another name',
   'without-apply-eslint': 'ESLint configs are written only with --applyEslint',
   'no-preview': 'no .storybook/preview file',
-  'preview-has-code': 'the preview has code besides imports',
   'no-tailwind-stylesheet': "the app's Tailwind stylesheet could not be found — see add-tailwind's report",
 };
 

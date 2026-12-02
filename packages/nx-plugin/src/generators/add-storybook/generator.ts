@@ -3,7 +3,6 @@ import { type Tree } from '@nx/devkit';
 import {
   applyStorybookEslintConfig,
   detectYarnFlavor,
-  ensurePreviewImport,
   packageManagerCommands,
   pnpmMajorFromModulesManifest,
   STORYBOOK_ESLINT_IGNORE,
@@ -11,10 +10,7 @@ import {
   STORYBOOK_ESLINT_PLUGIN,
   STORYBOOK_ESLINT_SPREAD,
   STORYBOOK_IGNORE_REASON,
-  stylesheetImportLine,
-  tailwindEntryStylesheet,
   widenStoriesGlob,
-  type StylesheetFiles,
 } from '@nx-archweave/template-engine';
 import type { AddStorybookGeneratorSchema } from './schema.d.ts';
 import { renderAddStorybookReport, type AddStorybookReport, type ExampleOutcome, type StorybookRefusal, type StorybookStep } from './render.ts';
@@ -22,13 +18,13 @@ import { resolveDryRun } from '../shared/dry-run.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 import { runNxFor } from '../shared/run-nx.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
+import { storybookPreviewStep } from '../shared/storybook-preview.ts';
 import { resolveToolTarget } from '../shared/tool-target.ts';
 import { readToolkitConfig, recordedToolProjects, recordToolProject, treePackageManager } from '../shared/toolkit-config-file.ts';
 
 type Framework = 'react-vite' | 'next';
 
 const STORYBOOK_MAINS = ['main.ts', 'main.mts', 'main.js'];
-const STORYBOOK_PREVIEWS = ['preview.ts', 'preview.tsx', 'preview.mts', 'preview.js', 'preview.jsx'];
 const ESLINT_CONFIGS = ['eslint.config.mjs', 'eslint.config.js', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts'];
 /** The stories glob that reaches every FSD layer under the source root. */
 const SOURCE_STORIES_GLOB = "'../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'";
@@ -36,11 +32,6 @@ const UI_FRAMEWORK: Record<Framework, string> = { 'react-vite': '@storybook/reac
 
 const prefixOf = (root: string): string => (root === '' || root === '.' ? '' : `${root}/`);
 
-const treeFiles = (tree: Tree): StylesheetFiles => ({
-  read: (path) => tree.read(path, 'utf-8'),
-  children: (dir) => tree.children(dir),
-  isFile: (path) => tree.isFile(path),
-});
 
 function readJsonObject(tree: Tree, path: string): Record<string, unknown> | null {
   try {
@@ -123,18 +114,9 @@ function eslintStep(tree: Tree, app: AppTarget, applyEslint: boolean, write: boo
 }
 
 /** A Tailwind app's Storybook loads the stylesheet the app loads Tailwind from. */
-function previewStep(tree: Tree, app: AppTarget, storybookDir: string, write: boolean): StorybookStep | null {
+function previewStep(tree: Tree, app: AppTarget, write: boolean): StorybookStep | null {
   if (!recordedToolProjects(readToolkitConfig(tree), 'tailwind').includes(app.project)) return null;
-  const preview = STORYBOOK_PREVIEWS.map((name) => `${storybookDir}/${name}`).find((path) => tree.exists(path)) ?? `${storybookDir}/preview.ts`;
-  const stylesheet = tailwindEntryStylesheet(app, treeFiles(tree));
-  if (stylesheet === null) return { file: preview, outcome: 'not-wired', reason: 'no-tailwind-stylesheet', lines: [] };
-  const relative = posix.relative(storybookDir, stylesheet);
-  const spec = relative.startsWith('.') ? relative : `./${relative}`;
-  const text = tree.read(preview, 'utf-8');
-  if (text === null) return { file: preview, outcome: 'not-wired', reason: 'no-preview', lines: [stylesheetImportLine(spec)] };
-  const result = ensurePreviewImport(text, spec);
-  if (result.status === 'applied' && write) tree.write(preview, result.text);
-  return result.status === 'unrecognized' ? { file: preview, outcome: 'not-wired', reason: result.reason, lines: [stylesheetImportLine(spec)] } : { file: preview, outcome: result.status };
+  return storybookPreviewStep(tree, app, write);
 }
 
 /** `eslint-plugin-storybook` at the range `storybook` has, in the root devDependencies, unless
@@ -194,7 +176,7 @@ export function runAddStorybook(tree: Tree, options: AddStorybookGeneratorSchema
   const write = !dryRun;
   const app: AppTarget = { project: target.project, root: target.root, sourceRoot: target.sourceRoot, framework: target.framework };
   const steps = [storiesStep(tree, main, write), eslintStep(tree, app, options.applyEslint ?? false, write)];
-  const preview = previewStep(tree, app, storybookDir, write);
+  const preview = previewStep(tree, app, write);
   if (preview !== null) steps.push(preview);
   const { dependencies, added } = addDependencies(tree, app, range, write);
   const example = options.example ? exampleFiles(tree, app, write) : null;
