@@ -58,6 +58,8 @@ pnpm nx run-many -t build,test,lint,typecheck,bundle
 pnpm nx test template-engine
 ```
 
+The review workflows' action pins are generated from `.github/workflows/pinned-actions.yml` into `packages/template-engine/src/review/action-pins.generated.ts`, which isn't committed. Every Nx task that needs it generates it first; after a fresh clone, run `pnpm nx run @nx-archweave/template-engine:generate-pins` once so your editor sees the types.
+
 Run tasks through `nx`, not the underlying tools, so caching and task dependencies apply.
 
 > [!NOTE]
@@ -153,15 +155,15 @@ Any failure fails its check, and the first line of the failure says whether it i
 
 An Nx version bump (`VALIDATED_CREATE_NX_WORKSPACE_VERSION`) runs the CI workflow by hand with `legs=all` before merging.
 
-Dependabot's pull requests for the review workflow's actions change only `.github/workflows/pinned-actions.yml`, so their tests fail until the generated workflows follow. `pnpm sync-pins --verify` fixes that on the Dependabot branch. It first checks with the GitHub API that each new pin's version tag points at its SHA (following an annotated tag to its commit) and writes nothing if one doesn't. Then it copies the new pins into `packages/template-engine/src/review/action-pins.ts` and regenerates the provider snapshots and the doctor fixtures. It needs the GitHub CLI, signed in.
+Dependabot's pull requests for the review workflow's actions change only `.github/workflows/pinned-actions.yml`, the file the pins come from, so they pass without other changes. On those pull requests the `pins` job runs `node tools/sync-pins.mjs`: it checks with the GitHub API that each pin's version tag points at its SHA (following an annotated tag to its commit) and fails otherwise. Run it locally the same way; it needs the GitHub CLI, signed in.
 
 ### Dependabot pin pull requests
 
 Dependabot opens one grouped pull request a month for minor and patch updates, at least 7 days after their release, and one per major update; security updates come as they're published (`.github/dependabot.yml`).
 
-1. Run `pnpm dependabot:sync <number>`. It checks that the pull request is Dependabot's and updates GitHub Actions (a `dependabot/github_actions/` branch; an npm security update is handled like any dependency change), puts its branch in a worktree beside the repository (`../dependabot-<number>`), installs, runs `sync-pins --verify` and the affected tests, and prints the changed files with the commands to commit and push them. It never commits or pushes; when a step fails, it says which one and how to remove the worktree.
-2. A maintainer reviews the diff, runs the gate, commits, pushes and merges. Keep the `fix:` title: the pins land in generated workflows, so the change belongs in the changelog.
-3. Merge it and let it ship with the next release. Release right away only for something urgent, such as a security update.
+1. Wait for CI, including the `pins` job's tag check.
+2. A maintainer reviews the change and merges it. Dependabot titles it `fix:` (`.github/dependabot.yml`), and the title stays: the pins land in generated workflows, so the change belongs in the changelog.
+3. Let it ship with the next release. Release right away only for something urgent, such as a security update.
 
 Nothing pushes to or merges a Dependabot branch on its own: that would need a token with write access running on the bot's pull request, and these pins end up in workflows that run with repository secrets.
 
