@@ -355,6 +355,23 @@ describe('archweave/fsd-boundaries — policy: slice groups, shared public API, 
     }
   });
 
+  it("notices an index added within the same clock tick as the folder's last change (a coarse file clock, as on Windows)", () => {
+    const dir = appOnDisk(['features/mypage/order/model/order.ts', 'features/mypage/claims/model/claims.ts']);
+    const claims = join(dir, 'src/features/mypage/claims');
+    // the folder's mtime stays where it was, as when both changes land in one tick of the clock
+    const tick = new Date();
+    try {
+      const run = () => lintAt(dir, 'features/mypage/order/model/order.ts', "import { c } from '../../claims';");
+      fs.utimesSync(claims, tick, tick);
+      expect(run()).toEqual([]);
+      fs.writeFileSync(join(claims, 'index.ts'), '');
+      fs.utimesSync(claims, tick, tick);
+      expect(run()).toHaveLength(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it.each([
     ['segment', "import { b } from '../../../shared/ui/button';", 1],
     ['component', "import { b } from '../../../shared/ui/button';", 0],
