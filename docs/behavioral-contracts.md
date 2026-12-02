@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/behavioral-contracts.md)
 
-All 16 generators follow these contracts, and tests cover them.
+All 17 generators follow these contracts, and tests cover them.
 
 ## Writing
 

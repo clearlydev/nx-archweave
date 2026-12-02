@@ -5,9 +5,9 @@
 //
 //   node tools/e2e-existing.mjs --frontend=expo [--nx=<version>]
 //
-// --nx picks the create-nx-workspace version, so the plugin is also checked on an older Nx major
-// its @nx/devkit supports (CI runs one leg on Nx 23). Without it, the version the create CLI is
-// validated against.
+// --nx picks the create-nx-workspace version, to check the plugin by hand on another Nx major
+// its @nx/devkit supports, for example the next major before CI covers it. Without it, the
+// version the create CLI is validated against (the one CI runs).
 //
 // Every failure exits 1. The first line says whose failure it is: "upstream" for
 // create-nx-workspace, "ours" for everything else (pack, plugin install, init, the generated

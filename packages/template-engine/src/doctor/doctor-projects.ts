@@ -11,6 +11,10 @@ export interface DoctorProject {
   /** false for a project whose source holds no FSD layers by design (a backend, an e2e project):
    * the FSD-like check skips it. Unset means scan it, as for every project before. */
   fsdScan?: boolean;
+  /** The project's package.json `name`, when it has one. */
+  packageName?: string;
+  /** The names in the project's package.json dependencies and devDependencies. */
+  dependencies?: string[];
 }
 
 export function projectPrefix(root: string): string {

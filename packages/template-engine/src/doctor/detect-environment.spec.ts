@@ -9,7 +9,7 @@ describe('detectEnvironment', () => {
   it('detects an Nx workspace with its nx version and package manager', () => {
     const result = detectEnvironment(join(FIXTURES, 'empty-nx-workspace'));
     expect(result.hasNxWorkspace).toBe(true);
-    expect(result.nxVersion).toBe('23.1.0');
+    expect(result.nxVersion).toBe('24.1.0');
     expect(result.packageManager).toBe('pnpm');
   });
 

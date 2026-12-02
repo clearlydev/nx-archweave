@@ -8,6 +8,29 @@ import { isBackend, isEndToEnd, resolveFrontendApp, sourceRootOf } from '../shar
 import { detectUnitTestRunner } from '../slice/core.ts';
 import { readToolkitConfig, recordedFrontends } from '../shared/toolkit-config-file.ts';
 
+/** A project's package.json name and the names it depends on — how doctor's Tailwind check
+ * tells which workspace libraries an app uses. Nothing for a project without a readable one. */
+function packageFacts(tree: Tree, root: string): { packageName?: string; dependencies?: string[] } {
+  const raw = tree.read(joinPathFragments(root, 'package.json'), 'utf-8');
+  if (raw === null) return {};
+  let pkg: unknown;
+  try {
+    pkg = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (typeof pkg !== 'object' || pkg === null || Array.isArray(pkg)) return {};
+  const record = pkg as Record<string, unknown>;
+  const names = (field: string): string[] => {
+    const value = record[field];
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
+  };
+  return {
+    ...(typeof record['name'] === 'string' ? { packageName: record['name'] } : {}),
+    dependencies: [...new Set([...names('dependencies'), ...names('devDependencies')])],
+  };
+}
+
 /** The workspace's projects as Nx lists them, for the checks that used to scan fixed folders;
  * undefined when a project.json cannot be parsed (those checks then fall back to the scan). */
 export function doctorProjects(tree: Tree): DoctorProject[] | undefined {
@@ -22,6 +45,7 @@ export function doctorProjects(tree: Tree): DoctorProject[] | undefined {
         sourceRoot: sourceRootOf(tree, config),
         tags: config.tags ?? [],
         ...(isEndToEnd(config.root) || isBackend(config.root, config, backendTag) ? { fsdScan: false } : {}),
+        ...packageFacts(tree, config.root),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch {

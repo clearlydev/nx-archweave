@@ -10,4 +10,6 @@ export * from './environment/package-manager.ts';
 export * from './backend/compose-backend-wiring.ts';
 export * from './backend/eslint-boundaries.ts';
 export * from './pnpm/allow-builds.ts';
+export * from './tailwind/tailwind-edits.ts';
+export * from './tailwind/loaded-stylesheets.ts';
 export * from './ai-hosts/ai-hosts.ts';

@@ -11,6 +11,7 @@
 //   node tools/e2e-create.mjs --pm=bun
 //   node tools/e2e-create.mjs --pm=pnpm --review   (AI PR review on, without a secret)
 //   node tools/e2e-create.mjs --pm=pnpm --preset=solo   (the solo alias; default quick-start)
+//   node tools/e2e-create.mjs --pm=pnpm --tailwind   (add-tailwind on the web app, with a library)
 //
 // Every failure exits 1. The first line says whose failure it is: "upstream" for
 // create-nx-workspace itself, @nx/* installs, the official generators and the workspace's own
@@ -30,6 +31,9 @@
 //   4. `doctor --json --quiet` reports safe or manual-review-required (safe only with --review)
 //   5. the AI PR review workflow is generated with --review, and absent without it (the
 //      CLI's default)
+//   6. with --tailwind: add-tailwind wires the web app, a second run changes nothing, the built
+//      CSS carries a class from the app's shared/ui and one from a library in libs/, and doctor's
+//      tailwind-setup check passes
 //
 // Read-only toward the repo; everything happens in a temp directory.
 
@@ -43,14 +47,16 @@ import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
   .slice(2)
-  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review');
+  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind');
 if (extraArgs.length > 0) {
-  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review)`);
+  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind)`);
   process.exit(2);
 }
 // --review turns AI PR review on, as a user would; no secret is set, so the workflow is only
 // generated, never run.
 const review = process.argv.includes('--review');
+// --tailwind runs add-tailwind on the web app after create, as a user would.
+const tailwind = process.argv.includes('--tailwind');
 // quick-start is what a new user gets; --preset=solo checks the alias (the CLI says so and
 // passes quick-start on). team turns review on, which the review-workflow check below
 // does not expect without --review.
@@ -80,6 +86,10 @@ const backendArg = process.argv.find((a) => a.startsWith('--backend='));
 const backend = backendArg ? backendArg.slice('--backend='.length) : frontend === 'next' ? 'none' : 'express';
 if (!['express', 'nest', 'none'].includes(backend)) {
   console.error(`e2e-create: unsupported --backend "${backend}" (express|nest|none)`);
+  process.exit(2);
+}
+if (tailwind && frontend === 'none') {
+  console.error('e2e-create: --tailwind needs a frontend app');
   process.exit(2);
 }
 if (frontend === 'none' && backend === 'none') {
@@ -393,10 +403,89 @@ if (fsdApp !== null) {
   if (frontend === 'next' && existsSync(join(fsdApp.dir, 'src/pages'))) fail('slice generators', 'the page slice landed in src/pages on Next.js');
 }
 
+// 5b. --tailwind: a library in libs/ the web app depends on, a class in the app's shared/ui and
+// one in the library (the build must carry both: the library only through add-tailwind's
+// @source), then add-tailwind, its install, and a second run that changes nothing.
+const TAILWIND_APP_CLASS = 'a1a1a1';
+const TAILWIND_LIB_CLASS = 'd4d4d4';
+if (tailwind) {
+  // scope:frontend, as the boundary check expects of every project; the generator installs, so
+  // yarn berry must be let write the lockfile under CI=true, as the installs below are.
+  run(
+    'tailwind library',
+    pm,
+    nxArgs(['g', '@nx/react:library', 'libs/ui-kit', '--bundler=none', '--unitTestRunner=none', '--linter=eslint', '--style=none', '--tags=scope:frontend', '--no-interactive']),
+    { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } },
+  );
+  const libDir = join(demoDir, 'libs', 'ui-kit');
+  const libComponent = join(libDir, 'src', 'lib', 'ui-kit.tsx');
+  if (!existsSync(libComponent)) fail('tailwind library', 'libs/ui-kit/src/lib/ui-kit.tsx is missing', readdirSync(join(libDir, 'src')).join('\n'));
+  writeFileSync(libComponent, `export function UiKit() {\n  return <p className="text-[#${TAILWIND_LIB_CLASS}]">kit</p>;\n}\n\nexport default UiKit;\n`);
+  const libPackage = JSON.parse(readFileSync(join(libDir, 'package.json'), 'utf-8')).name;
+  // npm and yarn classic have no workspace: protocol; "*" resolves to the workspace package there.
+  const appManifest = join(fsdApp.dir, 'package.json');
+  const appPackage = JSON.parse(readFileSync(appManifest, 'utf-8'));
+  appPackage.dependencies = { ...appPackage.dependencies, [libPackage]: pm === 'npm' || yarnClassic ? '*' : 'workspace:*' };
+  writeFileSync(appManifest, `${JSON.stringify(appPackage, null, 2)}\n`);
+  const sharedUi = join(fsdApp.dir, 'src', 'shared', 'ui');
+  mkdirSync(sharedUi, { recursive: true });
+  writeFileSync(
+    join(sharedUi, 'tailwind-probe.tsx'),
+    `import { UiKit } from '${libPackage}';\n\nexport function TailwindProbe() {\n  return (\n    <div className="text-[#${TAILWIND_APP_CLASS}]">\n      <UiKit />\n    </div>\n  );\n}\n`,
+  );
+  const sharedIndex = join(sharedUi, 'index.ts');
+  writeFileSync(sharedIndex, `${existsSync(sharedIndex) ? readFileSync(sharedIndex, 'utf-8') : ''}export { TailwindProbe } from './tailwind-probe';\n`);
+  run('tailwind library', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
+  run('tailwind library', pm, nxArgs(['sync']), { cwd: demoDir });
+  stepLog.mergeLast();
+  stepLog.mergeLast();
+
+  const { output: firstRun } = run('add-tailwind', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-tailwind']), { cwd: demoDir });
+  for (const marker of ['Tailwind CSS v4 for', 'recorded']) {
+    if (!firstRun.includes(marker)) fail('add-tailwind', `the report lacks "${marker}"`, firstRun);
+  }
+  if (firstRun.includes('NOT changed')) fail('add-tailwind', 'a file was left to the user on a freshly created app', firstRun);
+  run('add-tailwind install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
+  // Every file the first run wrote, plus the two it edits in place, read before and after the second run.
+  const touched = [...firstRun.matchAll(/^\s+(\S+): (?:created|updated)$/gm)].map((match) => match[1]);
+  const watched = [...new Set([...touched, 'package.json', 'toolkit.config.json'])];
+  const snapshot = () => watched.map((file) => [file, existsSync(join(demoDir, file)) ? readFileSync(join(demoDir, file), 'utf-8') : null]);
+  // git's view of the whole tree, before and after: it catches a file the report doesn't name.
+  // The tree is already dirty from the steps above, so only the two views are compared.
+  const gitView = () =>
+    existsSync(join(demoDir, '.git'))
+      ? ['status --porcelain', 'diff'].map((args) => spawnSync('git', args.split(' '), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER }).stdout).join('\n')
+      : '';
+  const before = JSON.stringify(snapshot());
+  const gitBefore = gitView();
+  const { output: secondRun } = run('add-tailwind second run', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-tailwind']), { cwd: demoDir });
+  if (JSON.stringify(snapshot()) !== before) fail('add-tailwind second run', `a second run changed one of: ${watched.join(', ')}`, secondRun);
+  if (gitView() !== gitBefore) fail('add-tailwind second run', 'a second run changed the workspace (git status or git diff differs)', secondRun);
+  if (/: (?:created|updated)$|Dependencies: added|recorded .* under tailwind\.projects/m.test(secondRun)) {
+    fail('add-tailwind second run', 'the second run reports a change', secondRun);
+  }
+}
+
 // exit 0 is the contract; the banner text is nx-version-dependent. typecheck and test catch a
 // generated project that builds but doesn't typecheck or pass its own tests (Nx's e2e projects
 // on TypeScript 6 were one).
 run('build+lint', pm, nxArgs(['run-many', '-t', 'build,lint']), { cwd: demoDir });
+
+// 5b'. the built CSS carries the app's class and the library's.
+if (tailwind) {
+  const outDir = frontend === 'next' ? join(fsdApp.dir, '.next', 'static') : join(fsdApp.dir, 'dist');
+  const cssFiles = (dir) =>
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? cssFiles(join(dir, entry.name)) : entry.name.endsWith('.css') ? [join(dir, entry.name)] : []))
+      : [];
+  const found = cssFiles(outDir);
+  const css = found.map((file) => readFileSync(file, 'utf-8')).join('\n').toLowerCase();
+  for (const [where, color] of [['the app\'s shared/ui', TAILWIND_APP_CLASS], ['libs/ui-kit', TAILWIND_LIB_CLASS]]) {
+    if (!css.includes(color)) fail('tailwind build', `the built CSS (${found.length} files under ${outDir}) lacks #${color}, the class in ${where}`);
+  }
+  console.log(`tailwind build: #${TAILWIND_APP_CLASS} (app shared/ui) and #${TAILWIND_LIB_CLASS} (libs/ui-kit) in ${found.length} CSS file(s) under ${outDir}`);
+  stepLog.record('tailwind build');
+}
 // typecheck runs after build, never alongside it: in Nx's generated tsconfigs both write to the
 // app's dist (tsc --build keeps its .d.ts and tsbuildinfo there while webpack and vite empty it),
 // so the two in one run-many can race into TS6305 (reproduced with a plain `run-many -t build
@@ -469,11 +558,18 @@ if (report.schema !== 'archweave/doctor-report@1') fail('doctor --json', `schema
 console.log(`doctor overallStatus: ${report.overallStatus}`);
 // With review on, the review checks must all pass on a freshly generated workflow.
 const acceptedStatuses = review ? ['safe'] : ['safe', 'manual-review-required'];
+// tailwind-setup first: its own result shows even when another check fails the gate.
+if (tailwind) {
+  const check = report.checks.find((entry) => entry.id === 'tailwind-setup');
+  console.log(`doctor tailwind-setup: ${check?.status ?? 'missing'} — ${check?.message ?? ''}`);
+  if (check?.status !== 'pass') fail('doctor tailwind-setup', `tailwind-setup is ${check?.status ?? 'missing'}`, JSON.stringify(check, null, 2));
+  stepLog.record('doctor tailwind-setup');
+}
 if (!acceptedStatuses.includes(report.overallStatus)) {
   fail('doctor gate', `overallStatus: ${report.overallStatus} (accepted: ${acceptedStatuses.join(', ')})`, JSON.stringify(report, null, 2));
 }
 stepLog.record('doctor gate');
 
-console.log(`\ne2e-create (${pm}, ${frontend}, backend ${backend}${review ? ', review' : ''}) PASSED — ${steps.length} steps: ${steps.join(' → ')}`);
+console.log(`\ne2e-create (${pm}, ${frontend}, backend ${backend}${review ? ', review' : ''}${tailwind ? ', tailwind' : ''}) PASSED — ${steps.length} steps: ${steps.join(' → ')}`);
 console.log(`\ntimings:\n${stepLog.timings()}`);
 stepLog.summarize(`e2e-create (${pm}, ${frontend}, backend ${backend})${SHELL ? ' on Windows' : ''}`);

@@ -25,6 +25,26 @@ describe('doctorProjects', () => {
   });
 });
 
+describe('doctorProjects — package names and dependencies (for the Tailwind @source check)', () => {
+  it("reads each project's package.json name and the names it depends on", () => {
+    const tree = webApp();
+    tree.write('web/package.json', JSON.stringify({ name: '@a/web', dependencies: { '@a/ui': 'workspace:*', react: '19.0.0' }, devDependencies: { vite: '^8.0.0' } }));
+    tree.write('libs/ui/project.json', JSON.stringify({ name: '@a/ui', projectType: 'library', sourceRoot: 'libs/ui/src' }));
+    tree.write('libs/ui/package.json', JSON.stringify({ name: '@a/ui' }));
+    const byName = Object.fromEntries((doctorProjects(tree) ?? []).map((project) => [project.name, project]));
+    expect(byName['web']).toMatchObject({ packageName: '@a/web', dependencies: ['@a/ui', 'react', 'vite'] });
+    expect(byName['@a/ui']).toMatchObject({ packageName: '@a/ui', dependencies: [] });
+  });
+
+  it('a project without a readable package.json has neither field', () => {
+    const tree = webApp();
+    tree.write('web/package.json', '{ not json');
+    const web = (doctorProjects(tree) ?? []).find((project) => project.name === 'web');
+    expect(web).not.toHaveProperty('packageName');
+    expect(web).not.toHaveProperty('dependencies');
+  });
+});
+
 describe('doctorProjects — what the FSD-like scan skips', () => {
   it('marks a backend (named api, or carrying the backend tag) and an e2e project fsdScan: false; apps and libraries stay as before', () => {
     const tree = webApp();

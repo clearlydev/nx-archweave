@@ -36,6 +36,11 @@
       "schema": "./src/generators/add-github-templates/schema.json",
       "description": "Install GitHub Issue/PR templates and CODEOWNERS"
     },
+    "add-tailwind": {
+      "factory": "./dist/generators/add-tailwind/generator",
+      "schema": "./src/generators/add-tailwind/schema.json",
+      "description": "Add Tailwind CSS v4 to a React (Vite) or Next.js app, wired to the FSD layers"
+    },
     "add-fsd-lite": {
       "factory": "./dist/generators/add-fsd-lite/generator",
       "schema": "./src/generators/add-fsd-lite/schema.json",

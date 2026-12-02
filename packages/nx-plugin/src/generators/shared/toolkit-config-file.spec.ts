@@ -3,6 +3,8 @@ import {
   detectIndent,
   readToolkitConfig,
   readToolkitConfigFile,
+  recordedToolProjects,
+  recordToolProject,
   resolveFrontendOption,
   resolveInitFrontend,
   resolveLocaleOption,
@@ -73,5 +75,71 @@ describe('missing-input errors carry no stack, so Nx prints only the message', (
     const error = thrown(run);
     expect(error.message).toContain(message);
     expect(error.stack).toBe('');
+  });
+});
+
+describe('recordToolProject / recordedToolProjects', () => {
+  const config = (tree: ReturnType<typeof createTreeWithEmptyWorkspace>) => tree.read(TOOLKIT_CONFIG_PATH, 'utf-8');
+
+  it('records the first project', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    expect(recordToolProject(tree, 'tailwind', '@a/web', true)).toBe('created');
+    expect(JSON.parse(config(tree) ?? 'null')).toEqual({ tailwind: { projects: ['@a/web'] } });
+  });
+
+  it('appends without duplicates, in order', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '{\n  "preset": "solo"\n}\n');
+    expect(recordToolProject(tree, 'tailwind', '@a/web', true)).toBe('updated');
+    expect(recordToolProject(tree, 'tailwind', '@a/web', true)).toBe('unchanged');
+    expect(recordToolProject(tree, 'tailwind', '@a/admin', true)).toBe('updated');
+    expect(recordedToolProjects(readToolkitConfig(tree), 'tailwind')).toEqual(['@a/web', '@a/admin']);
+    expect(recordedToolProjects(readToolkitConfig(tree), 'storybook')).toEqual([]);
+  });
+
+  it('keeps other keys and the indent', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '{\n\t"preset": "solo",\n\t"storybook": { "projects": ["@a/web"] }\n}\n');
+    recordToolProject(tree, 'tailwind', '@a/web', true);
+    const raw = config(tree) ?? '';
+    expect(raw).toContain('\t"preset": "solo"');
+    expect(JSON.parse(raw)).toEqual({ preset: 'solo', storybook: { projects: ['@a/web'] }, tailwind: { projects: ['@a/web'] } });
+  });
+
+  it('unrecognized config is never rewritten', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '[]\n');
+    expect(recordToolProject(tree, 'tailwind', '@a/web', true)).toBe('unrecognized');
+    expect(config(tree)).toBe('[]\n');
+  });
+
+  it('write=false writes nothing but reports the same outcome', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    expect(recordToolProject(tree, 'tailwind', '@a/web', false)).toBe('created');
+    expect(tree.exists(TOOLKIT_CONFIG_PATH)).toBe(false);
+  });
+
+  it('a section that is not an object becomes the project list', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '{ "tailwind": true }\n');
+    expect(recordToolProject(tree, 'tailwind', '@a/web', true)).toBe('updated');
+    expect(JSON.parse(config(tree) ?? 'null')).toEqual({ tailwind: { projects: ['@a/web'] } });
+  });
+
+  it('keeps the other fields of an existing section, with or without a project list', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write(TOOLKIT_CONFIG_PATH, '{ "tailwind": { "note": "kept" }, "storybook": { "projects": ["@a/web"], "note": "kept" } }\n');
+    recordToolProject(tree, 'tailwind', '@a/web', true);
+    recordToolProject(tree, 'storybook', '@a/admin', true);
+    expect(JSON.parse(config(tree) ?? 'null')).toEqual({
+      tailwind: { note: 'kept', projects: ['@a/web'] },
+      storybook: { projects: ['@a/web', '@a/admin'], note: 'kept' },
+    });
+  });
+
+  it('reads only string entries', () => {
+    expect(recordedToolProjects({ tailwind: { projects: ['@a/web', 3, null] } }, 'tailwind')).toEqual(['@a/web']);
+    expect(recordedToolProjects({ tailwind: true }, 'tailwind')).toEqual([]);
+    expect(recordedToolProjects(null, 'tailwind')).toEqual([]);
   });
 });

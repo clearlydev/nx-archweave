@@ -13,12 +13,12 @@ nx-archweave Nx 플러그인과 create CLI를 만드는 nx-archweave 저장소�
 | `review-policy` | `@nx-archweave/review-policy` | 리뷰 스키마, 모드, 프롬프트, 코멘트 렌더러 | `tslib` |
 | `integrations` | `@nx-archweave/integrations` | 통합 레지스트리와 검증 | `shared`, `tslib` |
 | `template-engine` | `@nx-archweave/template-engine` | 조립 계층(아래 참고) | `shared`, `templates`, `review-policy`, `tslib` |
-| `nx-plugin` | **`@clearlydev/nx-archweave`** | 제너레이터 16종과 ESLint 규칙(아래 참고) | `@nx/devkit` |
+| `nx-plugin` | **`@clearlydev/nx-archweave`** | 제너레이터 17종과 ESLint 규칙(아래 참고) | `@nx/devkit` |
 | `create-nx-archweave` | **`create-nx-archweave`** | `npx` CLI | — |
 
 - **`templates`**: 기존 파일에 끼워 넣거나 옵션별로 조립하는 콘텐츠예요. 에이전트 규칙 섹션, ESLint·Steiger 설정, shared 타입이 여기 있어요.
 - **`template-engine`**: 조립 계층이에요. 프리셋, 리뷰 프로바이더, doctor 체크, `ToolkitConfig`가 여기 있어요.
-- **`nx-plugin`**: 제너레이터 16종과 `archweave/fsd-boundaries` ESLint 규칙이 있어요. `@nx/devkit`을 import 하는 유일한 프로젝트예요.
+- **`nx-plugin`**: 제너레이터 17종과 `archweave/fsd-boundaries` ESLint 규칙이 있어요. `@nx/devkit`을 import 하는 유일한 프로젝트예요.
 
 > [!NOTE]
 > **통째로 새로 만드는 파일은 `templates`에 없어요.** GitHub 템플릿, 슬라이스처럼 통째로 새로 만드는 파일은 각 제너레이터의 `files/` 템플릿에서 나와요.
