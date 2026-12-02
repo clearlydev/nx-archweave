@@ -44,7 +44,7 @@
     "add-storybook": {
       "factory": "./dist/generators/add-storybook/generator",
       "schema": "./src/generators/add-storybook/schema.json",
-      "description": "Finish an app's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example"
+      "description": "Finish an app's or a library's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example"
     },
     "add-fsd-lite": {
       "factory": "./dist/generators/add-fsd-lite/generator",

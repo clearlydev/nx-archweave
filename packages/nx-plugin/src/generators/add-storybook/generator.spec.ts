@@ -107,17 +107,6 @@ describe('add-storybook — prerequisites', () => {
 });
 
 describe('add-storybook — which app', () => {
-  it('a library --project is refused, writing and recording nothing', () => {
-    const tree = viteWorkspace();
-    tree.write('libs/ui/project.json', JSON.stringify({ name: '@a/ui', projectType: 'library', sourceRoot: 'libs/ui/src' }));
-    tree.write('libs/ui/.storybook/main.ts', NX_VITE_MAIN);
-    const before = changedPaths(tree);
-    const report = runAddStorybook(tree, { project: '@a/ui' });
-    expect(report.refusal).toMatchObject({ reason: 'not-a-frontend', project: '@a/ui' });
-    expect(changedPaths(tree)).toEqual(before);
-    expect(renderAddStorybookReport(report)).toContain('@a/ui is not a frontend app');
-  });
-
   it('two frontend apps without --project: the candidates', () => {
     const tree = viteWorkspace();
     tree.write('apps/admin/project.json', JSON.stringify({ name: '@a/admin', projectType: 'application', sourceRoot: 'apps/admin/src' }));
@@ -348,5 +337,387 @@ describe('add-storybook — Next.js', () => {
     expect(outcomes(report)['apps/web/.storybook/main.ts']).toBe('already-applied');
     expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/global.css';\n");
     expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("from '@storybook/nextjs'");
+  });
+});
+
+/** `@nx/storybook:configuration --uiFramework=@storybook/react-vite`'s main.ts for a library in a
+ * Vite workspace (Nx 24.1.0, measured); a Next workspace's adds tsconfigPaths after react(). */
+const NX_LIB_MAIN = [
+  '',
+  'import { fileURLToPath } from "node:url";',
+  'import { dirname } from "node:path";',
+  '',
+  "import type { StorybookConfig } from '@storybook/react-vite';",
+  '',
+  "import { mergeConfig } from 'vite';",
+  "import react from '@vitejs/plugin-react'",
+  '',
+  'const config: StorybookConfig = {',
+  '  stories: [',
+  '    ',
+  "    '../src/lib/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'",
+  '  ],',
+  '  addons: [],',
+  '  framework: {',
+  "    name: getAbsolutePath('@storybook/react-vite'),",
+  '    options: {',
+  '      ',
+  '    },',
+  '  },',
+  '  ',
+  '  viteFinal: async (config) =>',
+  '    mergeConfig(config, {',
+  '      ',
+  '      resolve: {',
+  '',
+  '      },',
+  '      plugins: [react(), ],',
+  '    }),',
+  '  ',
+  '};',
+  '',
+  'function getAbsolutePath(value: string): any {',
+  '  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));',
+  '}',
+  '',
+  'export default config;',
+  '',
+].join('\n');
+
+/** Nx 24.1.0's main for a library built with Vite (--bundler=vite): no viteFinal; Storybook
+ * loads the library's vite.config.mts. */
+const NX_LIB_BUNDLER_VITE_MAIN = NX_LIB_MAIN.replace("import { mergeConfig } from 'vite';\nimport react from '@vitejs/plugin-react'\n", '')
+  .replace('    options: {\n      \n    },', "    options: {\n      \n      builder: {\n        viteConfigPath: 'vite.config.mts',\n      },\n      \n    },")
+  .replace(/ {2}viteFinal: async \(config\) =>\n[\s\S]*? {4}\}\),\n/, '');
+/** Nx 24.1.0's vite.config.mts for that library (the parts the edit reads). */
+const NX_LIB_VITE_CONFIG = [
+  "/// <reference types='vitest' />",
+  "import { defineConfig } from 'vite';",
+  "import react from '@vitejs/plugin-react';",
+  "import dts from 'vite-plugin-dts';",
+  "import * as path from 'path';",
+  '',
+  'export default defineConfig(() => ({',
+  '  root: import.meta.dirname,',
+  "  plugins: [react(), dts({ entryRoot: 'src', tsconfigPath: path.join(import.meta.dirname, 'tsconfig.lib.json') })],",
+  '  // worker: {',
+  '  //  plugins: [],',
+  '  // },',
+  '}));',
+  '',
+].join('\n');
+
+/** Nx 24's React library ESLint config. */
+const NX_LIB_ESLINT = [
+  "import nx from '@nx/eslint-plugin';",
+  "import baseConfig from '../../eslint.config.mjs';",
+  '',
+  'export default [',
+  '  ...baseConfig,',
+  "  ...nx.configs['flat/react'],",
+  '  {',
+  "    files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],",
+  '    rules: {},',
+  '  },',
+  '];',
+  '',
+].join('\n');
+
+/** A react-vite library `libs/ui` (@a/ui) after Nx's Storybook setup. A Vite workspace declares
+ * @vitejs/plugin-react; Nx's setup in a Next workspace doesn't add it. */
+function withLibrary(tree: Tree, options: { main?: string | null; pluginReact?: boolean } = {}): Tree {
+  tree.write('libs/ui/project.json', JSON.stringify({ name: '@a/ui', projectType: 'library', sourceRoot: 'libs/ui/src', tags: ['scope:frontend'] }));
+  tree.write('libs/ui/src/index.ts', "export * from './lib/ui';\n");
+  tree.write('libs/ui/src/lib/ui.tsx', 'export function Ui() { return null; }\n');
+  tree.write('libs/ui/eslint.config.mjs', NX_LIB_ESLINT);
+  if (options.main !== null) {
+    tree.write('libs/ui/.storybook/main.ts', options.main ?? NX_LIB_MAIN);
+    tree.write('libs/ui/.storybook/preview.ts', '');
+  }
+  if (options.pluginReact ?? true) {
+    const pkg = JSON.parse(tree.read('package.json', 'utf-8') ?? '{}') as { devDependencies?: Record<string, string> };
+    tree.write('package.json', JSON.stringify({ ...pkg, devDependencies: { ...pkg.devDependencies, '@vitejs/plugin-react': '^5.2.0' } }, null, 2) + '\n');
+  }
+  return tree;
+}
+const LIB_TAILWIND_CSS = '@import "tailwindcss";\n@source "../src";\n';
+
+describe('add-storybook — a library named with --project', () => {
+  it('wires a library: stories, ESLint lines, record', () => {
+    const tree = withLibrary(viteWorkspace());
+    const report = runAddStorybook(tree, { project: '@a/ui', applyEslint: true });
+    expect(report).toMatchObject({ refusal: null, project: '@a/ui', projectType: 'library', framework: 'react-vite', dependencies: 'added', added: ['eslint-plugin-storybook'], record: 'created', tailwindRecord: null });
+    expect(read(tree, 'libs/ui/.storybook/main.ts')).toContain("    '../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'\n");
+    expect(read(tree, 'libs/ui/.storybook/main.ts')).not.toContain('tailwind');
+    expect(read(tree, 'libs/ui/eslint.config.mjs')).toContain("...storybook.configs['flat/recommended'],");
+    expect(outcomes(report)).toEqual({ 'libs/ui/.storybook/main.ts': 'applied', 'libs/ui/eslint.config.mjs': 'applied' });
+    expect(tree.exists('libs/ui/.storybook/tailwind.css')).toBe(false);
+    expect(read(tree, 'libs/ui/.storybook/preview.ts')).toBe('');
+    expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/ui'] } });
+    const text = renderAddStorybookReport(report);
+    expect(text).toContain('Storybook for @a/ui (React + Vite library):');
+    expect(text).toContain('toolkit.config.json: recorded @a/ui under storybook.projects');
+  });
+
+  it('--tailwind: viteFinal, tailwind.css, preview, dependencies, record', () => {
+    const tree = withLibrary(viteWorkspace());
+    const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    const main = read(tree, 'libs/ui/.storybook/main.ts') ?? '';
+    expect(main).toContain("import react from '@vitejs/plugin-react'\nimport tailwindcss from '@tailwindcss/vite';\n");
+    expect(main).toContain('plugins: [react(), tailwindcss(), ],');
+    expect(main).toContain("'../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'");
+    expect(read(tree, 'libs/ui/.storybook/tailwind.css')).toBe(LIB_TAILWIND_CSS);
+    expect(read(tree, 'libs/ui/.storybook/preview.ts')).toBe("import './tailwind.css';\n");
+    expect(devDependencies(tree)).toMatchObject({ tailwindcss: '^4.3.5', '@tailwindcss/vite': '^4.3.5', 'eslint-plugin-storybook': '^10.6.2' });
+    expect(report.added).toEqual(['eslint-plugin-storybook', 'tailwindcss', '@tailwindcss/vite']);
+    expect(report.steps).toEqual([
+      { file: 'libs/ui/.storybook/main.ts', outcome: 'applied' },
+      expect.objectContaining({ file: 'libs/ui/eslint.config.mjs', outcome: 'not-wired', reason: 'without-apply-eslint' }),
+      { file: 'libs/ui/.storybook/main.ts', outcome: 'applied', what: 'tailwind-plugin' },
+      { file: 'libs/ui/.storybook/tailwind.css', outcome: 'created' },
+      { file: 'libs/ui/.storybook/preview.ts', outcome: 'applied' },
+    ]);
+    expect(report.tailwindRecord).toBe('updated');
+    expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/ui'], tailwind: ['@a/ui'] } });
+    const text = renderAddStorybookReport(report);
+    expect(text).toContain('  libs/ui/.storybook/main.ts: updated (Tailwind\'s Vite plugin in viteFinal)');
+    expect(text).toContain('  libs/ui/.storybook/tailwind.css: created');
+    expect(text).toContain('toolkit.config.json: recorded @a/ui under storybook.tailwind — its Storybook loads Tailwind');
+  });
+
+  it('an unknown viteFinal shape is reported with the two lines', () => {
+    const tree = withLibrary(viteWorkspace(), { main: NX_LIB_MAIN.replace('      plugins: [react(), ],\n', '') });
+    const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    expect(read(tree, 'libs/ui/.storybook/main.ts')).not.toContain('tailwindcss');
+    expect(report.steps).toContainEqual({
+      file: 'libs/ui/.storybook/main.ts',
+      outcome: 'not-wired',
+      what: 'tailwind-plugin',
+      reason: 'no-plugins-array',
+      lines: ["import tailwindcss from '@tailwindcss/vite';", "tailwindcss()  // in viteFinal's plugins, after react()"],
+    });
+    const text = renderAddStorybookReport(report);
+    expect(text).toContain("    tailwindcss()  // in viteFinal's plugins, after react()");
+    // the rest still goes in, and the library is recorded so doctor reports what is missing
+    expect(read(tree, 'libs/ui/.storybook/tailwind.css')).toBe(LIB_TAILWIND_CSS);
+    expect(report.tailwindRecord).toBe('updated');
+  });
+
+  it("a second run without --tailwind keeps and completes the library's Tailwind", () => {
+    const tree = withLibrary(viteWorkspace());
+    runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    const main = read(tree, 'libs/ui/.storybook/main.ts');
+    tree.write('libs/ui/.storybook/preview.ts', '');
+    tree.delete('libs/ui/.storybook/tailwind.css');
+    const second = runAddStorybook(tree, { project: '@a/ui' });
+    expect(read(tree, 'libs/ui/.storybook/main.ts')).toBe(main);
+    expect(read(tree, 'libs/ui/.storybook/preview.ts')).toBe("import './tailwind.css';\n");
+    expect(read(tree, 'libs/ui/.storybook/tailwind.css')).toBe(LIB_TAILWIND_CSS);
+    expect(second.tailwindRecord).toBe('unchanged');
+    const third = runAddStorybook(tree, { project: '@a/ui' });
+    expect(third.steps.filter((step) => step.outcome !== 'not-wired').map((step) => step.outcome)).toEqual(['already-applied', 'already-applied', 'already-applied', 'already-applied']);
+  });
+
+  it('a tailwind.css that lost its @source gets it back, other rules kept', () => {
+    const tree = withLibrary(viteWorkspace());
+    tree.write('libs/ui/.storybook/tailwind.css', '@import "tailwindcss";\n.x { color: red; }\n');
+    runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    expect(read(tree, 'libs/ui/.storybook/tailwind.css')).toBe('@import "tailwindcss";\n@source "../src";\n.x { color: red; }\n');
+  });
+
+  it('--example on a library is reported and skipped', () => {
+    const tree = withLibrary(viteWorkspace());
+    const report = runAddStorybook(tree, { project: '@a/ui', example: true });
+    expect(report.example).toEqual({ outcome: 'not-for-libraries' });
+    expect(changedPaths(tree).some((path) => path.includes('shared/ui'))).toBe(false);
+    expect(renderAddStorybookReport(report)).toContain('Example (--example): NOT created — --example applies to apps (shared/ui)');
+  });
+
+  it('--tailwind on an app writes nothing for it and says why', () => {
+    const tree = viteWorkspace();
+    const report = runAddStorybook(tree, { tailwind: true });
+    expect(report).toMatchObject({ project: '@a/web', projectType: 'application', tailwindIgnored: true, tailwindRecord: null, added: ['eslint-plugin-storybook'] });
+    expect(tree.exists('apps/web/.storybook/tailwind.css')).toBe(false);
+    expect(read(tree, 'apps/web/.storybook/main.ts')).not.toContain('tailwind');
+    expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/web'] } });
+    expect(renderAddStorybookReport(report)).toContain('--tailwind: not used for an app — apps follow tailwind.projects (add-tailwind); --tailwind applies to libraries.');
+  });
+
+  it('a library without .storybook/main: the commands with --project and react-vite, also in a Next workspace', () => {
+    const tree = withLibrary(nextWorkspace({ packageManager: 'pnpm@11.1.0', lockfile: 'pnpm-lock.yaml' }), { main: null, pluginReact: false });
+    const before = changedPaths(tree);
+    const report = runAddStorybook(tree, { project: '@a/ui' });
+    expect(report.refusal).toEqual({
+      reason: 'no-storybook-config',
+      project: '@a/ui',
+      commands: ['pnpm nx add @nx/storybook', 'pnpm nx g @nx/storybook:configuration @a/ui --uiFramework=@storybook/react-vite', 'pnpm nx g @clearlydev/nx-archweave:add-storybook --project=@a/ui'],
+      coreJsPure: null,
+    });
+    expect(changedPaths(tree)).toEqual(before);
+  });
+
+  it('a @storybook/nextjs library Storybook is refused, with the steps that switch it', () => {
+    const tree = withLibrary(nextWorkspace({ packageManager: 'pnpm@11.1.0', lockfile: 'pnpm-lock.yaml' }), {
+      main: "import type { StorybookConfig } from '@storybook/nextjs';\nconst config: StorybookConfig = {\n  stories: ['../**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],\n  framework: { name: getAbsolutePath('@storybook/nextjs'), options: {} },\n};\nexport default config;\n",
+    });
+    const before = changedPaths(tree);
+    const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    expect(report.refusal).toEqual({
+      reason: 'library-framework',
+      project: '@a/ui',
+      root: 'libs/ui',
+      framework: '@storybook/nextjs',
+      commands: ['pnpm nx g @nx/storybook:configuration @a/ui --uiFramework=@storybook/react-vite', 'pnpm nx g @clearlydev/nx-archweave:add-storybook --project=@a/ui'],
+    });
+    expect(changedPaths(tree)).toEqual(before);
+    const text = renderAddStorybookReport(report);
+    expect(text).toContain("  @a/ui's Storybook uses @storybook/nextjs; add-storybook supports React (Vite) libraries only.");
+    expect(text).toContain('    1. Copy anything you changed in libs/ui/.storybook/ somewhere safe.');
+    expect(text).toContain('    2. Delete libs/ui/.storybook/ and libs/ui/tsconfig.storybook.json.');
+    expect(text).toContain('    3. pnpm nx g @nx/storybook:configuration @a/ui --uiFramework=@storybook/react-vite');
+    expect(text).toContain("    4. Nx lists ./tsconfig.storybook.json twice in libs/ui/tsconfig.json's references — remove one, or typecheck fails.");
+    expect(text).toContain("    5. Type the stories from '@storybook/react-vite' instead of '@storybook/nextjs'.");
+    expect(text).toContain('    6. pnpm nx g @clearlydev/nx-archweave:add-storybook --project=@a/ui');
+  });
+
+  it('any other framework is refused in one line, with no switch steps', () => {
+    const tree = withLibrary(viteWorkspace(), { main: "import type { StorybookConfig } from '@storybook/vue3-vite';\nconst config: StorybookConfig = {\n  stories: ['../src/**/*.stories.ts'],\n  framework: { name: getAbsolutePath('@storybook/vue3-vite'), options: {} },\n};\nexport default config;\n" });
+    const before = changedPaths(tree);
+    const report = runAddStorybook(tree, { project: '@a/ui' });
+    expect(report.refusal).toEqual({ reason: 'unsupported-library', project: '@a/ui', root: 'libs/ui', framework: '@storybook/vue3-vite' });
+    expect(changedPaths(tree)).toEqual(before);
+    expect(renderAddStorybookReport(report)).toBe("add-storybook refused — nothing was written.\n  @a/ui's Storybook uses @storybook/vue3-vite; add-storybook supports React (Vite) libraries only.");
+  });
+
+  it('a backend library is refused as one', () => {
+    const tree = withLibrary(viteWorkspace());
+    tree.write('libs/ui/project.json', JSON.stringify({ name: '@a/ui', projectType: 'library', sourceRoot: 'libs/ui/src', tags: ['scope:backend'] }));
+    const report = runAddStorybook(tree, { project: '@a/ui' });
+    expect(report.refusal).toEqual({ reason: 'backend-library', project: '@a/ui' });
+    expect(renderAddStorybookReport(report)).toContain('  @a/ui is a backend library; add-storybook takes frontend apps and React (Vite) libraries.');
+  });
+
+  it('a rerun puts back a tailwindcss() call removed by hand, with no second import', () => {
+    const tree = withLibrary(viteWorkspace());
+    runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+    const wired = read(tree, 'libs/ui/.storybook/main.ts') ?? '';
+    tree.write('libs/ui/.storybook/main.ts', wired.replace('tailwindcss(), ', ''));
+    const report = runAddStorybook(tree, { project: '@a/ui' });
+    expect(read(tree, 'libs/ui/.storybook/main.ts')).toBe(wired);
+    expect(report.steps).toContainEqual({ file: 'libs/ui/.storybook/main.ts', outcome: 'applied', what: 'tailwind-plugin' });
+  });
+
+  describe('a library built with Vite (no viteFinal; Storybook loads its vite.config)', () => {
+    const bundled = (config: string | null = NX_LIB_VITE_CONFIG): Tree => {
+      const tree = withLibrary(viteWorkspace(), { main: NX_LIB_BUNDLER_VITE_MAIN });
+      if (config !== null) tree.write('libs/ui/vite.config.mts', config);
+      return tree;
+    };
+
+    it("--tailwind puts the plugin in the library's vite.config.mts, and leaves main's framework alone", () => {
+      const tree = bundled();
+      const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+      const config = read(tree, 'libs/ui/vite.config.mts') ?? '';
+      expect(config).toContain("import react from '@vitejs/plugin-react';\nimport tailwindcss from '@tailwindcss/vite';\n");
+      expect(config).toContain('  plugins: [react(), tailwindcss(), dts({');
+      const main = read(tree, 'libs/ui/.storybook/main.ts') ?? '';
+      expect(main).not.toContain('tailwind');
+      expect(main).toContain("viteConfigPath: 'vite.config.mts',");
+      expect(report.steps).toContainEqual({ file: 'libs/ui/vite.config.mts', outcome: 'applied', what: 'tailwind-plugin-vite-config' });
+      expect(read(tree, 'libs/ui/.storybook/tailwind.css')).toBe(LIB_TAILWIND_CSS);
+      expect(read(tree, 'libs/ui/.storybook/preview.ts')).toBe("import './tailwind.css';\n");
+      const text = renderAddStorybookReport(report);
+      expect(text).toContain("  libs/ui/vite.config.mts: updated (Tailwind's Vite plugin — its Storybook loads this config through viteConfigPath)");
+      expect(text).not.toContain('viteFinal');
+      expect(runAddStorybook(tree, { project: '@a/ui' }).steps).toContainEqual({ file: 'libs/ui/vite.config.mts', outcome: 'already-applied', what: 'tailwind-plugin-vite-config' });
+    });
+
+    it('a vite config it cannot edit, or one that is missing, is reported with the lines for that file, not for viteFinal', () => {
+      const unknown = runAddStorybook(bundled(NX_LIB_VITE_CONFIG.replace('react(), ', '')), { project: '@a/ui', tailwind: true });
+      expect(unknown.steps).toContainEqual({
+        file: 'libs/ui/vite.config.mts',
+        outcome: 'not-wired',
+        what: 'tailwind-plugin-vite-config',
+        reason: 'no-react-plugin',
+        lines: ["import tailwindcss from '@tailwindcss/vite';", 'tailwindcss()  // in its plugins array, right after react()'],
+      });
+      const missing = runAddStorybook(bundled(null), { project: '@a/ui', tailwind: true });
+      expect(missing.steps).toContainEqual(expect.objectContaining({ file: 'libs/ui/vite.config.mts', outcome: 'not-wired', reason: 'no-vite-config' }));
+      for (const report of [unknown, missing]) expect(renderAddStorybookReport(report)).not.toContain('viteFinal');
+      expect(renderAddStorybookReport(missing)).toContain('  libs/ui/vite.config.mts: NOT changed — no such file (.storybook/main names it as viteConfigPath). Add this yourself:');
+    });
+
+    const NO_TARGET_MAIN = NX_LIB_BUNDLER_VITE_MAIN.replace("      builder: {\n        viteConfigPath: 'vite.config.mts',\n      },\n", '');
+
+    it("a main with neither viteFinal nor viteConfigPath: the plugin goes in the library's one vite.config, which its Storybook loads by default", () => {
+      const tree = bundled();
+      tree.write('libs/ui/.storybook/main.ts', NO_TARGET_MAIN);
+      const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+      expect(read(tree, 'libs/ui/vite.config.mts')).toContain('  plugins: [react(), tailwindcss(), dts({');
+      expect(read(tree, 'libs/ui/.storybook/main.ts')).not.toContain('tailwind');
+      expect(report.steps).toContainEqual({ file: 'libs/ui/vite.config.mts', outcome: 'applied', what: 'tailwind-plugin-default-vite-config' });
+      expect(renderAddStorybookReport(report)).toContain(
+        "  libs/ui/vite.config.mts: updated (Tailwind's Vite plugin — .storybook/main names no viteConfigPath, so its Storybook loads this config)",
+      );
+      expect(runAddStorybook(tree, { project: '@a/ui' }).steps).toContainEqual({ file: 'libs/ui/vite.config.mts', outcome: 'already-applied', what: 'tailwind-plugin-default-vite-config' });
+    });
+
+    it('a main with neither viteFinal nor viteConfigPath, and no vite.config or several, says where the plugin goes without naming viteFinal', () => {
+      const several = bundled();
+      several.write('libs/ui/vite.config.ts', NX_LIB_VITE_CONFIG);
+      for (const tree of [bundled(null), several]) {
+        tree.write('libs/ui/.storybook/main.ts', NO_TARGET_MAIN);
+        const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+        expect(report.steps).toContainEqual(expect.objectContaining({ file: 'libs/ui/.storybook/main.ts', reason: 'no-vite-target' }));
+        expect(renderAddStorybookReport(report)).toContain(
+          '  libs/ui/.storybook/main.ts: NOT changed — no viteFinal or viteConfigPath in .storybook/main, and no single vite.config in the library, to add the plugin to. Add this yourself:',
+        );
+      }
+      expect(read(several, 'libs/ui/vite.config.mts')).toBe(NX_LIB_VITE_CONFIG);
+      expect(read(several, 'libs/ui/vite.config.ts')).toBe(NX_LIB_VITE_CONFIG);
+    });
+
+    it('a main with neither viteFinal nor viteConfigPath, and no vite.config, says where the plugin goes without naming viteFinal', () => {
+      const tree = bundled(null);
+      tree.write('libs/ui/.storybook/main.ts', NO_TARGET_MAIN);
+      const report = runAddStorybook(tree, { project: '@a/ui', tailwind: true });
+      expect(report.steps).toContainEqual({
+        file: 'libs/ui/.storybook/main.ts',
+        outcome: 'not-wired',
+        what: 'tailwind-plugin',
+        reason: 'no-vite-target',
+        lines: ["import tailwindcss from '@tailwindcss/vite';", 'tailwindcss()  // in the plugins of the Vite config this Storybook uses'],
+      });
+      const text = renderAddStorybookReport(report);
+      expect(text).toContain('    tailwindcss()  // in the plugins of the Vite config this Storybook uses');
+      expect(text).not.toContain('viteFinal\'s plugins');
+    });
+  });
+
+  it('@vitejs/plugin-react is added at ^5.2.0 only when main.ts imports it and no package.json has it', () => {
+    const next = withLibrary(nextWorkspace(), { pluginReact: false });
+    const report = runAddStorybook(next, { project: '@a/ui' });
+    expect(devDependencies(next)['@vitejs/plugin-react']).toBe('^5.2.0');
+    expect(report).toMatchObject({ added: ['eslint-plugin-storybook', '@vitejs/plugin-react'], pluginReact: true });
+    expect(renderAddStorybookReport(report)).toContain("  @vitejs/plugin-react: Nx's library setup imports it but didn't add it; ^5.2.0 works with the Vite it installs.");
+
+    const declared = withLibrary(nextWorkspace(), { pluginReact: false });
+    declared.write('libs/ui/package.json', JSON.stringify({ name: '@a/ui', devDependencies: { '@vitejs/plugin-react': '^4.0.0' } }));
+    expect(runAddStorybook(declared, { project: '@a/ui' })).toMatchObject({ added: ['eslint-plugin-storybook'], pluginReact: false });
+
+    const notImported = withLibrary(nextWorkspace(), { pluginReact: false, main: NX_LIB_MAIN.replace("import react from '@vitejs/plugin-react'\n", '').replace('plugins: [react(), ],', 'plugins: [],') });
+    expect(runAddStorybook(notImported, { project: '@a/ui' })).toMatchObject({ added: ['eslint-plugin-storybook'], pluginReact: false });
+
+    const vite = withLibrary(viteWorkspace());
+    expect(runAddStorybook(vite, { project: '@a/ui' })).toMatchObject({ pluginReact: false });
+  });
+
+  it('dry run equals the real run', () => {
+    const dry = withLibrary(viteWorkspace());
+    const before = changedPaths(dry);
+    const dryReport = runAddStorybook(dry, { project: '@a/ui', tailwind: true, applyEslint: true, dryRun: true });
+    expect(changedPaths(dry)).toEqual(before);
+    const real = runAddStorybook(withLibrary(viteWorkspace()), { project: '@a/ui', tailwind: true, applyEslint: true });
+    expect({ ...dryReport, dryRun: false }).toEqual(real);
   });
 });
