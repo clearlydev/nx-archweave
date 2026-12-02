@@ -143,6 +143,14 @@ describe('runAllowBuilds', () => {
     const read = jest.spyOn(tree, 'read');
     const exists = jest.spyOn(tree, 'exists');
     expect(() => runAllowBuilds(tree, { packages })).toThrow(/package name/);
+    // The user's input: Nx prints the message alone, without its "Pass --verbose" line.
+    let thrown: unknown;
+    try {
+      runAllowBuilds(tree, { packages });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toHaveProperty('stack', '');
     expect(read).not.toHaveBeenCalled();
     expect(exists).not.toHaveBeenCalled();
   });

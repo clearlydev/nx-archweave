@@ -387,6 +387,9 @@ describe('installIntegrationGenerator', () => {
       installIntegrationGenerator(tree, { tool: 'taste-skill' as unknown as 'ponytail' }, { integrationsRoot: root }),
     ).rejects.toThrow(/unsupported/i);
     await expect(
+      installIntegrationGenerator(tree, { tool: 'taste-skill' as unknown as 'ponytail' }, { integrationsRoot: root }),
+    ).rejects.toHaveProperty('stack', '');
+    await expect(
       installIntegrationGenerator(tree, { tool: 'ponytail', target: 'codex' as unknown as 'claude-code' }, { integrationsRoot: root }),
     ).rejects.toThrow(/not supported/i);
   });

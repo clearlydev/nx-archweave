@@ -44,6 +44,9 @@ describe('addIntegrationGenerator', () => {
         { integrationsRoot: fakeRoot() },
       ),
     ).rejects.toThrow(/unsupported/i);
+    await expect(
+      addIntegrationGenerator(tree, { tool: 'taste-skill' as unknown as 'ponytail' }, { integrationsRoot: fakeRoot() }),
+    ).rejects.toHaveProperty('stack', '');
   });
 
   it('rejects an unsupported target with a clear error', async () => {

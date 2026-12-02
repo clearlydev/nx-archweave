@@ -56,6 +56,9 @@ describe('recordIntegrationGenerator', () => {
         { integrationsRoot: fakeRoot(NO_MATCH_JSON) },
       ),
     ).rejects.toThrow(/unsupported/i);
+    await expect(
+      recordIntegrationGenerator(tree, { tool: 'taste-skill' as unknown as 'ponytail' }, { integrationsRoot: fakeRoot(NO_MATCH_JSON) }),
+    ).rejects.toHaveProperty('stack', '');
   });
 
   it('rejects an unsupported target with a clear error', async () => {
