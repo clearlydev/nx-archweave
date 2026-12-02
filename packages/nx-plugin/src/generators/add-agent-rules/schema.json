@@ -11,7 +11,7 @@
         "type": "string",
         "enum": ["claude-code", "codex", "cursor", "gemini-cli"]
       },
-      "description": "The AI coding tools you use. Claude Code reads CLAUDE.md; Codex, Cursor and Gemini CLI read AGENTS.md. Defaults to toolkit.config.json's aiHosts, else Claude Code.",
+      "description": "The AI coding tools you use. Claude Code reads CLAUDE.md; Codex, Cursor and Gemini CLI read AGENTS.md. Defaults to toolkit.config.json's aiHosts, else Claude Code. When passed, recorded there once every file gets the block.",
       "x-prompt": {
         "message": "Which AI coding tools do you use? (space to select, enter to confirm; none selected = toolkit.config.json's aiHosts, else Claude Code)",
         "type": "list",
@@ -31,7 +31,7 @@
     },
     "teamRules": {
       "type": "boolean",
-      "description": "Include the Team Rules section (collaboration rules for a shared repository). Defaults to toolkit.config.json's agentRules.teamRules, else false"
+      "description": "Include the Team Rules section (collaboration rules for a shared repository). Defaults to toolkit.config.json's agentRules.teamRules, else false. When passed, recorded there once every file gets the block"
     },
     "overwriteBlock": {
       "type": "boolean",

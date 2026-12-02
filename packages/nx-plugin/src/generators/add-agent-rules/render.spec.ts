@@ -1,7 +1,7 @@
 import { renderAddAgentRulesReport, type AddAgentRulesReport, type AgentRuleFileResult } from './render.ts';
 
 function report(files: AgentRuleFileResult[], overrides: Partial<AddAgentRulesReport> = {}): AddAgentRulesReport {
-  return { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: false, files, hostsRecord: 'not-requested', ...overrides };
+  return { dryRun: false, locale: 'en', hosts: ['claude-code'], teamRules: false, files, hostsRecord: 'not-requested', teamRulesRecord: 'not-requested', ...overrides };
 }
 
 const file = (overrides: Partial<AgentRuleFileResult>): AgentRuleFileResult => ({
@@ -45,7 +45,7 @@ describe('renderAddAgentRulesReport', () => {
 
   it('says what happened to toolkit.config.json aiHosts, and nothing when --hosts was not given', () => {
     expect(renderAddAgentRulesReport(report([file({})], { hostsRecord: 'updated' }))).toContain('toolkit.config.json: aiHosts recorded');
-    expect(renderAddAgentRulesReport(report([file({})], { hostsRecord: 'not-applied' }))).toContain('aiHosts not recorded — a file above was not written');
+    expect(renderAddAgentRulesReport(report([file({})], { hostsRecord: 'not-applied' }))).toContain('aiHosts not recorded — a block above was kept or not written');
     expect(renderAddAgentRulesReport(report([file({})]))).not.toContain('toolkit.config.json');
   });
 });

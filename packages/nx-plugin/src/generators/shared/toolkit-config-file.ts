@@ -133,6 +133,17 @@ export function recordAiHosts(tree: Tree, hosts: readonly ToolkitAiHost[], write
   return raw === null ? 'created' : 'updated';
 }
 
+/** Records agentRules.teamRules the way recordAiHosts records aiHosts: other keys (and agentRules'
+ * other fields) kept, nothing written for a file that isn't a JSON object. */
+export function recordTeamRules(tree: Tree, teamRules: boolean, write: boolean): AiHostsRecordOutcome {
+  const { raw, parsed } = readToolkitConfigFile(tree);
+  if (raw !== null && parsed === null) return 'unrecognized';
+  const agentRules = parsed?.['agentRules'];
+  if (typeof agentRules === 'object' && agentRules !== null && (agentRules as Record<string, unknown>)['teamRules'] === teamRules) return 'unchanged';
+  if (write) tree.write(TOOLKIT_CONFIG_PATH, applyJsonEdits(raw, [[['agentRules', 'teamRules'], teamRules]]));
+  return raw === null ? 'created' : 'updated';
+}
+
 /** The projects `init --project` recorded in toolkit.config.json's `frontends`. */
 export function recordedFrontends(config: Record<string, unknown> | null): string[] {
   const frontends = config?.['frontends'];

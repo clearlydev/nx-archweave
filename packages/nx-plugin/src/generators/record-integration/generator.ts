@@ -7,6 +7,7 @@ import {
 } from '../../runtime/integrations-composition-root.ts';
 import { getCatalogEntry, PLUGIN_IDS, recordMetadataFor } from '@nx-archweave/integrations';
 import { runRecordPipeline } from '../shared/record-pipeline.ts';
+import { messageOnlyError } from '../shared/message-only-error.ts';
 
 export async function recordIntegrationGenerator(
   tree: Tree,
@@ -22,7 +23,7 @@ export async function recordIntegrationGenerator(
 
   const integration = root.getIntegration(options.tool);
   if (!integration) {
-    throw new Error(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
+    throw messageOnlyError(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
   }
   const entry = getCatalogEntry(options.tool);
   const metadata = entry === undefined ? undefined : recordMetadataFor(entry);

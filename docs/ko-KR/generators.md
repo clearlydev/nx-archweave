@@ -102,7 +102,7 @@
 - `--teamRules`, `--locale`, `--dryRun`
 - `--overwriteBlock` — 직접 고친 블록을 생성 내용으로 바꿔요
 
-`add-agent-rules`는 파일을 새로 만들거나, 블록을 덧붙이거나, 블록만 갱신해요. 블록 주변 내용은 건드리지 않아요. 직접 고친 블록은 그대로 두고, 리포트에 차이를 보여 줘요.
+`add-agent-rules`는 파일을 새로 만들거나, 블록을 덧붙이거나, 블록만 갱신해요. 블록 주변 내용은 건드리지 않아요. 직접 고친 블록은 그대로 두고, 리포트에 차이를 보여 줘요. 직접 준 `--hosts`나 `--teamRules`는 모든 파일에 이번 실행의 블록이 들어갔을 때만 `toolkit.config.json`(`aiHosts`, `agentRules.teamRules`)에 기록해요. 고친 블록을 지켰거나 표시를 놓지 못하면 기록은 그대로예요.
 
 #### `add-github-templates`
 

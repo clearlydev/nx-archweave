@@ -14,6 +14,7 @@ import {
   createIntegrationsCompositionRoot,
   type IntegrationsCompositionRoot,
 } from '../../runtime/integrations-composition-root.ts';
+import { messageOnlyError } from '../shared/message-only-error.ts';
 
 export async function addIntegrationGenerator(
   tree: Tree,
@@ -25,7 +26,7 @@ export async function addIntegrationGenerator(
   const integration = root.getIntegration(options.tool);
   const entry = getCatalogEntry(options.tool);
   if (!integration || !entry) {
-    throw new Error(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
+    throw messageOnlyError(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
   }
   const scope = options.scope ?? DEFAULT_PLUGIN_SCOPE;
   const teamCommand = scope === 'project' ? projectMarketplaceCommand(entry) : null;
