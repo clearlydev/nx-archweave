@@ -98,6 +98,13 @@ describe('framework checks on the root package.json', () => {
   });
 });
 
+describe('tailwind-setup is part of the report', () => {
+  it('runs on every Nx workspace, and passes when nothing recorded Tailwind', () => {
+    const report = runDoctorChecks(join(FIXTURES, 'empty-nx-workspace'), []);
+    expect(report.checks.find((c) => c.id === 'tailwind-setup')).toMatchObject({ status: 'pass', label: 'Tailwind setup' });
+  });
+});
+
 describe('nx-version range judgment', () => {
   const mkWorkspace = (nxVersion?: string) => {
     const root = mkdtempSync(join(tmpdir(), 'nxver-'));

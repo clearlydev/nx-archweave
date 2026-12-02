@@ -9,6 +9,7 @@ import { isToolkitManaged } from './toolkit-managed.ts';
 import { buildFsdEnforcementCheck, buildFsdRuleAnchoredCheck } from './fsd-enforcement-check.ts';
 import { buildLintCacheCheck, buildLintInputsSpreadCheck } from './lint-cache-check.ts';
 import type { DoctorProject } from './doctor-projects.ts';
+import { buildTailwindSetupCheck } from './tailwind-setup-check.ts';
 
 const NOT_APPLICABLE_IDS = [
   'fsd-like-structure',
@@ -16,6 +17,7 @@ const NOT_APPLICABLE_IDS = [
   'fsd-rule-anchored',
   'fsd-lint-cache',
   'lint-inputs-spread',
+  'tailwind-setup',
   'nx-version',
   'package-manager',
   'workspace-root',
@@ -84,6 +86,7 @@ export function runDoctorChecks(root: string, projects?: DoctorProject[], nxSupp
     buildFsdRuleAnchoredCheck(root, projects),
     buildLintCacheCheck(root, projects),
     buildLintInputsSpreadCheck(root, projects),
+    buildTailwindSetupCheck(root, projects),
     createDoctorCheck({
       id: 'package-manager',
       label: 'Package manager',
