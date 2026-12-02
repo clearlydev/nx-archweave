@@ -21,5 +21,9 @@ export function toolTargetRefusalLines(refusal: ToolTargetRefusal, generator: st
       ];
     case 'unsupported-framework':
       return [`  ${refusal.project} is a ${refusal.framework} app; ${generator} supports React (Vite) and Next.js apps.`];
+    case 'unsupported-library':
+      return [`  ${refusal.project}'s Storybook uses ${refusal.framework}; ${generator} supports React (Vite) libraries only.`];
+    case 'backend-library':
+      return [`  ${refusal.project} is a backend library; ${generator} takes frontend apps and React (Vite) libraries.`];
   }
 }
