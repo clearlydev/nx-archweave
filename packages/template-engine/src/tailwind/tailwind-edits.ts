@@ -113,3 +113,14 @@ export function layoutStylesheet(layoutText: string): { status: 'found'; spec: s
 export function postcssHasTailwind(text: string): boolean {
   return text.includes('@tailwindcss/postcss');
 }
+
+/** Whether the stylesheet loads Tailwind (`@import "tailwindcss"`, any quotes or arguments). */
+export function hasTailwindImport(cssText: string): boolean {
+  return TAILWIND_IMPORT.test(cssText);
+}
+
+/** The paths `@source` lines add to Tailwind's scan, as written (relative to the stylesheet).
+ * `@source not …` lines exclude paths and don't count. */
+export function tailwindSourcePaths(cssText: string): string[] {
+  return [...cssText.matchAll(/^@source\s+['"]([^'"]+)['"]/gm)].map((match) => match[1]);
+}

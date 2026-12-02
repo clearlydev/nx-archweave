@@ -1,4 +1,4 @@
-import { ensureTailwindCss, layoutStylesheet, postcssHasTailwind, prependStylesheetImport, wireTailwindVitePlugin } from './tailwind-edits.ts';
+import { ensureTailwindCss, hasTailwindImport, layoutStylesheet, postcssHasTailwind, prependStylesheetImport, tailwindSourcePaths, wireTailwindVitePlugin } from './tailwind-edits.ts';
 
 const NX24_VITE = [
   "/// <reference types='vitest' />",
@@ -162,5 +162,13 @@ describe('postcssHasTailwind', () => {
   it('looks for the v4 PostCSS plugin', () => {
     expect(postcssHasTailwind("const config = { plugins: { '@tailwindcss/postcss': {} } };\n")).toBe(true);
     expect(postcssHasTailwind('module.exports = { plugins: { autoprefixer: {} } };\n')).toBe(false);
+  });
+});
+
+describe('hasTailwindImport / tailwindSourcePaths', () => {
+  it('reads what doctor checks', () => {
+    expect(hasTailwindImport('@import "tailwindcss" source("../src");\n')).toBe(true);
+    expect(hasTailwindImport('@import "./other.css";\n')).toBe(false);
+    expect(tailwindSourcePaths('@import "tailwindcss";\n@source "../../libs";\n@source not "../../libs/legacy";\n@source \'../ui\';\n')).toEqual(['../../libs', '../ui']);
   });
 });
