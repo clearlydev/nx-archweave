@@ -111,12 +111,15 @@ export function runDoctorChecks(root: string, projects?: DoctorProject[], nxSupp
   return { checks, overallStatus };
 }
 
-/** Majors the toolkit's own E2E validated: 23.x (the create CLI's pin until 0.3.0, so
- * workspaces it made earlier) and 24.x (its pin since). Kept as its own list, not derived
- * from @nx/devkit's ±1 majors: devkit support means "may work" (nx 25 included), this means
- * "measured". Outside devkit's majors the installed-nx error above applies instead. */
-const VALIDATED_NX_MAJORS = [23, 24];
-const VALIDATED_RANGE_TEXT = `${VALIDATED_NX_MAJORS[0]}.x–${VALIDATED_NX_MAJORS[VALIDATED_NX_MAJORS.length - 1]}.x`;
+/** Majors the toolkit's own E2E validates: 24.x, the major CI runs on. Kept as its own list,
+ * not derived from @nx/devkit's ±1 majors: devkit support means "may work" (nx 23 and 25),
+ * this means "measured". Outside devkit's majors the installed-nx error below applies instead. */
+const VALIDATED_NX_MAJORS = [24];
+const VALIDATED_RANGE_TEXT =
+  VALIDATED_NX_MAJORS.length === 1
+    ? `${VALIDATED_NX_MAJORS[0]}.x`
+    : `${VALIDATED_NX_MAJORS[0]}.x–${VALIDATED_NX_MAJORS[VALIDATED_NX_MAJORS.length - 1]}.x`;
+const NEWEST_VALIDATED_MAJOR = VALIDATED_NX_MAJORS[VALIDATED_NX_MAJORS.length - 1];
 
 function extractMajor(version: string): number | null {
   // First digit run on purpose — deliberately conservative: a multi-major
@@ -179,6 +182,21 @@ function buildNxVersionCheck(env: EnvironmentDetection, nxSupport?: NxSupport): 
       evidence: [`nx@${env.nxVersion}`],
     });
   }
+  // Inside the majors the plugin's @nx/devkit supports (judged on the declared version too, so
+  // before nx is installed): the generators load there, they just aren't validated.
+  if (nxSupport !== undefined && major >= nxSupport.supportedMajors.min && major <= nxSupport.supportedMajors.max) {
+    return createDoctorCheck({
+      id: 'nx-version',
+      label: 'Nx version',
+      status: 'warning',
+      message: `Nx ${env.nxVersion} is outside the toolkit-validated range (${VALIDATED_RANGE_TEXT}) — may work, unvalidated`,
+      evidence: [`nx@${env.nxVersion}`],
+      suggestedAction:
+        major < VALIDATED_NX_MAJORS[0]
+          ? `Upgrade to Nx ${NEWEST_VALIDATED_MAJOR}, or stay on @clearlydev/nx-archweave 0.6.x.`
+          : 'Proceed with care and report issues; validation for newer majors lands with toolkit updates.',
+    });
+  }
   if (major < VALIDATED_NX_MAJORS[0]) {
     return createDoctorCheck({
       id: 'nx-version',
@@ -186,7 +204,7 @@ function buildNxVersionCheck(env: EnvironmentDetection, nxSupport?: NxSupport): 
       status: 'warning',
       message: `Nx ${env.nxVersion} is below the toolkit-validated range (${VALIDATED_RANGE_TEXT}) — generator behavior is not guaranteed`,
       evidence: [`nx@${env.nxVersion}`],
-      suggestedAction: `Upgrade the workspace to Nx ${VALIDATED_NX_MAJORS[VALIDATED_NX_MAJORS.length - 1]}.x before running the generators.`,
+      suggestedAction: `Upgrade the workspace to Nx ${NEWEST_VALIDATED_MAJOR}.x before running the generators.`,
     });
   }
   return createDoctorCheck({

@@ -111,9 +111,9 @@ describe('nx-version range judgment', () => {
   const nxCheck = (root: string) => runDoctorChecks(root).checks.find((c) => c.id === 'nx-version');
 
   it.each([
-    ['23.2.0', 'pass'],
-    ['^23.1.0', 'pass'],
-    ['>=23 <24', 'pass'],
+    ['23.2.0', 'warning'],
+    ['^23.1.0', 'warning'],
+    ['>=23 <24', 'warning'],
     ['24.0.1', 'pass'],
     ['^24.0.0', 'pass'],
     ['22.9.1', 'warning'],
@@ -127,12 +127,13 @@ describe('nx-version range judgment', () => {
     }
   });
 
-  it('below range says upgrade, above range says unvalidated', () => {
+  it('without support info, below the validated range says upgrade and above says unvalidated', () => {
     const low = mkWorkspace('22.0.0');
     const high = mkWorkspace('25.1.0');
     try {
-      expect(nxCheck(low)?.message).toContain('below');
-      expect(nxCheck(high)?.message).toContain('above');
+      expect(nxCheck(low)?.message).toContain('below the toolkit-validated range (24.x)');
+      expect(nxCheck(low)?.suggestedAction).toContain('Upgrade the workspace to Nx 24.x');
+      expect(nxCheck(high)?.message).toContain('above the toolkit-validated range (24.x)');
     } finally {
       rmSync(low, { recursive: true, force: true });
       rmSync(high, { recursive: true, force: true });
@@ -371,16 +372,42 @@ describe('nx-version against the nx majors the plugin\'s @nx/devkit supports', (
     });
   });
 
-  it('inside them, the validated-major judgment still applies (nx 25: a warning, not an error)', () => {
+  it('nx 24 is within the validated range', () => {
+    withWorkspace('24.1.0', (root) => {
+      const check = runDoctorChecks(root, undefined, support('24.1.0', true)).checks.find((c) => c.id === 'nx-version');
+      expect(check?.status).toBe('pass');
+      expect(check?.message).toContain('within the toolkit-validated range (24.x)');
+    });
+  });
+
+  it('nx 25 inside devkit support is may work, unvalidated', () => {
     withWorkspace('25.0.0', (root) => {
       const check = runDoctorChecks(root, undefined, support('25.0.0', true)).checks.find((c) => c.id === 'nx-version');
       expect(check?.status).toBe('warning');
-      expect(check?.message).toContain('above the toolkit-validated range (23.x–24.x)');
+      expect(check?.message).toBe('Nx 25.0.0 is outside the toolkit-validated range (24.x) — may work, unvalidated');
+      expect(check?.suggestedAction).toBe('Proceed with care and report issues; validation for newer majors lands with toolkit updates.');
+    });
+  });
+
+  it('nx 23 inside devkit support is may work, unvalidated', () => {
+    withWorkspace('23.3.3', (root) => {
+      const check = runDoctorChecks(root, undefined, support('23.3.3', true)).checks.find((c) => c.id === 'nx-version');
+      expect(check?.status).toBe('warning');
+      expect(check?.message).toBe('Nx 23.3.3 is outside the toolkit-validated range (24.x) — may work, unvalidated');
+      expect(check?.suggestedAction).toBe('Upgrade to Nx 24, or stay on @clearlydev/nx-archweave 0.6.x.');
+    });
+  });
+
+  it('nx 23 declared but not installed yet is judged against the devkit majors too', () => {
+    withWorkspace('^23.3.0', (root) => {
+      const check = runDoctorChecks(root, undefined, support(undefined, undefined)).checks.find((c) => c.id === 'nx-version');
+      expect(check?.status).toBe('warning');
+      expect(check?.message).toBe('Nx ^23.3.0 is outside the toolkit-validated range (24.x) — may work, unvalidated');
     });
   });
 
   it('nx not installed yet, or no support info: the declared version alone decides', () => {
-    withWorkspace('23.3.0', (root) => {
+    withWorkspace('24.1.0', (root) => {
       expect(runDoctorChecks(root, undefined, support(undefined, undefined)).checks.find((c) => c.id === 'nx-version')?.status).toBe('pass');
       expect(runDoctorChecks(root).checks.find((c) => c.id === 'nx-version')?.status).toBe('pass');
     });
