@@ -1,3 +1,10 @@
+## 0.6.1 (2026-12-02)
+
+### 🩹 Fixes
+
+- record agent-rules choices only when they apply, and tidy init's reports ([#66](https://github.com/clearlydev/nx-archweave/pull/66))
+- tell init's setup by its preset in doctor, and skip backends in the FSD-like scan ([#67](https://github.com/clearlydev/nx-archweave/pull/67))
+
 ## 0.6.0 (2026-11-30)
 
 ### 🚀 Features
