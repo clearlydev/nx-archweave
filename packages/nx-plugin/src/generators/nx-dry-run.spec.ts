@@ -14,6 +14,7 @@ import { featureGenerator } from './feature/generator.ts';
 import { entityGenerator } from './entity/generator.ts';
 import { sharedGenerator } from './shared/generator.ts';
 import { allowBuildsGenerator } from './allow-builds/generator.ts';
+import { addTailwindGenerator } from './add-tailwind/generator.ts';
 
 /**
  * `nx g` deletes a generator's `dryRun` / `dry-run` option before the generator runs
@@ -25,6 +26,13 @@ import { allowBuildsGenerator } from './allow-builds/generator.ts';
 // slice generators need their layer root to get past the refusal and onto the preview path
 // a standalone workspace: the root project is the frontend app the FSD generators target
 const withApp = (tree: Tree) => tree.write('project.json', JSON.stringify({ name: 'web', projectType: 'application', sourceRoot: 'src' }));
+// add-tailwind needs a React + Vite app it recognises (a Vite config and react)
+const withViteApp = (tree: Tree) => {
+  withApp(tree);
+  tree.write('package.json', JSON.stringify({ name: 'ws', devDependencies: { react: '19.0.0' } }));
+  tree.write('vite.config.mts', "import react from '@vitejs/plugin-react';\nexport default { plugins: [react()] };\n");
+  tree.write('src/app/app.tsx', "import { x } from './x';\n");
+};
 const withLayer = (layer: string) => (tree: Tree) => {
   withApp(tree);
   tree.write(`src/${layer}/index.ts`, 'export {};\n');
@@ -43,6 +51,7 @@ const ENTRIES: [string, (tree: Tree) => Promise<unknown>, RegExp, (tree: Tree) =
   ['init', (tree) => initGenerator(tree, { preset: 'solo', frontend: 'react-vite' }), /— dry run/, withApp],
   ['add-fsd-lite', (tree) => addFsdLiteGenerator(tree, { frontend: 'react-vite' }), /add-fsd-lite dry-run/, withApp],
   ['add-agent-rules', (tree) => addAgentRulesGenerator(tree, {}), /add-agent-rules dry-run/, noop],
+  ['add-tailwind', (tree) => addTailwindGenerator(tree, {}), /add-tailwind dry-run/, withViteApp],
   ['add-github-templates', (tree) => addGithubTemplatesGenerator(tree, {}), /add-github-templates dry-run/, noop],
   ['add-review', (tree) => addReviewGenerator(tree, {}), /add-review dry-run/, noop],
   ['add-backend', (tree) => addBackendGenerator(tree, { backend: 'express' }), /add-backend \(express\) — dry run/, noop],
