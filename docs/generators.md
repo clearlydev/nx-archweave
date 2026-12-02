@@ -73,6 +73,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 - an installed nx outside the majors the plugin's own `@nx/devkit` supports, as an error: the generators may not even load there. `@nx/devkit` supports its own major, one before and one after ([Nx's plugin publishing guide](https://nx.dev/docs/kb/publish-plugin)), so the plugin's devkit 24 means nx 23 to 25 (from 0.6.0; Nx 22 needs 0.5.x)
 - a review workflow nx-archweave did not generate, review workflows of two providers, and a pinned pnpm version next to a `packageManager` field
 - a review workflow generated before 0.2.2, as an error: its `review` check passes when the AI review posts no summary (fail-open). Re-run `add-review --onConflict=overwrite`
+- for each app `add-tailwind` recorded (`tailwind.projects`): the Vite plugin or the PostCSS config, a stylesheet the app loads with `@import "tailwindcss"` (for React + Vite, any stylesheet a module imports or `index.html` links counts, so Tailwind set up by hand passes), and an `@source` line in it for each workspace library the app uses that lives outside the app (`tailwind-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked. Doctor finds the libraries an app uses from its `package.json` dependencies only, so a library reached only through tsconfig `paths` is not checked, even when no `@source` covers it
 
 ### Wiring
 
