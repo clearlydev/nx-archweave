@@ -74,6 +74,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 - a review workflow nx-archweave did not generate, review workflows of two providers, and a pinned pnpm version next to a `packageManager` field
 - a review workflow generated before 0.2.2, as an error: its `review` check passes when the AI review posts no summary (fail-open). Re-run `add-review --onConflict=overwrite`
 - for each app `add-tailwind` recorded (`tailwind.projects`): the Vite plugin or the PostCSS config, a stylesheet the app loads with `@import "tailwindcss"` (for React + Vite, any stylesheet a module imports or `index.html` links counts, so Tailwind set up by hand passes), and an `@source` line in it for each workspace library the app uses that lives outside the app (`tailwind-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked. Doctor finds the libraries an app uses from its `package.json` dependencies only, so a library reached only through tsconfig `paths` is not checked, even when no `@source` covers it
+- for each app `add-storybook` recorded (`storybook.projects`): Nx's `.storybook/main`, stories that reach the whole source root, `eslint-plugin-storybook` and the `storybook-static` ignore in the app's ESLint config, and — when `add-tailwind` recorded the app too — the preview importing the app's Tailwind stylesheet (`storybook-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked
 
 ### Wiring
 

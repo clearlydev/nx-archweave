@@ -74,6 +74,7 @@
 - nx-archweave가 만들지 않은 리뷰 워크플로, 두 공급자의 리뷰 워크플로가 함께 있는 경우, `packageManager`가 있는데 pnpm 버전을 고정한 경우
 - 0.2.2 이전에 생성된 리뷰 워크플로(error). AI 리뷰가 요약을 게시하지 않아도 `review` check가 통과해요(fail-open). `add-review --onConflict=overwrite`를 다시 실행하세요
 - `add-tailwind`가 기록한 앱(`tailwind.projects`)마다: Vite plugin이나 PostCSS 설정, 앱이 불러오는 스타일 파일의 `@import "tailwindcss"`(React + Vite는 모듈이 import하거나 `index.html`이 링크하는 스타일 파일이면 어느 것이든 인정해서, 손으로 붙인 Tailwind도 통과해요), 그 파일 안에 앱 밖에 있는 워크스페이스 라이브러리를 쓰면 그 라이브러리를 가리키는 `@source` 줄(`tailwind-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요. 앱이 쓰는 라이브러리는 `package.json`의 의존 목록으로만 찾기 때문에, tsconfig `paths`로만 연결된 라이브러리는 `@source` 밖에 있어도 검사하지 못해요
+- `add-storybook`이 기록한 앱(`storybook.projects`)마다: Nx의 `.storybook/main`, 소스 루트 전체에 닿는 stories 범위, 앱 ESLint 설정의 `eslint-plugin-storybook`과 `storybook-static` ignore, 그리고 `add-tailwind`도 기록한 앱이면 preview가 앱의 Tailwind 스타일 파일을 import하는지(`storybook-setup`). 기록된 앱이 없어졌으면 warning을 내고 다른 앱은 계속 검사해요
 
 ### 배선
 
