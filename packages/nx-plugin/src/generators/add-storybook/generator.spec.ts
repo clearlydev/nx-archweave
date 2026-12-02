@@ -229,15 +229,12 @@ describe('add-storybook — React (Vite)', () => {
     expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBeUndefined();
   });
 
-  it('a preview with code is reported with the line to add', () => {
+  it("a preview with code gets the import on top", () => {
     const tree = withTailwindRecord(viteWorkspace());
-    tree.write('apps/web/.storybook/preview.ts', 'const preview = {};\nexport default preview;\n');
+    tree.write('apps/web/.storybook/preview.ts', "import './fonts.css';\nconst preview = {};\nexport default preview;\n");
     const report = runAddStorybook(tree, {});
-    expect(report.steps.find((step) => step.file === 'apps/web/.storybook/preview.ts')).toMatchObject({
-      outcome: 'not-wired',
-      reason: 'preview-has-code',
-      lines: ["import '../src/app/styles/index.css';"],
-    });
+    expect(read(tree, 'apps/web/.storybook/preview.ts')).toBe("import '../src/app/styles/index.css';\nimport './fonts.css';\nconst preview = {};\nexport default preview;\n");
+    expect(outcomes(report)['apps/web/.storybook/preview.ts']).toBe('applied');
   });
 
   it('eslint-plugin-storybook follows the storybook range, and is not added again when declared', () => {
@@ -257,8 +254,13 @@ describe('add-storybook — React (Vite)', () => {
       files: ['apps/web/src/shared/ui/button/button.stories.tsx', 'apps/web/src/shared/ui/button/button.tsx', 'apps/web/src/shared/ui/index.ts'],
     });
     expect(read(tree, 'apps/web/src/shared/ui/index.ts')).toBe("export { Button } from './button/button';\n");
-    expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("from '@storybook/react-vite'");
-    expect(read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx')).toContain("title: 'shared/ui/Button'");
+    const story = read(tree, 'apps/web/src/shared/ui/button/button.stories.tsx') ?? '';
+    expect(story).toContain("import type { Meta, StoryObj } from '@storybook/react-vite';");
+    expect(story).toContain("title: 'shared/ui/Button',");
+    expect(story).toContain('} satisfies Meta<typeof Button>;');
+    expect(story).toContain('type Story = StoryObj<typeof meta>;');
+    expect(story).toContain('export const Primary = {} satisfies Story;');
+    expect(story).not.toContain('autodocs');
   });
 
   it('--example skips every file when one of them exists', () => {
