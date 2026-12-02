@@ -75,6 +75,7 @@ pnpm nx g @clearlydev/nx-archweave:init --preset=quick-start --frontend=next --a
 | `add-github-templates` | Issue Forms, PR template, CODEOWNERS |
 | `add-review` | AI PR review workflow |
 | `add-backend` | Wires a backend app in |
+| `add-tailwind` | Tailwind CSS v4 for a React (Vite) or Next.js app |
 | `page` / `widget` / `feature` / `entity` / `shared` | Scaffold an FSD slice or segment |
 | `add-integration` | Previews a catalog plugin's install flow |
 | `install-integration` | Installs a catalog plugin (with `--apply`) |
@@ -102,6 +103,7 @@ A read-only diagnosis. `doctor` never writes. It checks:
 - FSD-like structure
 - review consistency
 - drift states
+- the Tailwind setup of each app `add-tailwind` recorded
 
 Options: `--liveIntegrations`, `--json`
 
@@ -152,6 +154,18 @@ Wires a backend app in:
 If the `api` project is missing, the generator refuses and gives you the official commands to copy and paste.
 
 Options: `--backend`\*, `--apiName`, `--frontendProject`, `--applyEslint`, `--dryRun`
+
+### `add-tailwind`
+
+Adds Tailwind CSS v4 to one React (Vite) or Next.js app:
+
+- React (Vite): the `@tailwindcss/vite` plugin and `src/app/styles/index.css`, imported from the app module. If the app already loads Tailwind from a stylesheet, that file is used instead.
+- Next.js: a `postcss.config.mjs` with `@tailwindcss/postcss`, and the stylesheet the root layout imports.
+- An `@source` line for the workspace libraries, and the missing devDependencies.
+
+Every file gets only the line it needs; a shape the generator doesn't recognise is left alone and the lines to add are reported. It refuses an app on Tailwind v3 or with Sass global styles, and records the app in `toolkit.config.json` so `doctor` can check it.
+
+Options: `--project`, `--dryRun`
 
 ### `page` / `widget` / `feature` / `entity` / `shared`
 

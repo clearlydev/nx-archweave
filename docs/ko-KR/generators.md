@@ -2,11 +2,11 @@
 
 [English](../generators.md) | 한국어
 
-제너레이터 16종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
+제너레이터 17종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
 
 ## 제너레이터
 
-제너레이터 16종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
+제너레이터 17종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
 
 제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요.
 
@@ -84,6 +84,7 @@
 | `add-github-templates` | Issue Forms, PR 템플릿, CODEOWNERS 생성 |
 | `add-review` | 자동 PR 리뷰 워크플로 설치 |
 | `add-backend` | 워크스페이스에 백엔드 앱 배선 |
+| `add-tailwind` | React(Vite)나 Next.js 앱에 Tailwind CSS v4 추가 |
 
 #### `add-fsd-lite`
 
@@ -125,6 +126,28 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 - `--backend`(필수), `--apiName`, `--frontendProject`, `--applyEslint`, `--dryRun`
 
 앱 생성 자체는 공식 경로를 따라요. `api` 프로젝트가 없으면 `add-backend`는 거부하고, 복사해 붙여 넣을 수 있는 `@nx` 명령을 보여줘요. 프론트엔드 없이 `api`만 있으면(백엔드 단독 워크스페이스) `api`만 배선해요.
+
+#### `add-tailwind`
+
+React(Vite)나 Next.js 앱 하나에 Tailwind CSS v4를 붙여요.
+
+- `--project` — 생략하면 유일한 프론트엔드 앱(`frontends`에 기록된 앱, 없으면 감지한 앱)
+- `--dryRun`
+
+쓰는 것:
+
+| | React (Vite) | Next.js |
+| --- | --- | --- |
+| 빌드 | Vite 설정 `plugins`의 `react()` 뒤에 `tailwindcss()`와 그 import | `@tailwindcss/postcss`를 쓰는 `postcss.config.mjs` |
+| 스타일 파일 | `src/app/styles/index.css`(FSD `app` 레이어), `src/app/app.tsx` 맨 위에서 import | root layout이 import하는 로컬 스타일 파일 하나(Nx의 `global.css`) |
+| devDependencies | `tailwindcss`, `@tailwindcss/vite` | `tailwindcss`, `@tailwindcss/postcss`, `postcss` |
+
+- 스타일 파일에는 `@import "tailwindcss";`와 라이브러리 폴더(`nx.json`의 `workspaceLayout.libsDir`, 없으면 `libs`)를 가리키는 `@source` 한 줄이 들어가요. 그래서 워크스페이스 라이브러리의 클래스도 만들어져요. 그 폴더 밖의 라이브러리는 `@source` 줄이 따로 필요하고, `doctor`가 그 줄을 알려 줘요.
+- React(Vite): 앱이 이미 어떤 스타일 파일(모듈이 import하거나 `index.html`이 링크하는 파일)에서 Tailwind를 불러오고 있으면, 그 파일에 `@source` 줄만 넣어요. 스타일 파일을 새로 만들지 않고, 그 파일이 어디에 있든 옮기지 않으며, 앱 모듈도 건드리지 않아요.
+- 파일마다 필요한 줄만 넣어요. 루트나 앱 자체의 `package.json`에 이미 있는 의존성은 다시 넣지 않아요. 두 번째 실행은 아무것도 바꾸지 않아요.
+- 모르는 모양(`plugins` 배열이 없음, Vite 설정이 둘 이상, Tailwind가 없는 기존 PostCSS 설정, 스타일 파일 두 개를 import하는 root layout, `src/app/app.tsx` 없음)은 고치지 않고, 넣을 줄을 리포트에 보여 줘요.
+- 앱이 Tailwind v3이거나(`tailwindcss` 범위가 4 미만, 또는 `tailwind.config.*` 파일. 먼저 `npx @tailwindcss/upgrade`로 올려 주세요) 전역 스타일이 Sass이면([Tailwind v4는 Sass와 함께 쓰도록 만들어지지 않았어요](https://tailwindcss.com/docs/compatibility#sass-less-and-stylus)) 거절하고, 아무것도 쓰거나 기록하지 않아요.
+- 줄 일부를 직접 넣어야 하는 경우에도 앱을 `toolkit.config.json`(`tailwind.projects`)에 기록해요. `add-agent-rules`는 모든 파일에 블록이 들어갔을 때만 기록하지만, 여기서는 기록이 있어야 `doctor`가 아직 빠진 줄을 알려 줄 수 있기 때문이에요.
 
 ### 슬라이스
 
