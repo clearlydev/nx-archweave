@@ -26,6 +26,7 @@ import {
   createIntegrationsCompositionRoot,
   type IntegrationsCompositionRoot,
 } from '../../runtime/integrations-composition-root.ts';
+import { messageOnlyError } from '../shared/message-only-error.ts';
 
 export interface InstallIntegrationDeps {
   integrationsRoot?: IntegrationsCompositionRoot;
@@ -72,7 +73,7 @@ export async function runInstallIntegration(
   const entry = getCatalogEntry(options.tool);
   const pluginId = entry?.hosts['claude-code']?.pluginId;
   if (!integration || !entry || pluginId === undefined) {
-    throw new Error(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
+    throw messageOnlyError(`Unsupported integration "${options.tool}". Supported: ${PLUGIN_IDS.join(', ')}.`);
   }
   const name = entry.displayName;
   // plan() throws a clear error for an unsupported target — reused, not duplicated.

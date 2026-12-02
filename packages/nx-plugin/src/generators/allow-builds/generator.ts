@@ -10,6 +10,7 @@ import {
 } from '@nx-archweave/template-engine';
 import type { AllowBuildsGeneratorSchema } from './schema.d.ts';
 import { renderAllowBuildsReport, type AllowBuildsReport } from './render.ts';
+import { messageOnlyError } from '../shared/message-only-error.ts';
 
 const WORKSPACE_YAML = 'pnpm-workspace.yaml';
 const LOCKFILE = 'pnpm-lock.yaml';
@@ -46,7 +47,7 @@ export function runAllowBuilds(
   const packages = [...new Set(options.packages.map((name) => name.trim()))];
   const invalid = packages.filter((name) => !isPlainPackageName(name));
   if (packages.length === 0 || invalid.length > 0) {
-    throw new Error(
+    throw messageOnlyError(
       `Expected npm package names (e.g. --packages=sharp,@swc/core)${invalid.length > 0 ? `; not a package name: ${invalid.map((name) => JSON.stringify(name)).join(', ')}` : ''}.`,
     );
   }
