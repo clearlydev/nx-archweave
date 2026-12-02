@@ -7,9 +7,15 @@ const FSD_CONFIG = "import { fsdBoundaries } from '@clearlydev/nx-archweave/esli
 
 /** A workspace init set up before 0.5.0 (or one where it printed the snippet): the FSD rule wired
  * in apps/web, lint targets inferred by @nx/eslint/plugin, toolkit.config.json not among their inputs. */
-function workspace(nxJson: (config: Record<string, any>) => void = () => undefined): Tree {
+/** The parts of nx.json these tests change. */
+interface NxJson {
+  plugins?: unknown[];
+  targetDefaults: Record<string, unknown>;
+}
+
+function workspace(nxJson: (config: NxJson) => void = () => undefined): Tree {
   const tree = createTreeWithEmptyWorkspace();
-  const config = JSON.parse(tree.read('nx.json', 'utf-8') as string);
+  const config = JSON.parse(tree.read('nx.json', 'utf-8') as string) as NxJson;
   config.plugins = [{ plugin: '@nx/eslint/plugin', options: { targetName: 'lint' } }];
   nxJson(config);
   tree.write('nx.json', JSON.stringify(config, null, 2));
