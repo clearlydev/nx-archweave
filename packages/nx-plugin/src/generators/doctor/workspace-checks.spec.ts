@@ -25,6 +25,18 @@ describe('doctorProjects', () => {
   });
 });
 
+describe('doctorProjects — what the FSD-like scan skips', () => {
+  it('marks a backend (named api, or carrying the backend tag) and an e2e project fsdScan: false; apps and libraries stay as before', () => {
+    const tree = webApp();
+    tree.write('libs/ui/project.json', JSON.stringify({ name: 'ui', projectType: 'library', sourceRoot: 'libs/ui/src' }));
+    tree.write('apps/api/project.json', JSON.stringify({ name: 'api', projectType: 'application', sourceRoot: 'apps/api/src' }));
+    tree.write('apps/server/project.json', JSON.stringify({ name: 'server', projectType: 'application', sourceRoot: 'apps/server/src', tags: ['scope:backend'] }));
+    tree.write('apps/web-e2e/project.json', JSON.stringify({ name: 'web-e2e', projectType: 'application', sourceRoot: 'apps/web-e2e/src' }));
+    const scan = Object.fromEntries((doctorProjects(tree) ?? []).map((project) => [project.name, project.fsdScan]));
+    expect(scan).toEqual({ api: false, server: false, 'web-e2e': false, ui: undefined, web: undefined });
+  });
+});
+
 describe('buildWorkspaceChecks', () => {
   it('names the frontend app, its framework and where its layers live', () => {
     const tree = webApp();
