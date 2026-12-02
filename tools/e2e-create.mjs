@@ -38,7 +38,9 @@
 //   7. with --storybook: Nx's Storybook setup and add-storybook --example --applyEslint, a second
 //      run changes nothing, build-storybook finds the shared/ui story (and, with --tailwind, the
 //      Storybook bundle carries the app's Tailwind class), lint ignores storybook-static, and
-//      doctor's storybook-setup check passes
+//      doctor's storybook-setup check passes. With --tailwind too, the same for the library in
+//      libs/: Nx's react-vite setup, add-storybook --project=<lib> --tailwind, its story in the
+//      build and the library's Tailwind class in its Storybook bundle
 //
 // Read-only toward the repo; everything happens in a temp directory.
 
@@ -439,26 +441,31 @@ function expectUnchangedSecondRun(step, generatorArgs, firstRun, recordedPattern
 // pnpm 11 × Next.js the configuration step stops on core-js-pure's skipped build, and the
 // commands add-storybook's report gives for that are run.
 const nxStorybookEnv = { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' };
-if (storybook) {
-  run('storybook setup', pm, nxArgs(['add', '@nx/storybook']), { cwd: demoDir, env: nxStorybookEnv });
-  const uiFramework = frontend === 'next' ? '@storybook/nextjs' : '@storybook/react-vite';
-  const configure = nxArgs(['g', '@nx/storybook:configuration', fsdApp.project, `--uiFramework=${uiFramework}`, '--no-interactive']);
+/** Nx's Storybook setup of one project. On pnpm 11 a stop on core-js-pure's skipped build is
+ * settled with the two commands add-storybook's report gives; `label` prefixes the log line. */
+function configureStorybook(step, project, uiFramework, label) {
+  const configure = nxArgs(['g', '@nx/storybook:configuration', project, `--uiFramework=${uiFramework}`, '--no-interactive']);
   const configured = spawnSync(pm, shellArgs(configure), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER, shell: SHELL, env: nxStorybookEnv });
   const configureOutput = `${configured.stdout ?? ''}${configured.stderr ?? ''}`;
   if (configured.status !== 0) {
     if (pm === 'pnpm' && /ERR_PNPM_IGNORED_BUILDS/.test(configureOutput) && configureOutput.includes('core-js-pure')) {
-      run('storybook setup', 'pnpm', ['approve-builds', '!core-js-pure'], { cwd: demoDir });
-      run('storybook setup', 'pnpm', INSTALL_ARGS.pnpm, { cwd: demoDir });
+      run(step, 'pnpm', ['approve-builds', '!core-js-pure'], { cwd: demoDir });
+      run(step, 'pnpm', INSTALL_ARGS.pnpm, { cwd: demoDir });
       stepLog.mergeLast();
-      console.log("core-js-pure path: taken — the configuration stopped on ERR_PNPM_IGNORED_BUILDS core-js-pure; approve-builds '!core-js-pure' and install settled it");
+      console.log(`${label}core-js-pure path: taken — the configuration stopped on ERR_PNPM_IGNORED_BUILDS core-js-pure; approve-builds '!core-js-pure' and install settled it`);
     } else {
-      fail('storybook setup', `${pm} ${configure.join(' ')} → exit ${configured.status}`, configureOutput);
+      fail(step, `${pm} ${configure.join(' ')} → exit ${configured.status}`, configureOutput);
     }
   } else {
-    // the configuration ran without run(): record it, so the merge below keeps one step
-    stepLog.record('storybook setup');
-    console.log('core-js-pure path: not taken — the configuration exited 0');
+    // the configuration ran without run(): record it, so the caller's merge keeps one step
+    stepLog.record(step);
+    console.log(`${label}core-js-pure path: not taken — the configuration exited 0`);
   }
+}
+
+if (storybook) {
+  run('storybook setup', pm, nxArgs(['add', '@nx/storybook']), { cwd: demoDir, env: nxStorybookEnv });
+  configureStorybook('storybook setup', fsdApp.project, frontend === 'next' ? '@storybook/nextjs' : '@storybook/react-vite', '');
   stepLog.mergeLast();
 
   const storybookArgs = ['g', '@clearlydev/nx-archweave:add-storybook', '--example', '--applyEslint'];
@@ -476,6 +483,7 @@ if (storybook) {
 // @source), then add-tailwind, its install, and a second run that changes nothing.
 const TAILWIND_APP_CLASS = 'a1a1a1';
 const TAILWIND_LIB_CLASS = 'd4d4d4';
+let uiKit = null; // { dir, project } — the library in libs/ (with --tailwind)
 if (tailwind) {
   // scope:frontend, as the boundary check expects of every project; the generator installs, so
   // yarn berry must be let write the lockfile under CI=true, as the installs below are.
@@ -490,6 +498,7 @@ if (tailwind) {
   if (!existsSync(libComponent)) fail('tailwind library', 'libs/ui-kit/src/lib/ui-kit.tsx is missing', readdirSync(join(libDir, 'src')).join('\n'));
   writeFileSync(libComponent, `export function UiKit() {\n  return <p className="text-[#${TAILWIND_LIB_CLASS}]">kit</p>;\n}\n\nexport default UiKit;\n`);
   const libPackage = JSON.parse(readFileSync(join(libDir, 'package.json'), 'utf-8')).name;
+  uiKit = { dir: libDir, project: libPackage };
   // npm and yarn classic have no workspace: protocol; "*" resolves to the workspace package there.
   const appManifest = join(fsdApp.dir, 'package.json');
   const appPackage = JSON.parse(readFileSync(appManifest, 'utf-8'));
@@ -515,6 +524,27 @@ if (tailwind) {
   if (firstRun.includes('NOT changed')) fail('add-tailwind', 'a file was left to the user on a freshly created app', firstRun);
   run('add-tailwind install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
   expectUnchangedSecondRun('add-tailwind second run', ['g', '@clearlydev/nx-archweave:add-tailwind'], firstRun, /recorded .* under tailwind\.projects/);
+}
+
+// 5c. --storybook --tailwind: the library's own Storybook. Nx's setup with react-vite (in a
+// Next.js workspace too, where Nx adds Vite but not @vitejs/plugin-react, so add-storybook adds
+// it), a story next to the library's component, then add-storybook --project=<lib> --tailwind
+// --applyEslint, its install, and a second run without --tailwind that changes nothing.
+if (storybook && uiKit !== null) {
+  configureStorybook('library storybook setup', uiKit.project, '@storybook/react-vite', 'library ');
+  writeFileSync(
+    join(uiKit.dir, 'src', 'lib', 'ui-kit.stories.tsx'),
+    "import type { Meta, StoryObj } from '@storybook/react-vite';\nimport { UiKit } from './ui-kit';\n\nconst meta = {\n  title: 'ui-kit/UiKit',\n  component: UiKit,\n} satisfies Meta<typeof UiKit>;\n\nexport default meta;\ntype Story = StoryObj<typeof meta>;\n\nexport const Primary = {} satisfies Story;\n",
+  );
+  const libraryArgs = ['g', '@clearlydev/nx-archweave:add-storybook', `--project=${uiKit.project}`, '--applyEslint'];
+  const { output: firstRun } = run('library add-storybook', pm, nxArgs([...libraryArgs, '--tailwind']), { cwd: demoDir });
+  for (const marker of ['Storybook for', 'library):', 'under storybook.tailwind', 'tailwind.css: created']) {
+    if (!firstRun.includes(marker)) fail('library add-storybook', `the report lacks "${marker}"`, firstRun);
+  }
+  if (/NOT (?:changed|created)/.test(firstRun)) fail('library add-storybook', "something was left to the user on Nx's library setup", firstRun);
+  console.log(`library storybook plugin-react: ${firstRun.includes('@vitejs/plugin-react:') ? 'added (^5.2.0)' : 'already declared'}`);
+  run('library add-storybook install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: nxStorybookEnv });
+  expectUnchangedSecondRun('library add-storybook second run', libraryArgs, firstRun, /recorded .* under storybook\.(?:projects|tailwind)/);
 }
 
 // exit 0 is the contract; the banner text is nx-version-dependent. typecheck and test catch a
@@ -556,7 +586,23 @@ if (storybook) {
     console.log(`storybook tailwind: #${TAILWIND_APP_CLASS} ${found ? 'found' : 'missing'}`);
     if (!found) fail('storybook build', `the Storybook bundle lacks #${TAILWIND_APP_CLASS}, the class in the app's shared/ui`);
   }
-  stepLog.record('storybook build');
+}
+// 5c'. the library's Storybook: its story in the build, its Tailwind class in the bundle (the
+// library's own .storybook/tailwind.css scans its src/), and its lint ignores storybook-static.
+if (storybook && uiKit !== null) {
+  run('library storybook build', pm, nxArgs(['run', `${uiKit.project}:build-storybook`]), { cwd: demoDir });
+  const outDir = join(uiKit.dir, 'storybook-static');
+  const indexJson = join(outDir, 'index.json');
+  if (!existsSync(indexJson)) fail('library storybook build', `${indexJson} is missing`);
+  const entries = Object.values(JSON.parse(readFileSync(indexJson, 'utf-8')).entries ?? {}).filter((entry) => entry.type === 'story');
+  console.log(`library storybook build: ${entries.length} stories`);
+  if (!entries.some((entry) => String(entry.title).startsWith('ui-kit/'))) fail('library storybook build', `no ui-kit story in ${indexJson}`, JSON.stringify(entries.map((entry) => entry.title)));
+  const bundleFiles = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? bundleFiles(join(dir, entry.name)) : /\.(?:css|js)$/.test(entry.name) ? [join(dir, entry.name)] : []));
+  const found = bundleFiles(outDir).some((file) => readFileSync(file, 'utf-8').toLowerCase().includes(TAILWIND_LIB_CLASS));
+  console.log(`library storybook tailwind: #${TAILWIND_LIB_CLASS} ${found ? 'found' : 'missing'}`);
+  if (!found) fail('library storybook build', `the library's Storybook bundle lacks #${TAILWIND_LIB_CLASS}, the class in libs/ui-kit`);
+  run('library storybook lint', pm, nxArgs(['lint', uiKit.project, '--skip-nx-cache']), { cwd: demoDir });
 }
 // typecheck runs after build, never alongside it: in Nx's generated tsconfigs both write to the
 // app's dist (tsc --build keeps its .d.ts and tsbuildinfo there while webpack and vite empty it),
@@ -608,6 +654,7 @@ if (fsdApp !== null) {
   run('steiger install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
   const { output: steigerOut } = run('fsd-check', pm, nxArgs(['run', `${fsdApp.project}:fsd-check`, '--skip-nx-cache']), { cwd: demoDir });
   if (/Found \d+ error/.test(steigerOut)) fail('fsd-check', 'steiger reported errors on the scaffolded workspace', steigerOut);
+  console.log(`fsd-check: ${/Found (\d+) warnings?/.exec(steigerOut)?.[1] ?? 0} warnings`);
 }
 
 // 6. doctor gate — the same gate the README documents for CI. yarn 1 prints a
