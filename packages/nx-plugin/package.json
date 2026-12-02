@@ -101,6 +101,11 @@
         "outputs": [
           "{projectRoot}/dist"
         ]
+      },
+      "lint": {
+        "dependsOn": [
+          "^generate-pins"
+        ]
       }
     }
   },
