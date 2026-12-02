@@ -73,6 +73,11 @@ export interface ToolkitIntegrationsConfig {
   enabled: string[];
 }
 
+/** The apps a frontend tool (Tailwind, Storybook) was added to, by Nx project name. */
+export interface ToolkitProjectListConfig {
+  projects: string[];
+}
+
 /** The default for `conflictPolicy.default`. */
 export const DEFAULT_CONFLICT_POLICY: ConflictResolution = 'merge-proposal';
 
@@ -90,4 +95,8 @@ export interface ToolkitConfigBase {
   githubTemplates: ToolkitGithubTemplatesConfig;
   conflictPolicy: ToolkitConflictPolicyConfig;
   integrations: ToolkitIntegrationsConfig;
+  /** Written by add-tailwind; absent until it runs. */
+  tailwind?: ToolkitProjectListConfig;
+  /** Written by add-storybook; absent until it runs. */
+  storybook?: ToolkitProjectListConfig;
 }

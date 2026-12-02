@@ -46,6 +46,28 @@ describe('ToolkitConfigBase', () => {
     expect(config.agentRules.teamRules).toBe(true);
   });
 
+  it('records the apps Tailwind and Storybook were added to, as optional project lists', () => {
+    const base: ToolkitConfigBase = {
+      preset: 'solo',
+      packageManager: 'pnpm',
+      frontend: 'react-vite',
+      backend: 'none',
+      locale: 'en',
+      fsd: { enabled: true, enforcement: 'warn', layerMapping: { 'react-vite': [], next: [], expo: [], generic: [] } },
+      aiHosts: ['claude-code'],
+      agentRules: { teamRules: false },
+      githubTemplates: { issue: false, pr: false, codeowners: false },
+      conflictPolicy: { default: DEFAULT_CONFLICT_POLICY },
+      integrations: { enabled: [] },
+    };
+    const withTools: ToolkitConfigBase = { ...base, tailwind: { projects: ['@my-app/web'] }, storybook: { projects: [] } };
+    expect(withTools.tailwind?.projects).toEqual(['@my-app/web']);
+    expect(base.tailwind).toBeUndefined();
+    // @ts-expect-error a project list holds Nx project names
+    const wrong: ToolkitConfigBase = { ...base, tailwind: { projects: [1] } };
+    expect(wrong).toBeDefined();
+  });
+
   it('rejects an unknown enforcement level at compile time', () => {
     const config: ToolkitConfigBase = {
       preset: 'team',

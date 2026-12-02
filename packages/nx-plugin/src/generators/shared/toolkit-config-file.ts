@@ -1,7 +1,7 @@
 import type { Tree } from '@nx/devkit';
 import type { ToolkitAiHost, ToolkitFrontend } from '@nx-archweave/shared';
 import { DEFAULT_AI_HOSTS, detectWorkspacePackageManager, isAiHost } from '@nx-archweave/template-engine';
-import { applyJsonEdits } from './json-edit.ts';
+import { appendJsonArrayItem, applyJsonEdits } from './json-edit.ts';
 import { messageOnlyError } from './message-only-error.ts';
 
 export const TOOLKIT_CONFIG_PATH = 'toolkit.config.json';
@@ -151,4 +151,35 @@ export function recordedFrontends(config: Record<string, unknown> | null): strin
   return frontends.flatMap((entry) =>
     typeof entry === 'object' && entry !== null && typeof (entry as Record<string, unknown>)['project'] === 'string' ? [(entry as { project: string }).project] : [],
   );
+}
+
+/** A frontend tool whose apps toolkit.config.json records under `<key>.projects`. */
+export type ToolKey = 'tailwind' | 'storybook';
+
+/** The apps recorded under `<key>.projects`, strings only, in order. */
+export function recordedToolProjects(config: Record<string, unknown> | null, key: ToolKey): string[] {
+  const section = config?.[key];
+  if (typeof section !== 'object' || section === null) return [];
+  const projects = (section as Record<string, unknown>)['projects'];
+  return Array.isArray(projects) ? projects.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+/** Adds `project` to `<key>.projects` once: other keys and the indent kept, a project already
+ * there left alone, nothing written for a file that isn't a JSON object. */
+export function recordToolProject(tree: Tree, key: ToolKey, project: string, write: boolean): AiHostsRecordOutcome {
+  const { raw, parsed } = readToolkitConfigFile(tree);
+  if (raw !== null && parsed === null) return 'unrecognized';
+  if (recordedToolProjects(parsed, key).includes(project)) return 'unchanged';
+  if (write) {
+    const section = parsed?.[key];
+    const projects = typeof section === 'object' && section !== null ? (section as Record<string, unknown>)['projects'] : undefined;
+    const text =
+      raw !== null && Array.isArray(projects)
+        ? appendJsonArrayItem(raw, [key, 'projects'], project)
+        : typeof section === 'object' && section !== null && !Array.isArray(section)
+          ? applyJsonEdits(raw, [[[key, 'projects'], [project]]])
+          : applyJsonEdits(raw, [[[key], { projects: [project] }]]);
+    tree.write(TOOLKIT_CONFIG_PATH, text);
+  }
+  return raw === null ? 'created' : 'updated';
 }
