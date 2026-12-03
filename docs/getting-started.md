@@ -183,7 +183,7 @@ pnpm nx g @clearlydev/nx-archweave:init …
 - For `--frontend=next`, step 1 is `--preset=next --appName=web --e2eTestRunner=none`, which already holds the app, so steps 2 and 3 don't run.
 - `--tailwind` adds `--tailwind=true` to step 5: `init` runs `add-tailwind`.
 - `--storybook` adds three steps after `init`: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`.
-- With either one, an install follows (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): `add-tailwind` and `add-storybook` add dependencies to `package.json` without installing them.
+- An install follows each of them, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): both add dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
 - pnpm adds a last step. It records the dependency build scripts pnpm skipped (see [pnpm 11](#pnpm-11)).
 - bun adds a last step too. It lists the install scripts bun blocked, with `bun pm untrusted`.
 

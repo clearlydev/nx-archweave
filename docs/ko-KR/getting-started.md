@@ -183,7 +183,7 @@ pnpm nx g @clearlydev/nx-archweave:init …
 - `--frontend=next`면 1단계가 `--preset=next --appName=web --e2eTestRunner=none`이 되고, 앱이 이미 들어 있어서 2·3단계는 실행하지 않아요.
 - `--tailwind`를 주면 5단계에 `--tailwind=true`가 붙어요. `init`이 `add-tailwind`를 실행해요.
 - `--storybook`을 주면 `init` 뒤에 세 단계가 붙어요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <앱> --uiFramework=@storybook/react-vite`(Next.js는 `@storybook/nextjs`) `--no-interactive`, `nx g @clearlydev/nx-archweave:add-storybook --project=<앱> --example --applyEslint`.
-- 둘 중 하나라도 주면 설치 단계가 하나 이어져요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). `add-tailwind`와 `add-storybook`은 `package.json`에 의존성을 더하기만 하고 설치하지 않거든요.
+- 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 두 생성기 모두 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
 - pnpm은 마지막 단계가 하나 더 붙어요. pnpm이 건너뛴 의존성 빌드 스크립트를 기록하는 단계예요([pnpm 11](#pnpm-11) 참고).
 - bun도 마지막 단계가 하나 더 붙어요. bun이 막은 설치 스크립트를 `bun pm untrusted`로 보여 주는 단계예요.
 
