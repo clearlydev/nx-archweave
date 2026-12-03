@@ -8,10 +8,12 @@ import {
   parseChoiceAnswer,
   PRESET_OPTIONS,
   collectMissingInputs,
+  collectToolChoices,
   parseAiHostAnswer,
   parseReviewProviderAnswer,
   reviewProviderConflict,
   reviewProviderQuestion,
+  toolFlagConflict,
   type Ask,
   type PromptInput,
 } from './prompts.ts';
@@ -383,5 +385,53 @@ describe('numbered questions', () => {
     const result = await collectMissingInputs({ ...allMissing, preset: 'team', frontend: 'next', backend: 'none' }, io.ask);
     expect(io.calls).toEqual([Q_LOCALE]);
     expect(result.locale).toBe('en');
+  });
+});
+
+describe('collectToolChoices — Tailwind and Storybook', () => {
+  const Q_TAILWIND = 'Add Tailwind CSS v4? (y/N): ';
+  const Q_STORYBOOK = 'Add Storybook? (y/N): ';
+
+  it.each(['react-vite', 'next'] as const)('%s with a terminal: asks Tailwind, then Storybook; Enter means no', async (frontend) => {
+    const { ask, calls } = scriptedAsk(['', '']);
+    expect(await collectToolChoices({ frontend, tailwind: undefined, storybook: undefined, interactive: true }, ask)).toEqual({ tailwind: false, storybook: false });
+    expect(calls).toEqual([Q_TAILWIND, Q_STORYBOOK]);
+  });
+
+  it('y turns each one on', async () => {
+    const { ask } = scriptedAsk(['y', 'yes']);
+    expect(await collectToolChoices({ frontend: 'react-vite', tailwind: undefined, storybook: undefined, interactive: true }, ask)).toEqual({ tailwind: true, storybook: true });
+  });
+
+  it('a flag is never asked again', async () => {
+    const { ask, calls } = scriptedAsk(['y']);
+    expect(await collectToolChoices({ frontend: 'next', tailwind: false, storybook: undefined, interactive: true }, ask)).toEqual({ tailwind: false, storybook: true });
+    expect(calls).toEqual([Q_STORYBOOK]);
+  });
+
+  it('without a terminal nothing is asked and both stay off, whatever the preset', async () => {
+    const { ask, calls } = scriptedAsk([]);
+    expect(await collectToolChoices({ frontend: 'react-vite', tailwind: undefined, storybook: undefined, interactive: false }, ask)).toEqual({ tailwind: false, storybook: false });
+    expect(calls).toEqual([]);
+  });
+
+  it('a backend-only workspace is never asked', async () => {
+    const { ask, calls } = scriptedAsk([]);
+    expect(await collectToolChoices({ frontend: 'none', tailwind: undefined, storybook: undefined, interactive: true }, ask)).toEqual({ tailwind: false, storybook: false });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('toolFlagConflict', () => {
+  it('refuses --tailwind or --storybook without a React (Vite) or Next.js frontend', () => {
+    expect(toolFlagConflict('none', true, undefined)).toBe('--tailwind needs a React (Vite) or Next.js frontend, and --frontend=none creates none: drop --tailwind.');
+    expect(toolFlagConflict('none', undefined, true)).toBe('--storybook needs a React (Vite) or Next.js frontend, and --frontend=none creates none: drop --storybook.');
+  });
+
+  it('takes --no-tailwind / --no-storybook anywhere, and either flag with an app frontend', () => {
+    expect(toolFlagConflict('none', false, false)).toBeUndefined();
+    expect(toolFlagConflict('react-vite', true, true)).toBeUndefined();
+    expect(toolFlagConflict('next', true, true)).toBeUndefined();
+    expect(toolFlagConflict(undefined, true, true)).toBeUndefined();
   });
 });
