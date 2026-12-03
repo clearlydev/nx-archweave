@@ -59,17 +59,20 @@ export interface PackageManagerCommands {
 
 /** The commands generators print for a package manager. npm never
  * gets `-w` (it means --workspace=<name> there); yarn classic needs `-W` to add at the
- * root, which berry rejects; bun adds at the root with no flag (measured, bun 1.4). */
+ * root, which berry rejects; bun adds at the root with no flag (measured, bun 1.4).
+ * `install` follows a generator that edited package.json, so the lockfile is behind it:
+ * CI=true freezes pnpm's lockfile and makes yarn 2+ installs immutable, hence the flags
+ * that let it update; npm, bun and yarn 1 pass as they are. */
 export function packageManagerCommands(pm: SupportedPackageManager, flavor: YarnFlavor = 'classic'): PackageManagerCommands {
   switch (pm) {
     case 'pnpm':
-      return { addDevAtRoot: (spec) => `pnpm add -D -w ${spec}`, addAtRoot: (spec) => `pnpm add -w ${spec}`, runNx: 'pnpm nx', install: 'pnpm install', workspaceRegistration: 'pnpm-workspace.yaml' };
+      return { addDevAtRoot: (spec) => `pnpm add -D -w ${spec}`, addAtRoot: (spec) => `pnpm add -w ${spec}`, runNx: 'pnpm nx', install: 'pnpm install --no-frozen-lockfile', workspaceRegistration: 'pnpm-workspace.yaml' };
     case 'yarn':
       return {
         addDevAtRoot: (spec) => (flavor === 'berry' ? `yarn add -D ${spec}` : `yarn add -D -W ${spec}`),
         addAtRoot: (spec) => (flavor === 'berry' ? `yarn add ${spec}` : `yarn add -W ${spec}`),
         runNx: 'yarn nx',
-        install: 'yarn install',
+        install: flavor === 'berry' ? 'yarn install --no-immutable' : 'yarn install',
         workspaceRegistration: 'package.json workspaces',
       };
     case 'bun':

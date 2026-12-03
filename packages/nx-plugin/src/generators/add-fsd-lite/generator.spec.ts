@@ -229,7 +229,7 @@ describe('runAddFsdLite — --steiger', () => {
   it('writes the config, the fsd-check target (package.json nx.targets here) and the devDependencies, and names the install command', () => {
     const tree = workspace();
     const report = runAddFsdLite(tree, { frontend: 'react-vite', steiger: true });
-    expect(report.steiger).toMatchObject({ config: 'created', target: 'added', targetPath: 'apps/web/package.json', dependencies: 'added', installCommand: 'pnpm install' });
+    expect(report.steiger).toMatchObject({ config: 'created', target: 'added', targetPath: 'apps/web/package.json', dependencies: 'added', installCommand: 'pnpm install --no-frozen-lockfile' });
     expect(tree.read('apps/web/steiger.config.mjs', 'utf-8')).toContain('fsd.configs.recommended');
     const app = JSON.parse(tree.read('apps/web/package.json', 'utf-8') as string);
     expect(app.nx.targets['fsd-check']).toEqual({ command: 'steiger src', options: { cwd: '{projectRoot}' } });
@@ -243,7 +243,7 @@ describe('runAddFsdLite — --steiger', () => {
     const tree = workspace();
     tree.delete('pnpm-lock.yaml');
     const report = runAddFsdLite(tree, { frontend: 'react-vite', steiger: true });
-    expect(report.steiger).toMatchObject({ installCommand: 'pnpm install', runCommand: 'npx nx run <project>:fsd-check', installAssumed: true });
+    expect(report.steiger).toMatchObject({ installCommand: 'pnpm install --no-frozen-lockfile', runCommand: 'npx nx run <project>:fsd-check', installAssumed: true });
     expect(renderAddFsdLiteReport(report)).toContain("install commands assume pnpm; use your package manager's form");
   });
 
