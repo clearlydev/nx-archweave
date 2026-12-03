@@ -70,6 +70,34 @@ export function leftForYou(report: InitReport): LeftForYou {
         if (review.dependabot === 'proposed') manual.push('.github/dependabot.yml: add the github-actions entry shown above');
         break;
       }
+      case 'tailwind': {
+        const tailwind = sectionReport.report;
+        if (tailwind.refusal !== null) {
+          manual.push(`add-tailwind refused${tailwind.project === null ? '' : ` for ${tailwind.project}`} — its report above says why and what to do`);
+          break;
+        }
+        for (const step of tailwind.steps) {
+          if (step.outcome === 'not-wired') manual.push(`${step.file}: add the Tailwind lines add-tailwind shows above yourself`);
+        }
+        break;
+      }
+      case 'storybook': {
+        const storybook = sectionReport.report;
+        const refusal = storybook.refusal;
+        if (refusal?.reason === 'no-storybook-config') {
+          manual.push(`${refusal.project}: set up Storybook with Nx's generator, then run add-storybook — the steps are in add-storybook's report above`);
+          break;
+        }
+        if (refusal !== null) {
+          manual.push(`add-storybook refused${storybook.project === null ? '' : ` for ${storybook.project}`} — its report above says why and what to do`);
+          break;
+        }
+        // the ESLint lines without --applyEslint are the user's choice, not something left over
+        for (const step of storybook.steps) {
+          if (step.outcome === 'not-wired' && step.reason !== 'without-apply-eslint') manual.push(`${step.file}: add the lines add-storybook shows above yourself`);
+        }
+        break;
+      }
       case 'backend': {
         const backend = sectionReport.report;
         if (backend.refused !== undefined) break;
