@@ -3,7 +3,7 @@ import { createDoctorCheck, type DoctorCheck } from '@nx-archweave/shared';
 import { tailwindSourceLine } from '@nx-archweave/templates';
 import { detectFramework } from '../frameworks/profiles.ts';
 import { loadedViteStylesheets, nextRootLayout, tailwindEntryStylesheet, viteAppLayerStylesheet, viteTailwindEntry } from '../tailwind/loaded-stylesheets.ts';
-import { hasTailwindImport, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
+import { hasTailwindImport, loadsTailwindVitePlugin, postcssHasTailwind, tailwindSourcePaths } from '../tailwind/tailwind-edits.ts';
 import type { DoctorProject } from './doctor-projects.ts';
 import { diskFiles, recordedToolProjects } from './recorded-tools.ts';
 
@@ -38,7 +38,7 @@ function appProblems(root: string, project: DoctorProject, projects: DoctorProje
 
   if (framework === 'react-vite') {
     const configs = VITE_CONFIGS.map((file) => `${appDir}${file}`).filter(exists);
-    if (!configs.some((path) => (read(path) ?? '').includes('@tailwindcss/vite'))) {
+    if (!configs.some((path) => loadsTailwindVitePlugin(read(path) ?? ''))) {
       problems.push(`${name}: ${configs[0] ?? `${appDir}vite.config.mts`} does not load @tailwindcss/vite`);
     }
     const loaded = loadedViteStylesheets(project, files);

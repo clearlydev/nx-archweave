@@ -78,6 +78,12 @@ export interface ToolkitProjectListConfig {
   projects: string[];
 }
 
+/** add-storybook's record: every app and library it finished, and the libraries whose
+ * Storybook it loaded Tailwind in (apps follow `tailwind.projects`). */
+export interface ToolkitStorybookConfig extends ToolkitProjectListConfig {
+  tailwind?: string[];
+}
+
 /** The default for `conflictPolicy.default`. */
 export const DEFAULT_CONFLICT_POLICY: ConflictResolution = 'merge-proposal';
 
@@ -98,5 +104,5 @@ export interface ToolkitConfigBase {
   /** Written by add-tailwind; absent until it runs. */
   tailwind?: ToolkitProjectListConfig;
   /** Written by add-storybook; absent until it runs. */
-  storybook?: ToolkitProjectListConfig;
+  storybook?: ToolkitStorybookConfig;
 }

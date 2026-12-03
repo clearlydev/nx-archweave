@@ -2,17 +2,22 @@
   "$schema": "https://json-schema.org/schema",
   "cli": "nx",
   "id": "AddStorybook",
-  "title": "Finish an app's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example",
+  "title": "Finish an app's or a library's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example",
   "type": "object",
   "properties": {
     "project": {
       "type": "string",
-      "description": "The frontend app whose Storybook to finish. Omitted: the workspace's one frontend app (or the one toolkit.config.json's frontends records); with more than one, the run is refused with the candidates listed"
+      "description": "The frontend app, or a React (Vite) library, whose Storybook to finish. Omitted: the workspace's one frontend app (or the one toolkit.config.json's frontends records); with more than one, the run is refused with the candidates listed"
     },
     "example": {
       "type": "boolean",
       "default": false,
       "description": "Also add an example Button with its story under shared/ui"
+    },
+    "tailwind": {
+      "type": "boolean",
+      "default": false,
+      "description": "For a library: load Tailwind in its Storybook (apps follow add-tailwind's record)"
     },
     "applyEslint": {
       "type": "boolean",

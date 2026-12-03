@@ -4,20 +4,32 @@ import { maskComments } from '../backend/eslint-boundaries.ts';
 import { insertConfigEntries } from '../lib/eslint-config-array.ts';
 import type { EditResult } from '../tailwind/tailwind-edits.ts';
 
-export { STORYBOOK_ESLINT_IGNORE, STORYBOOK_ESLINT_IMPORT, STORYBOOK_ESLINT_PLUGIN, STORYBOOK_ESLINT_SPREAD, STORYBOOK_IGNORE_REASON } from '@nx-archweave/templates';
+export {
+  STORYBOOK_ESLINT_IGNORE,
+  STORYBOOK_ESLINT_IMPORT,
+  STORYBOOK_ESLINT_PLUGIN,
+  STORYBOOK_ESLINT_SPREAD,
+  STORYBOOK_IGNORE_REASON,
+  STORYBOOK_PLUGIN_REACT,
+  STORYBOOK_PLUGIN_REACT_RANGE,
+  STORYBOOK_TAILWIND_CSS,
+  STORYBOOK_UNKNOWN_VITE_TARGET,
+  STORYBOOK_VITE_CONFIG_PLUGIN_TARGET,
+  STORYBOOK_VITE_PLUGIN_TARGET,
+} from '@nx-archweave/templates';
 
 /** A stories glob that starts at the source root or above it: `'../src/**…'` or `'../**…'`. */
 const COVERING_GLOB = /['"]\.\.\/(?:src\/)?\*\*\//;
-/** The one Nx writes for a React + Vite app: only the app layer. */
-const NX_APP_LAYER_GLOB = /(['"])\.\.\/src\/app\/\*\*\//g;
+/** The ones Nx writes for a React + Vite app (only the app layer) and a library (src/lib). */
+const NX_APP_LAYER_GLOB = /(['"])\.\.\/src\/(?:app|lib)\/\*\*\//g;
 
 /** Whether `.storybook/main`'s stories reach every story under the source root. */
 export function storiesCoverSource(mainText: string): boolean {
   return COVERING_GLOB.test(maskComments(mainText));
 }
 
-/** Nx's React + Vite `'../src/app/**…'` becomes `'../src/**…'`, so stories next to
- * shared/ui and the other layers are found too. */
+/** Nx's React + Vite `'../src/app/**…'` (a library's `'../src/lib/**…'`) becomes
+ * `'../src/**…'`, so stories next to shared/ui and the other layers are found too. */
 export function widenStoriesGlob(mainText: string): EditResult {
   if (storiesCoverSource(mainText)) return { status: 'already-applied' };
   const masked = maskComments(mainText);
@@ -80,3 +92,52 @@ export function ensurePreviewImport(previewText: string, spec: string): EditResu
   const first = imports[0]?.index ?? 0;
   return { status: 'applied', text: `${previewText.slice(0, first)}${line}${previewText.slice(first)}` };
 }
+
+/** `framework: '…'`, `framework: getAbsolutePath('…')`, or the object form's opening brace. */
+const FRAMEWORK = /\bframework\s*:\s*(?:(\{)|[^'"\n,}]*?['"]([^'"]+)['"])/;
+/** `name: '…'`, also wrapped in getAbsolutePath(…) as Nx writes it. */
+const FRAMEWORK_NAME = /\bname\s*:\s*[^'"\n,}]*?['"]([^'"]+)['"]/;
+
+/** The Storybook framework `.storybook/main` names (`@storybook/react-vite`, `@storybook/nextjs`
+ * …), or null when it names none outside comments. In the object form only the object's own
+ * `name` counts — not a string in its `options`, whichever comes first. */
+export function storybookMainFramework(mainText: string): string | null {
+  const masked = maskComments(mainText);
+  const match = FRAMEWORK.exec(masked);
+  if (match === null) return null;
+  if (match[1] === undefined) return match[2];
+  let depth = 0;
+  let own = '';
+  for (let index = match.index + match[0].length - 1; index < masked.length; index++) {
+    const char = masked[index];
+    if (char === '{') depth++;
+    else if (char === '}' && --depth === 0) break;
+    // the object's own text, with its nested objects left out
+    else if (depth === 1) own += char;
+  }
+  return FRAMEWORK_NAME.exec(own)?.[1] ?? null;
+}
+
+/** Where a library's Storybook takes its Vite plugins from: its own `viteFinal` (Nx's setup for
+ * a library without a bundler), the Vite config `viteConfigPath` names, relative to the project
+ * root (Nx's setup for a library built with Vite), or neither. Comments don't count. */
+export type StorybookViteTarget = { kind: 'viteFinal' } | { kind: 'viteConfigPath'; path: string } | { kind: 'none' };
+
+export function storybookViteTarget(mainText: string): StorybookViteTarget {
+  const masked = maskComments(mainText);
+  if (/\bviteFinal\s*[:(]/.test(masked)) return { kind: 'viteFinal' };
+  const path = /\bviteConfigPath\s*:\s*['"]([^'"]+)['"]/.exec(masked)?.[1];
+  return path === undefined ? { kind: 'none' } : { kind: 'viteConfigPath', path };
+}
+
+/** The names Vite looks for a config under. */
+const VITE_CONFIG_NAMES = ['vite.config.js', 'vite.config.mjs', 'vite.config.ts', 'vite.config.cjs', 'vite.config.mts', 'vite.config.cts'];
+
+/** The Vite config a Storybook whose main names neither `viteFinal` nor `viteConfigPath` loads:
+ * Storybook's Vite builder takes the one in the project root (the folder `.storybook/` is in).
+ * Null when there is none, or several — which one Vite picks then isn't guessed at. */
+export function storybookDefaultViteConfig(root: string, exists: (path: string) => boolean): string | null {
+  const found = VITE_CONFIG_NAMES.map((name) => posix.join(root, name)).filter(exists);
+  return found.length === 1 ? found[0] : null;
+}
+

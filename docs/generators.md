@@ -74,7 +74,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 - a review workflow nx-archweave did not generate, review workflows of two providers, and a pinned pnpm version next to a `packageManager` field
 - a review workflow generated before 0.2.2, as an error: its `review` check passes when the AI review posts no summary (fail-open). Re-run `add-review --onConflict=overwrite`
 - for each app `add-tailwind` recorded (`tailwind.projects`): the Vite plugin or the PostCSS config, a stylesheet the app loads with `@import "tailwindcss"` (for React + Vite, any stylesheet a module imports or `index.html` links counts, so Tailwind set up by hand passes), and an `@source` line in it for each workspace library the app uses that lives outside the app (`tailwind-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked. Doctor finds the libraries an app uses from its `package.json` dependencies only, so a library reached only through tsconfig `paths` is not checked, even when no `@source` covers it
-- for each app `add-storybook` recorded (`storybook.projects`): Nx's `.storybook/main`, stories that reach the whole source root, `eslint-plugin-storybook` and the `storybook-static` ignore in the app's ESLint config, and — when `add-tailwind` recorded the app too — the preview importing the app's Tailwind stylesheet (`storybook-setup`). A recorded app that no longer exists is a warning, and the other apps are still checked
+- for each app or library `add-storybook` recorded (`storybook.projects`): Nx's `.storybook/main`, stories that reach the whole source root, `eslint-plugin-storybook` and the `storybook-static` ignore in the project's ESLint config, and — when `add-tailwind` recorded the app too — the preview importing the app's Tailwind stylesheet. A library must be on `@storybook/react-vite`; one in `storybook.tailwind` also needs Tailwind's Vite plugin where its Storybook takes Vite plugins from (`viteFinal`, the Vite config `viteConfigPath` names, or else the library's one `vite.config`), `.storybook/tailwind.css` scanning `../src`, and the preview importing it (`storybook-setup`). A recorded project that no longer exists is a warning, and the others are still checked
 
 ### Wiring
 
@@ -86,7 +86,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 | `add-review` | Installs the automated PR review workflow |
 | `add-backend` | Wires a backend app into the workspace |
 | `add-tailwind` | Adds Tailwind CSS v4 to a React (Vite) or Next.js app |
-| `add-storybook` | Finishes an app's Nx Storybook setup for FSD |
+| `add-storybook` | Finishes an app's or a library's Nx Storybook setup for FSD |
 
 #### `add-fsd-lite`
 
@@ -153,10 +153,11 @@ What it writes:
 
 #### `add-storybook`
 
-Finishes Nx's Storybook setup of one React (Vite) or Next.js app for FSD. Nx's own setup comes first; add-storybook doesn't re-implement it.
+Finishes Nx's Storybook setup of one React (Vite) or Next.js app, or of a React (Vite) library, for FSD. Nx's own setup comes first; add-storybook doesn't re-implement it.
 
-- `--project` — when you leave it out: the one frontend app (recorded in `frontends`, else detected)
-- `--example` — also add an example Button, its story and the `shared/ui` public API (default: off)
+- `--project` — when you leave it out: the one frontend app (recorded in `frontends`, else detected). A library is taken only when named here
+- `--example` — also add an example Button, its story and the `shared/ui` public API (apps only; default: off)
+- `--tailwind` — for a library: load Tailwind in its Storybook (default: off; apps follow `tailwind.projects`, so for an app it writes nothing and the report says so)
 - `--applyEslint` — write the ESLint lines (without it they are shown to paste)
 - `--dryRun`
 
@@ -170,7 +171,14 @@ What it does after Nx's setup:
 - `--example`: `shared/ui/button/button.tsx`, its CSF3 story (titled `shared/ui/Button`) and `shared/ui/index.ts`; if any of them exists, none is written and the report lists them.
 - The app is recorded in `toolkit.config.json` (`storybook.projects`), and doctor's `storybook-setup` checks it.
 
-Every file gets only the line it needs; a shape it doesn't recognise is left alone with the lines to add, and a second run changes nothing. Nx's interaction tests stay at Nx's default (on); the `test-storybook` target they add is not part of `test`. Libraries are refused for now (a later pull request adds them).
+Every file gets only the line it needs; a shape it doesn't recognise is left alone with the lines to add, and a second run changes nothing. Nx's interaction tests stay at Nx's default (on); the `test-storybook` target they add is not part of `test`.
+
+A library (`--project=<lib>`) is taken when it is not a backend and its `.storybook/main` names `@storybook/react-vite` — or names no framework at all; `toolkit.config.json`'s `frontends` doesn't limit it. Without `.storybook/main`, the report lists Nx's setup with `--uiFramework=@storybook/react-vite` and the rerun with `--project`. For a library it does the stories and ESLint steps above, and:
+
+- Stories: Nx's library glob covers only `src/lib/**`; add-storybook widens it to `src/**`.
+- `--tailwind`: `tailwindcss()` after `react()` (with its import) where the library's Storybook takes Vite plugins from — `viteFinal`'s plugins in `.storybook/main` (Nx's setup for a library without a bundler), or the library's own Vite config that `.storybook/main` names as `viteConfigPath` (Nx's setup for a library built with Vite; the library's build is unaffected, since only `.storybook/tailwind.css` imports Tailwind), or else the library's one `vite.config`, which Storybook loads when `.storybook/main` names neither. With no `vite.config` or several, the report lists the lines to add — a `.storybook/tailwind.css` with `@import "tailwindcss";` and `@source "../src";`, the preview importing `./tailwind.css` first, `tailwindcss` and `@tailwindcss/vite` in the root devDependencies, and the library recorded in `storybook.tailwind`. A rerun without `--tailwind` keeps these lines and puts back any that are missing. To take Tailwind out of a library's Storybook, remove them by hand: `tailwindcss()` and its import (in `viteFinal` or the Vite config), `.storybook/tailwind.css`, the preview's `import './tailwind.css';`, and the library in `storybook.tailwind`.
+- `@vitejs/plugin-react`: Nx's library setup in a Next.js workspace imports it in `.storybook/main` without adding it; when no package.json declares it, add-storybook adds `^5.2.0` (6.x needs Vite 8, and Nx installs Vite 6 there).
+- A library on another Storybook framework is refused. For `@storybook/nextjs`, rerunning Nx's setup over an existing `.storybook/` changes nothing, so the report lists the switch: copy anything you changed in `.storybook/`, delete `<lib>/.storybook/` and `<lib>/tsconfig.storybook.json`, run `nx g @nx/storybook:configuration <lib> --uiFramework=@storybook/react-vite`, remove the second `./tsconfig.storybook.json` Nx adds to `<lib>/tsconfig.json`'s references (typecheck fails until you do), type the stories from `@storybook/react-vite`, and rerun add-storybook.
 
 ### Slices
 

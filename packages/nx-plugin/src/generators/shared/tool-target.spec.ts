@@ -33,13 +33,13 @@ describe('resolveToolTarget', () => {
     const tree = workspace();
     viteApp(tree, 'web');
     api(tree);
-    expect(resolveToolTarget(tree, undefined)).toEqual({ kind: 'found', project: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'react-vite' });
+    expect(resolveToolTarget(tree, undefined)).toEqual({ kind: 'found', project: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'react-vite', projectType: 'application' });
   });
 
   it('finds a Next.js app with its src/ as the source root', () => {
     const tree = workspace();
     nextApp(tree, 'web');
-    expect(resolveToolTarget(tree, undefined)).toEqual({ kind: 'found', project: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'next' });
+    expect(resolveToolTarget(tree, undefined)).toEqual({ kind: 'found', project: '@a/web', root: 'apps/web', sourceRoot: 'apps/web/src', framework: 'next', projectType: 'application' });
   });
 
   it('two frontend apps without a record or --project are refused, naming both', () => {
@@ -103,6 +103,68 @@ describe('resolveToolTarget', () => {
     const generic = createTreeWithEmptyWorkspace();
     generic.write('apps/web/project.json', JSON.stringify({ name: '@a/web', projectType: 'application', sourceRoot: 'apps/web/src' }));
     expect(resolveToolTarget(generic, undefined)).toEqual({ kind: 'refused', refusal: { reason: 'unsupported-framework', project: '@a/web', framework: 'generic' } });
+  });
+
+  describe('libraries, when the tool allows them', () => {
+    function lib(tree: Tree, dir: string, tags: string[] = []): void {
+      tree.write(`libs/${dir}/project.json`, JSON.stringify({ name: `@a/${dir}`, projectType: 'library', sourceRoot: `libs/${dir}/src`, tags }));
+    }
+    const reactVite = { libraries: () => 'react-vite' as const };
+
+    it('a library --project is found when libraries are allowed', () => {
+      const tree = workspace();
+      viteApp(tree, 'web');
+      lib(tree, 'ui');
+      expect(resolveToolTarget(tree, '@a/ui', reactVite)).toEqual({ kind: 'found', project: '@a/ui', root: 'libs/ui', sourceRoot: 'libs/ui/src', framework: 'react-vite', projectType: 'library' });
+    });
+
+    it('an app found with the option is still an application', () => {
+      const tree = workspace();
+      viteApp(tree, 'web');
+      expect(resolveToolTarget(tree, '@a/web', reactVite)).toMatchObject({ kind: 'found', project: '@a/web', projectType: 'application' });
+      expect(resolveToolTarget(tree, undefined)).toMatchObject({ kind: 'found', project: '@a/web', projectType: 'application' });
+    });
+
+    it('still refused without the option (add-tailwind)', () => {
+      const tree = workspace();
+      lib(tree, 'ui');
+      expect(resolveToolTarget(tree, '@a/ui')).toEqual({ kind: 'refused', refusal: { reason: 'not-a-frontend', project: '@a/ui', recordedFrontends: [] } });
+    });
+
+    it('a library --project with frontends recorded', () => {
+      const tree = workspace();
+      viteApp(tree, 'web');
+      lib(tree, 'ui');
+      recordFrontends(tree, ['@a/web']);
+      expect(resolveToolTarget(tree, '@a/ui', reactVite)).toMatchObject({ kind: 'found', project: '@a/ui', projectType: 'library' });
+    });
+
+    it('a backend library is refused', () => {
+      const tree = workspace();
+      lib(tree, 'data', ['scope:backend']);
+      expect(resolveToolTarget(tree, '@a/data', reactVite)).toEqual({ kind: 'refused', refusal: { reason: 'backend-library', project: '@a/data' } });
+    });
+
+    it('a library whose Storybook framework the tool does not support', () => {
+      const tree = workspace();
+      lib(tree, 'ui');
+      const seen: string[] = [];
+      const target = resolveToolTarget(tree, '@a/ui', { libraries: (_tree, root) => (seen.push(root), { unsupported: '@storybook/nextjs' }) });
+      expect(target).toEqual({ kind: 'refused', refusal: { reason: 'unsupported-library', project: '@a/ui', root: 'libs/ui', framework: '@storybook/nextjs' } });
+      expect(seen).toEqual(['libs/ui']);
+    });
+
+    it("a library the callback can't tell yet (no Storybook config) is found", () => {
+      const tree = workspace();
+      lib(tree, 'ui');
+      expect(resolveToolTarget(tree, '@a/ui', { libraries: () => 'unknown' })).toMatchObject({ kind: 'found', project: '@a/ui', projectType: 'library' });
+    });
+
+    it('without --project a library is never picked', () => {
+      const tree = workspace();
+      lib(tree, 'ui');
+      expect(resolveToolTarget(tree, undefined, reactVite)).toEqual({ kind: 'refused', refusal: { reason: 'no-frontend-app', otherProjects: ['@a/ui'] } });
+    });
   });
 
   it('an unknown project and an empty workspace are refused', () => {

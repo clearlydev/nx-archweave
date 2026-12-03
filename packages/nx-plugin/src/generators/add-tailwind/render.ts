@@ -51,6 +51,8 @@ const NOT_WIRED_REASONS: Record<string, string> = {
   'no-plugins-array': 'no plugins array this generator recognises',
   'several-plugins-arrays': 'more than one plugins array',
   'no-react-plugin': 'no @vitejs/plugin-react call in the plugins array',
+  'tailwind-import-shape': '@tailwindcss/vite is loaded some other way than import tailwindcss from …',
+  'tailwind-call-outside-plugins': 'tailwindcss() is called outside the plugins array',
   'no-app-module': 'no such file',
   'no-imports': 'a module without import statements',
   'postcss-config-without-tailwind': 'an existing PostCSS config — add the plugin to it yourself',
@@ -137,7 +139,7 @@ export function renderAddTailwindReport(report: AddTailwindReport): string {
     lines.push('  "tailwind" was not an object in toolkit.config.json; it now holds { "projects": [...] }.');
   }
   if (report.steps.some((step) => step.outcome === 'not-wired')) {
-    lines.push('Some files were left for you (above). The app is recorded, so doctor reports what is still missing.');
+    lines.push(report.record === 'unrecognized' ? 'Some files were left for you (above).' : 'Some files were left for you (above). The app is recorded, so doctor reports what is still missing.');
   }
   return lines.join('\n');
 }

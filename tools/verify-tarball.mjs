@@ -259,9 +259,15 @@ try {
       "vite.write('apps/web/.storybook/main.ts', \"export default { stories: ['../src/app/**/*.stories.tsx'] };\\n\");",
       "runAddStorybook(vite, { example: true });",
       "console.log(JSON.stringify({ story: vite.read('apps/web/src/shared/ui/button/button.stories.tsx', 'utf-8'), api: vite.read('apps/web/src/shared/ui/index.ts', 'utf-8') }));",
+      // and its library stylesheet template, for a react-vite library named with --project --tailwind
+      "vite.write('libs/ui/project.json', JSON.stringify({ name: 'ui', projectType: 'library', sourceRoot: 'libs/ui/src' }));",
+      "vite.write('libs/ui/.storybook/main.ts', \"import react from '@vitejs/plugin-react';\\nexport default { stories: ['../src/lib/**/*.stories.tsx'], framework: { name: '@storybook/react-vite' }, viteFinal: async (config) => ({ ...config, plugins: [react(), ] }) };\\n\");",
+      "vite.write('libs/ui/.storybook/preview.ts', '');",
+      "runAddStorybook(vite, { project: 'ui', tailwind: true });",
+      "console.log(JSON.stringify({ css: vite.read('libs/ui/.storybook/tailwind.css', 'utf-8') }));",
     ].join('\n'),
   );
-  const [writtenLine, tailwindLine, storybookLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-3);
+  const [writtenLine, tailwindLine, storybookLine, libraryLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-4);
   const written = JSON.parse(writtenLine);
   const expected = [
     '.github/CODEOWNERS',
@@ -291,6 +297,9 @@ try {
   }
   if (storybook.api !== "export { Button } from './button/button';\n") throw new Error(`add-storybook's shared/ui public API rendered ${JSON.stringify(storybook.api)}`);
   log("  OK  add-storybook rendered its --example templates");
+  const library = JSON.parse(libraryLine);
+  if (library.css !== '@import "tailwindcss";\n@source "../src";\n') throw new Error(`add-storybook's library stylesheet template rendered ${JSON.stringify(library.css)}`);
+  log("  OK  add-storybook rendered its library stylesheet template");
 
   log('all generator factories imported successfully from the installed tarball');
 } catch (error) {

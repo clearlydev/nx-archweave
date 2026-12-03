@@ -15,6 +15,8 @@ export interface DoctorProject {
   packageName?: string;
   /** The names in the project's package.json dependencies and devDependencies. */
   dependencies?: string[];
+  /** Nx's project type, declared or inferred; unset reads as an application. */
+  projectType?: 'application' | 'library';
 }
 
 export function projectPrefix(root: string): string {

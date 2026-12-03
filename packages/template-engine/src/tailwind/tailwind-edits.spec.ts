@@ -1,4 +1,13 @@
-import { ensureTailwindCss, hasTailwindImport, layoutStylesheet, postcssHasTailwind, prependStylesheetImport, tailwindSourcePaths, wireTailwindVitePlugin } from './tailwind-edits.ts';
+import {
+  ensureTailwindCss,
+  hasTailwindImport,
+  layoutStylesheet,
+  loadsTailwindVitePlugin,
+  postcssHasTailwind,
+  prependStylesheetImport,
+  tailwindSourcePaths,
+  wireTailwindVitePlugin,
+} from './tailwind-edits.ts';
 
 const NX24_VITE = [
   "/// <reference types='vitest' />",
@@ -21,6 +30,7 @@ const NX23_VITE = NX24_VITE.replace("import { nxReadySignal } from '@nx/vite/plu
   'plugins: [react()],',
 );
 const SOURCE = '@source "../../../../../libs";';
+const REACT_IMPORT = "import react from '@vitejs/plugin-react';";
 
 describe('wireTailwindVitePlugin', () => {
   it('wires the Nx 24 vite config', () => {
@@ -50,11 +60,63 @@ describe('wireTailwindVitePlugin', () => {
     expect(wireTailwindVitePlugin(NX24_VITE.replace("import react from '@vitejs/plugin-react';\n", ''))).toEqual({ status: 'unrecognized', reason: 'no-react-plugin' });
   });
 
+  it('a config that still imports the plugin but no longer calls it gets the call back, and no second import', () => {
+    const result = wireTailwindVitePlugin(NX24_VITE.replace(REACT_IMPORT, `${REACT_IMPORT}\nimport tailwindcss from '@tailwindcss/vite';`));
+    const text = result.status === 'applied' ? result.text : '';
+    expect(text).toContain('  plugins: [react(), tailwindcss(), nxReadySignal()],');
+    expect(text.match(/@tailwindcss\/vite/g)).toHaveLength(1);
+    expect(loadsTailwindVitePlugin(text)).toBe(true);
+  });
+
+  it('a config that still calls the plugin but no longer imports it gets the import back, and no second call', () => {
+    const result = wireTailwindVitePlugin(NX24_VITE.replace('plugins: [react(), nxReadySignal()]', 'plugins: [react(), tailwindcss(), nxReadySignal()]'));
+    const text = result.status === 'applied' ? result.text : '';
+    expect(text).toContain(`${REACT_IMPORT}\nimport tailwindcss from '@tailwindcss/vite';\n`);
+    expect(text.match(/tailwindcss\(\)/g)).toHaveLength(1);
+    expect(loadsTailwindVitePlugin(text)).toBe(true);
+  });
+
+  it('calls the plugin by the name the config imports it under', () => {
+    const result = wireTailwindVitePlugin(NX24_VITE.replace(REACT_IMPORT, `${REACT_IMPORT}\nimport tw from '@tailwindcss/vite';`));
+    expect(result.status === 'applied' && result.text).toContain('  plugins: [react(), tw(), nxReadySignal()],');
+  });
+
+  it('commented-out lines do not count as wired', () => {
+    const commented = NX24_VITE.replace(REACT_IMPORT, `${REACT_IMPORT}\n// import tailwindcss from '@tailwindcss/vite';`).replace('plugins: [react(), nxReadySignal()]', 'plugins: [react(), /* tailwindcss(), */ nxReadySignal()]');
+    const result = wireTailwindVitePlugin(commented);
+    expect(result.status === 'applied' && loadsTailwindVitePlugin(result.text)).toBe(true);
+  });
+
+  it('refuses a config that loads the plugin some other way than a default import', () => {
+    const required = `const tailwindcss = require('@tailwindcss/vite');\n${NX24_VITE.replace('plugins: [react(), nxReadySignal()]', 'plugins: [react(), tailwindcss(), nxReadySignal()]')}`;
+    expect(wireTailwindVitePlugin(required)).toEqual({ status: 'unrecognized', reason: 'tailwind-import-shape' });
+  });
+
+  it('only a call inside the plugins array counts: one outside it is refused, so no import or call is added twice', () => {
+    // another module's tailwindcss, called outside the array: adding the import would declare it twice
+    const otherModule = NX24_VITE.replace(REACT_IMPORT, `${REACT_IMPORT}\nimport { tailwindcss } from './theme';\nconst theme = tailwindcss();`);
+    expect(wireTailwindVitePlugin(otherModule)).toEqual({ status: 'unrecognized', reason: 'tailwind-call-outside-plugins' });
+    // the plugin itself, called outside the array: adding a call would load it twice
+    const hoisted = NX24_VITE.replace(REACT_IMPORT, `${REACT_IMPORT}\nimport tailwindcss from '@tailwindcss/vite';\nconst tw = tailwindcss();`).replace('plugins: [react(), nxReadySignal()]', 'plugins: [react(), tw, nxReadySignal()]');
+    expect(wireTailwindVitePlugin(hoisted)).toEqual({ status: 'unrecognized', reason: 'tailwind-call-outside-plugins' });
+  });
+
   it('keeps CRLF line endings', () => {
     const result = wireTailwindVitePlugin(NX24_VITE.replace(/\n/g, '\r\n'));
     const text = result.status === 'applied' ? result.text : '';
     expect(text).toContain("import react from '@vitejs/plugin-react';\r\nimport tailwindcss from '@tailwindcss/vite';\r\n");
     expect(text.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+});
+
+describe('loadsTailwindVitePlugin', () => {
+  it('needs both the import and the call, outside comments', () => {
+    const wired = wireTailwindVitePlugin(NX24_VITE);
+    expect(wired.status === 'applied' && loadsTailwindVitePlugin(wired.text)).toBe(true);
+    expect(loadsTailwindVitePlugin(NX24_VITE)).toBe(false);
+    expect(loadsTailwindVitePlugin(`import tailwindcss from '@tailwindcss/vite';\n${NX24_VITE}`)).toBe(false);
+    expect(loadsTailwindVitePlugin(NX24_VITE.replace('react(), ', 'react(), tailwindcss(), '))).toBe(false);
+    expect(loadsTailwindVitePlugin(`// import tailwindcss from '@tailwindcss/vite';\n${NX24_VITE.replace('react(), ', 'react(), tailwindcss(), ')}`)).toBe(false);
   });
 });
 

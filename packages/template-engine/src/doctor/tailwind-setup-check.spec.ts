@@ -76,6 +76,13 @@ describe('tailwind-setup', () => {
     expect(check.evidence).toContain('@a/web: apps/web/vite.config.mts does not load @tailwindcss/vite');
   });
 
+  it('a vite plugin imported but not called, or called but not imported, is missing', () => {
+    for (const config of [VITE.replace('tailwindcss()', '').replace(', ]', ']'), VITE.replace("import tailwindcss from '@tailwindcss/vite';\n", '')]) {
+      const check = buildTailwindSetupCheck(workspace(viteApp({ 'apps/web/vite.config.mts': config })), [web()]);
+      expect(check.evidence).toContain('@a/web: apps/web/vite.config.mts does not load @tailwindcss/vite');
+    }
+  });
+
   it('missing @import', () => {
     const check = buildTailwindSetupCheck(workspace(viteApp({ 'apps/web/src/app/styles/index.css': 'body {}\n' })), [web()]);
     expect(check.evidence).toContain('@a/web: apps/web/src/app/styles/index.css has no @import "tailwindcss"');
