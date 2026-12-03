@@ -35,6 +35,11 @@ export interface ParsedArgs {
   /** Explicit --review/--no-review override; undefined means "not passed" (prompts.ts
    * or the init generator's own preset default decides). */
   review: boolean | undefined;
+  /** `--tailwind`/`--no-tailwind`: Tailwind CSS v4 for the app; undefined means "not passed"
+   * (prompts.ts asks, or it stays off). */
+  tailwind: boolean | undefined;
+  /** `--storybook`/`--no-storybook`: Storybook for the app; undefined means "not passed". */
+  storybook: boolean | undefined;
   pluginSource: string | undefined;
   /** `--package-manager`, when passed: npm, pnpm, yarn or bun. Undefined means "not
    * passed" — package-manager.ts then asks or reads the launching manager. Any other
@@ -52,25 +57,29 @@ export type ParseArgsOutcome =
   | { kind: 'ok'; args: ParsedArgs };
 
 /** The string-valued flags declared below, in their separated two-token form
- * (`--preset solo`). extractReviewFlag must never treat the token AFTER one of
- * these as a review flag — it is that flag's value, so both tokens pass through
+ * (`--preset solo`). extractOnOffFlags must never treat the token AFTER one of
+ * these as an on/off flag — it is that flag's value, so both tokens pass through
  * to parseArgs untouched. parseArgs then consumes it as the value, or, for a
  * dash-leading value like `--plugin-source --review`, rejects it with its own
  * clear "argument is ambiguous / use --plugin-source=-XYZ" error — either way
- * it is never silently reinterpreted as the review flag. */
+ * it is never silently reinterpreted as an on/off flag. */
 const STRING_VALUE_FLAGS = new Set(['--preset', '--frontend', '--backend', '--locale', '--ai-hosts', '--plugins', '--review-provider', '--plugin-source', '--package-manager']);
+
+/** The on/off flags, each taking `--x`, `--no-x` and `--x=true|false`. */
+const ON_OFF_FLAGS = ['review', 'tailwind', 'storybook'] as const;
+type OnOffFlag = (typeof ON_OFF_FLAGS)[number];
 
 /** node:util's parseArgs has no built-in `--no-foo` negation (verified locally: it
  * throws "Unknown option '--no-review'" when `review` is declared as a plain boolean
- * option), so --review/--no-review/--review=true|false are hand-rolled here and
- * stripped out before the rest of argv reaches parseArgs. */
-function extractReviewFlag(argv: readonly string[]): {
-  review: boolean | undefined;
+ * option), so the on/off flags are hand-rolled here and stripped out before the rest
+ * of argv reaches parseArgs. */
+function extractOnOffFlags(argv: readonly string[]): {
+  values: Record<OnOffFlag, boolean | undefined>;
   error: string | undefined;
   rest: string[];
 } {
   const rest: string[] = [];
-  let review: boolean | undefined;
+  const values: Record<OnOffFlag, boolean | undefined> = { review: undefined, tailwind: undefined, storybook: undefined };
   let error: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
@@ -81,21 +90,24 @@ function extractReviewFlag(argv: readonly string[]): {
         rest.push(argv[i + 1]);
         i++;
       }
-    } else if (token === '--review') {
-      review = true;
-    } else if (token === '--no-review') {
-      review = false;
-    } else if (token.startsWith('--review=')) {
-      const value = token.slice('--review='.length);
-      if (value === 'true') review = true;
-      else if (value === 'false') review = false;
-      else error ??= `Invalid --review value "${value}". Expected "true" or "false".`;
-    } else {
+      continue;
+    }
+    const flag = ON_OFF_FLAGS.find((name) => token === `--${name}` || token === `--no-${name}` || token.startsWith(`--${name}=`));
+    if (flag === undefined) {
       rest.push(token);
+    } else if (token === `--${flag}`) {
+      values[flag] = true;
+    } else if (token === `--no-${flag}`) {
+      values[flag] = false;
+    } else {
+      const value = token.slice(`--${flag}=`.length);
+      if (value === 'true') values[flag] = true;
+      else if (value === 'false') values[flag] = false;
+      else error ??= `Invalid --${flag} value "${value}". Expected "true" or "false".`;
     }
   }
 
-  return { review, error, rest };
+  return { values, error, rest };
 }
 
 function invalidChoiceMessage(flag: string, value: string, choices: readonly string[]): string {
@@ -106,8 +118,8 @@ function invalidChoiceMessage(flag: string, value: string, choices: readonly str
  * outcome (print help/version, print an error and exit non-zero, or hand `args` to
  * prompts.ts for anything still missing). */
 export function parseCliArgs(argv: readonly string[]): ParseArgsOutcome {
-  const { review, error: reviewError, rest } = extractReviewFlag(argv);
-  if (reviewError) return { kind: 'error', message: reviewError };
+  const { values: onOff, error: onOffError, rest } = extractOnOffFlags(argv);
+  if (onOffError) return { kind: 'error', message: onOffError };
 
   const options = {
     help: { type: 'boolean', short: 'h' },
@@ -224,7 +236,9 @@ export function parseCliArgs(argv: readonly string[]): ParseArgsOutcome {
       aiHosts,
       plugins,
       reviewProvider: reviewProvider as CliReviewProvider | undefined,
-      review,
+      review: onOff.review,
+      tailwind: onOff.tailwind,
+      storybook: onOff.storybook,
       pluginSource: parsed.values['plugin-source'],
       packageManager,
       allowNested: parsed.values['allow-nested'] === true,
