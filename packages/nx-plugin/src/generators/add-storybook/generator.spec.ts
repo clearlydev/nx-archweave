@@ -162,7 +162,7 @@ describe('add-storybook — React (Vite)', () => {
     expect(read(tree, 'apps/web/eslint.config.mjs')).toBe(FSD_ESLINT);
     expect(outcomes(report)).toEqual({ 'apps/web/.storybook/main.ts': 'applied', 'apps/web/eslint.config.mjs': 'not-wired' });
     expect(devDependencies(tree)['eslint-plugin-storybook']).toBe('^10.6.2');
-    expect(report).toMatchObject({ dependencies: 'added', added: ['eslint-plugin-storybook'], record: 'created', installCommand: 'pnpm install', example: null });
+    expect(report).toMatchObject({ dependencies: 'added', added: ['eslint-plugin-storybook'], record: 'created', installCommand: 'pnpm install --no-frozen-lockfile', example: null });
     expect(JSON.parse(read(tree, 'toolkit.config.json') ?? '{}')).toEqual({ storybook: { projects: ['@a/web'] } });
     const text = renderAddStorybookReport(report);
     expect(text).toContain("    import storybook from 'eslint-plugin-storybook';");

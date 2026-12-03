@@ -81,9 +81,9 @@ describe('detectYarnFlavor', () => {
 describe('packageManagerCommands', () => {
   it.each([
     ['npm', undefined, 'npm install -D x', 'npm install x', 'npm exec nx --', 'npm install', 'package.json workspaces'],
-    ['pnpm', undefined, 'pnpm add -D -w x', 'pnpm add -w x', 'pnpm nx', 'pnpm install', 'pnpm-workspace.yaml'],
+    ['pnpm', undefined, 'pnpm add -D -w x', 'pnpm add -w x', 'pnpm nx', 'pnpm install --no-frozen-lockfile', 'pnpm-workspace.yaml'],
     ['yarn', 'classic', 'yarn add -D -W x', 'yarn add -W x', 'yarn nx', 'yarn install', 'package.json workspaces'],
-    ['yarn', 'berry', 'yarn add -D x', 'yarn add x', 'yarn nx', 'yarn install', 'package.json workspaces'],
+    ['yarn', 'berry', 'yarn add -D x', 'yarn add x', 'yarn nx', 'yarn install --no-immutable', 'package.json workspaces'],
     ['bun', undefined, 'bun add -d x', 'bun add x', 'bun nx', 'bun install', 'package.json workspaces'],
   ] as const)('%s %s', (pm, flavor, addDev, add, runNx, install, registration) => {
     const commands = packageManagerCommands(pm, flavor);
@@ -92,6 +92,17 @@ describe('packageManagerCommands', () => {
     expect(commands.runNx).toBe(runNx);
     expect(commands.install).toBe(install);
     expect(commands.workspaceRegistration).toBe(registration);
+  });
+
+  // A generator that just edited package.json leaves the lockfile behind it. Under CI=true pnpm
+  // freezes the lockfile and yarn 2+ makes installs immutable, so the printed install has to
+  // allow the update there; npm, bun and yarn 1 pass as they are.
+  it('prints install commands that pass under CI=true', () => {
+    expect(packageManagerCommands('pnpm').install).toBe('pnpm install --no-frozen-lockfile');
+    expect(packageManagerCommands('yarn', 'berry').install).toBe('yarn install --no-immutable');
+    expect(packageManagerCommands('yarn', 'classic').install).toBe('yarn install');
+    expect(packageManagerCommands('npm').install).toBe('npm install');
+    expect(packageManagerCommands('bun').install).toBe('bun install');
   });
 
   it('yarn with an unknown flavor renders the classic form — berry is only assumed when a .yarnrc.yml or __metadata says so', () => {

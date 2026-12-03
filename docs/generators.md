@@ -8,7 +8,7 @@ This page covers all 18 generators and their options, plus the two presets (`qui
 
 The 18 generators are grouped by what they do. Each group starts with a short table, then gives each generator its own section with its options.
 
-The commands the generators print use the workspace's package manager (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`), read from its lockfile or from `toolkit.config.json`. When neither says, nx commands are printed as `npx nx`, and install commands in pnpm's form with a note to use your package manager's.
+The commands the generators print use the workspace's package manager (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`), read from its lockfile or from `toolkit.config.json`. When neither says, nx commands are printed as `npx nx`, and install commands in pnpm's form with a note to use your package manager's. The install command add-tailwind, add-storybook and add-fsd-lite print after adding dependencies lets the lockfile update even in CI: pnpm's is `pnpm install --no-frozen-lockfile` and yarn 2+'s is `yarn install --no-immutable` (both lock the file when `CI=true`); npm, bun and yarn 1 install as they are.
 
 ### Setup and diagnosis
 
