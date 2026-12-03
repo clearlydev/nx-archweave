@@ -11,8 +11,11 @@
 //   node tools/e2e-create.mjs --pm=bun
 //   node tools/e2e-create.mjs --pm=pnpm --review   (AI PR review on, without a secret)
 //   node tools/e2e-create.mjs --pm=pnpm --preset=solo   (the solo alias; default quick-start)
-//   node tools/e2e-create.mjs --pm=pnpm --tailwind   (add-tailwind on the web app, with a library)
-//   node tools/e2e-create.mjs --pm=pnpm --storybook --tailwind   (Nx's Storybook setup, then add-storybook)
+//   node tools/e2e-create.mjs --pm=pnpm --tailwind   (create --tailwind, with a library)
+//   node tools/e2e-create.mjs --pm=pnpm --storybook --tailwind   (create --storybook --tailwind)
+//   node tools/e2e-create.mjs --pm=pnpm --storybook --tailwind --tools-by-hand
+//       (create without either; then Nx's Storybook setup, add-storybook, and add-tailwind last,
+//       which puts the Tailwind import into the Storybook preview itself)
 //
 // Every failure exits 1. The first line says whose failure it is: "upstream" for
 // create-nx-workspace itself, @nx/* installs, the official generators and the workspace's own
@@ -32,10 +35,12 @@
 //   4. `doctor --json --quiet` reports safe or manual-review-required (safe only with --review)
 //   5. the AI PR review workflow is generated with --review, and absent without it (the
 //      CLI's default)
-//   6. with --tailwind: add-tailwind wires the web app, a second run changes nothing, the built
+//   6. with --tailwind: add-tailwind (through create's init, or by hand with --tools-by-hand)
+//      wires the web app, a second run changes nothing, the built
 //      CSS carries a class from the app's shared/ui and one from a library in libs/, and doctor's
 //      tailwind-setup check passes
-//   7. with --storybook: Nx's Storybook setup and add-storybook --example --applyEslint, a second
+//   7. with --storybook: Nx's Storybook setup and add-storybook --example --applyEslint (create's
+//      steps, or by hand with --tools-by-hand), a second
 //      run changes nothing, build-storybook finds the shared/ui story (and, with --tailwind, the
 //      Storybook bundle carries the app's Tailwind class), lint ignores storybook-static, and
 //      doctor's storybook-setup check passes. With --tailwind too, the same for the library in
@@ -54,18 +59,28 @@ import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
   .slice(2)
-  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook');
+  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook' && a !== '--tools-by-hand');
 if (extraArgs.length > 0) {
-  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook)`);
+  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook, --tools-by-hand)`);
   process.exit(2);
 }
 // --review turns AI PR review on, as a user would; no secret is set, so the workflow is only
 // generated, never run.
 const review = process.argv.includes('--review');
-// --tailwind runs add-tailwind on the web app after create, as a user would.
+// --tailwind: Tailwind CSS v4 for the web app; --storybook: Storybook for it. Both go to create
+// as its own flags (init runs add-tailwind; create runs Nx's Storybook setup and add-storybook).
+// With --tools-by-hand, create gets neither, and they run after it the way a user adds them to a
+// workspace: Nx's Storybook setup and add-storybook first, add-tailwind last — the order where
+// add-tailwind, finding the Storybook record, puts the Tailwind import into the preview itself.
 const tailwind = process.argv.includes('--tailwind');
-// --storybook runs Nx's own Storybook setup on the web app, then add-storybook, as a user would.
 const storybook = process.argv.includes('--storybook');
+const toolsByHand = process.argv.includes('--tools-by-hand');
+if (toolsByHand && !tailwind && !storybook) {
+  console.error('e2e-create: --tools-by-hand needs --tailwind or --storybook');
+  process.exit(2);
+}
+/** A Storybook preview import line from a generator report: `<app>/.storybook/preview.ts: updated`. */
+const PREVIEW_UPDATED = /\.storybook\/preview\.\w+: updated$/m;
 // quick-start is what a new user gets; --preset=solo checks the alias (the CLI says so and
 // passes quick-start on). team turns review on, which the review-workflow check below
 // does not expect without --review.
@@ -109,8 +124,9 @@ if (frontend === 'none' && backend === 'none') {
 const MAX_BUFFER = 64 * 1024 * 1024;
 const stepLog = createStepLog();
 const steps = stepLog.names;
-// Plan steps whose commands belong to the upstream ecosystem, not to us.
-const UPSTREAM_PLAN_STEPS = ['create-workspace', 'add-react-plugin', 'create-web-app', 'install-backend-plugin', 'create-api-app'];
+// Plan steps whose commands belong to the upstream ecosystem, not to us: create-nx-workspace and
+// Nx's generators and plugins. install-tool-dependencies is ours: the CLI picks its arguments.
+const UPSTREAM_PLAN_STEPS = ['create-workspace', 'add-react-plugin', 'create-web-app', 'install-backend-plugin', 'create-api-app', 'add-storybook-plugin', 'configure-storybook'];
 function fail(step, detail, output, kind = 'ours') {
   // 'create workspace' CLI failures are classified by WHICH plan step stopped.
   // Anything before the plan print is ours: the tarball or bin not starting, a
@@ -186,6 +202,7 @@ const cliArgs = [
   '--locale=en',
   `--plugin-source=${pluginSource}`,
   ...(review ? ['--review'] : []),
+  ...(toolsByHand ? [] : [...(tailwind ? ['--tailwind'] : []), ...(storybook ? ['--storybook'] : [])]),
 ];
 // The yarn flavor on PATH decides the yarn leg: berry launches like a user does
 // (`yarn dlx`), classic has no dlx, so it names the manager through `npm exec`.
@@ -223,6 +240,10 @@ for (const marker of [
   ...(withBackend ? ['## add-backend', 'cross-side deny rules written'] : []),
   // bun: the last step ran (its note, printed only after it succeeded) and names the way back
   ...(pm === 'bun' ? ['the list above (bun pm untrusted)', 'bun pm trust <package>'] : []),
+  // create's own Tailwind and Storybook: init's add-tailwind section, then add-storybook's report
+  ...(tailwind && !toolsByHand ? ['## add-tailwind', 'Tailwind CSS v4 for', 'under tailwind.projects'] : []),
+  // add-storybook's own report line, at a line start: create's step list also says "Storybook for"
+  ...(storybook && !toolsByHand ? ['\nStorybook for ', 'under storybook.projects', 'Example (--example):'] : []),
   // --preset=solo: the CLI names the alias, and init runs as quick-start
   ...(preset === 'solo' ? ['solo is now an alias of quick-start'] : []),
   'init (preset: quick-start,',
@@ -434,12 +455,14 @@ function expectUnchangedSecondRun(step, generatorArgs, firstRun, recordedPattern
   if (new RegExp(`: (?:created|updated)$|Dependencies: added|${recordedPattern.source}`, 'm').test(secondRun)) fail(step, 'the second run reports a change', secondRun);
 }
 
-// 5a'. --storybook: Nx's own setup (the plugin, then @nx/storybook:configuration with Nx's
-// defaults), then add-storybook --example --applyEslint and its install. Before --tailwind, so
-// the example's shared/ui public API exists first and add-tailwind then finds the Storybook
-// record and puts the Tailwind import into the preview itself. No create environment here: on
-// pnpm 11 × Next.js the configuration step stops on core-js-pure's skipped build, and the
-// commands add-storybook's report gives for that are run.
+// 5a'. --storybook. Through create: its steps ran Nx's setup and add-storybook (with --tailwind,
+// after init's add-tailwind, so add-storybook put the Tailwind import into the preview), and a
+// second run here changes nothing. With --tools-by-hand: Nx's own setup (the plugin, then
+// @nx/storybook:configuration with Nx's defaults), then add-storybook --example --applyEslint and
+// its install, before add-tailwind (5b), which then finds the Storybook record and puts the
+// Tailwind import into the preview itself. No create environment there: on pnpm 11 × Next.js the
+// configuration step stops on core-js-pure's skipped build, and the commands add-storybook's
+// report gives for that are run.
 const nxStorybookEnv = { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' };
 /** Nx's Storybook setup of one project. On pnpm 11 a stop on core-js-pure's skipped build is
  * settled with the two commands add-storybook's report gives; `label` prefixes the log line. */
@@ -463,7 +486,28 @@ function configureStorybook(step, project, uiFramework, label) {
   }
 }
 
-if (storybook) {
+/** The part of create's output from `start` (a string, or a pattern for a line start) up to the
+ * first `end` after it ('' when absent). */
+function createOutputPart(start, end) {
+  const from = typeof start === 'string' ? createOutput.indexOf(start) : createOutput.search(start);
+  if (from === -1) return '';
+  const to = createOutput.indexOf(end, from + 1);
+  return createOutput.slice(from, to === -1 ? undefined : to + end.length);
+}
+if (tailwind && !toolsByHand && /NOT (?:changed|created)/.test(createOutputPart('## add-tailwind', 'under tailwind.projects'))) {
+  fail('create workspace', "init's add-tailwind left a file to the user on a freshly created app", createOutputPart('## add-tailwind', 'under tailwind.projects'));
+}
+if (storybook && !toolsByHand) {
+  // create ran Nx's setup and add-storybook (its markers are checked above); a second run changes nothing
+  const storybookReport = createOutputPart(/^Storybook for /m, 'under storybook.projects');
+  if (/NOT (?:changed|created)/.test(storybookReport)) fail('create workspace', 'add-storybook left something to the user on a freshly set up app', storybookReport);
+  expectUnchangedSecondRun('add-storybook second run', ['g', '@clearlydev/nx-archweave:add-storybook', '--applyEslint'], createOutput, /recorded .* under storybook\.projects/);
+  if (tailwind) {
+    // init's add-tailwind ran first, so add-storybook found the record and put the import in itself
+    if (!PREVIEW_UPDATED.test(createOutput)) fail('create workspace', "add-storybook didn't put the app's Tailwind stylesheet into the Storybook preview", createOutput);
+    console.log('storybook preview tailwind import: by add-storybook (create: add-tailwind first)');
+  }
+} else if (storybook) {
   run('storybook setup', pm, nxArgs(['add', '@nx/storybook']), { cwd: demoDir, env: nxStorybookEnv });
   configureStorybook('storybook setup', fsdApp.project, frontend === 'next' ? '@storybook/nextjs' : '@storybook/react-vite', '');
   stepLog.mergeLast();
@@ -480,7 +524,8 @@ if (storybook) {
 
 // 5b. --tailwind: a library in libs/ the web app depends on, a class in the app's shared/ui and
 // one in the library (the build must carry both: the library only through add-tailwind's
-// @source), then add-tailwind, its install, and a second run that changes nothing.
+// @source — added after create ran add-tailwind, which the one libs/ @source covers), then, with
+// --tools-by-hand, add-tailwind and its install, and a second run that changes nothing.
 const TAILWIND_APP_CLASS = 'a1a1a1';
 const TAILWIND_LIB_CLASS = 'd4d4d4';
 let uiKit = null; // { dir, project } — the library in libs/ (with --tailwind)
@@ -517,13 +562,23 @@ if (tailwind) {
   stepLog.mergeLast();
   stepLog.mergeLast();
 
-  const { output: firstRun } = run('add-tailwind', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-tailwind']), { cwd: demoDir });
-  for (const marker of ['Tailwind CSS v4 for', 'recorded']) {
-    if (!firstRun.includes(marker)) fail('add-tailwind', `the report lacks "${marker}"`, firstRun);
+  if (toolsByHand) {
+    const { output: firstRun } = run('add-tailwind', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-tailwind']), { cwd: demoDir });
+    for (const marker of ['Tailwind CSS v4 for', 'recorded']) {
+      if (!firstRun.includes(marker)) fail('add-tailwind', `the report lacks "${marker}"`, firstRun);
+    }
+    if (firstRun.includes('NOT changed')) fail('add-tailwind', 'a file was left to the user on a freshly created app', firstRun);
+    if (storybook) {
+      // add-storybook ran before Tailwind existed; add-tailwind finds the Storybook record and adds the import
+      if (!PREVIEW_UPDATED.test(firstRun)) fail('add-tailwind', "add-tailwind didn't put the app's Tailwind stylesheet into the Storybook preview", firstRun);
+      console.log('storybook preview tailwind import: by add-tailwind (by hand: add-storybook first)');
+    }
+    run('add-tailwind install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
+    expectUnchangedSecondRun('add-tailwind second run', ['g', '@clearlydev/nx-archweave:add-tailwind'], firstRun, /recorded .* under tailwind\.projects/);
+  } else {
+    // create's init ran add-tailwind (its markers are checked above); a second run changes nothing
+    expectUnchangedSecondRun('add-tailwind second run', ['g', '@clearlydev/nx-archweave:add-tailwind'], createOutput, /recorded .* under tailwind\.projects/);
   }
-  if (firstRun.includes('NOT changed')) fail('add-tailwind', 'a file was left to the user on a freshly created app', firstRun);
-  run('add-tailwind install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
-  expectUnchangedSecondRun('add-tailwind second run', ['g', '@clearlydev/nx-archweave:add-tailwind'], firstRun, /recorded .* under tailwind\.projects/);
 }
 
 // 5c. --storybook --tailwind: the library's own Storybook. Nx's setup with react-vite (in a
