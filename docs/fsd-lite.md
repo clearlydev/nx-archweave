@@ -158,12 +158,15 @@ How the generators behave:
 
 ## Storybook
 
-nx-archweave doesn't set up Storybook itself. Add it with Nx's own generator, then keep the stories next to their components.
+`create-nx-archweave --storybook` sets it up for the app. In an existing workspace, run Nx's own setup, then `add-storybook`, which fits it to FSD: stories that reach every layer, `eslint-plugin-storybook` with the `storybook-static` ignore (with `--applyEslint`), and the app's Tailwind stylesheet in the preview when `add-tailwind` recorded the app. See [`add-storybook`](generators.md#add-storybook).
 
 ```bash
 npx nx add @nx/storybook
 npx nx g @nx/storybook:configuration @my-app/web --uiFramework=@storybook/react-vite   # Next.js: @storybook/nextjs
+npx nx g @clearlydev/nx-archweave:add-storybook --applyEslint
 ```
+
+Keep the stories next to their components:
 
 - **Where stories go:** next to the component, like `src/shared/ui/button/button.stories.tsx` or `src/features/sign-in/ui/form.stories.tsx`.
 - **The boundary rule treats a story like any file in its slice or segment.** A story may import its component, the rest of its own slice, and the layers below through their public API. An upward import is reported, and so is another slice's internal file.
@@ -177,13 +180,14 @@ npx nx g @nx/storybook:configuration @my-app/web --uiFramework=@storybook/react-
   }
   ```
 
-- **Storybook's own lint rules:** add `eslint-plugin-storybook` to the app's `eslint.config.mjs`, next to the FSD rule:
+- **Storybook's own lint rules:** `add-storybook --applyEslint` adds `eslint-plugin-storybook` to the app's `eslint.config.mjs`, next to the FSD rule. Without `--applyEslint` its report shows the lines, which look like this:
 
   ```js
   import storybook from 'eslint-plugin-storybook';
 
   export default [
     // ...the existing config, with fsdBoundaries(...)
+    { ignores: ['storybook-static'] },
     ...storybook.configs['flat/recommended'],
   ];
   ```

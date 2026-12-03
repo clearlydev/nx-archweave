@@ -158,12 +158,15 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
 
 ## Storybook
 
-nx-archweave는 Storybook을 직접 설정하지 않아요. Nx의 공식 생성기로 붙이고, 스토리는 컴포넌트 옆에 두세요.
+`create-nx-archweave --storybook`이 앱에 설정해 줘요. 이미 있는 워크스페이스라면 Nx의 공식 설정을 먼저 실행한 뒤 `add-storybook`을 실행하세요. `add-storybook`이 FSD에 맞춰 줘요: 모든 레이어에 닿는 stories 범위, `eslint-plugin-storybook`과 `storybook-static` ignore(`--applyEslint`일 때), 그리고 `add-tailwind`가 기록한 앱이면 preview에 앱의 Tailwind 스타일 파일. [`add-storybook`](generators.md#add-storybook)을 보세요.
 
 ```bash
 npx nx add @nx/storybook
 npx nx g @nx/storybook:configuration @my-app/web --uiFramework=@storybook/react-vite   # Next.js: @storybook/nextjs
+npx nx g @clearlydev/nx-archweave:add-storybook --applyEslint
 ```
+
+스토리는 컴포넌트 옆에 두세요.
 
 - **스토리 위치:** 컴포넌트 옆이에요. 예: `src/shared/ui/button/button.stories.tsx`, `src/features/sign-in/ui/form.stories.tsx`.
 - **경계 규칙은 스토리를 그 슬라이스나 세그먼트의 일반 파일과 똑같이 봐요.** 스토리는 자기 컴포넌트, 같은 슬라이스의 다른 파일, 아래 레이어의 public API를 import할 수 있어요. 위 레이어 import와 다른 슬라이스의 내부 파일 import는 위반으로 잡혀요.
@@ -177,13 +180,14 @@ npx nx g @nx/storybook:configuration @my-app/web --uiFramework=@storybook/react-
   }
   ```
 
-- **Storybook 자체 lint 규칙:** 앱의 `eslint.config.mjs`에 FSD 규칙과 함께 `eslint-plugin-storybook`을 넣으세요.
+- **Storybook 자체 lint 규칙:** `add-storybook --applyEslint`가 앱의 `eslint.config.mjs`에 FSD 규칙과 함께 `eslint-plugin-storybook`을 넣어요. `--applyEslint`가 없으면 리포트에 이런 줄을 보여 줘요.
 
   ```js
   import storybook from 'eslint-plugin-storybook';
 
   export default [
     // ...기존 설정(fsdBoundaries(...) 포함)
+    { ignores: ['storybook-static'] },
     ...storybook.configs['flat/recommended'],
   ];
   ```
