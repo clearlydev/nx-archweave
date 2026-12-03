@@ -109,6 +109,8 @@ With `--backend=express|nest`, the CLI inserts two official steps before init:
 
 init then wires `shared-types` and `scope:` tags, and writes the boundary constraints (`--applyEslint=true` on this path).
 
+With `--tailwind`, init gets `--tailwind=true` and runs `add-tailwind`. With `--storybook`, the CLI adds three steps after init: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`. An install follows each of them, right after init for `--tailwind` and right after add-storybook for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others), since both generators add dependencies to `package.json` without installing them.
+
 When something goes wrong:
 
 - If a step fails, the CLI stops right away. It leaves the created directory in place (it never auto-deletes), tells you how to recover, and prints the failed step and every step after it as commands you can run yourself. It never re-runs them for you.
@@ -126,6 +128,8 @@ When something goes wrong:
 | `--locale` | `ko` \| `en` |
 | `--review` / `--no-review` | — |
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor` (beta; not offered in the questions) |
+| `--tailwind` / `--no-tailwind` | — (React + Vite or Next.js) |
+| `--storybook` / `--no-storybook` | — (React + Vite or Next.js) |
 | `--plugin-source` | package spec, path, or tarball |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
 | `--plugins` | catalog ids (`ponytail`), or `none` |
@@ -171,6 +175,14 @@ AI review needs a provider API key and a repository secret, so it is off unless 
 - Asked when review is on. Enter picks the first AI tool's provider (e.g. Codex → GPT; Cursor → Claude, since the `cursor` provider is picked only with `--review-provider=cursor`).
 - Without a terminal, the CLI uses that default.
 - Refused when review ends up off.
+
+### `--tailwind` / `--no-tailwind`
+
+- Tailwind CSS v4 for the app, through `init` (`add-tailwind`). Asked y/N if omitted (Enter means no); off without a terminal. React + Vite or Next.js only.
+
+### `--storybook` / `--no-storybook`
+
+- Storybook for the app: Nx's own setup (`nx add @nx/storybook`, `@nx/storybook:configuration`), then `add-storybook` with an example story and the ESLint lines. With `--tailwind` too, the preview imports the app's Tailwind stylesheet. Asked y/N like `--tailwind`.
 
 ### `--plugin-source`
 

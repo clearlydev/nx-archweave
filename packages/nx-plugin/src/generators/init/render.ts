@@ -5,10 +5,12 @@ import { renderAddAgentRulesReport, type AddAgentRulesReport } from '../add-agen
 import { renderAddGithubTemplatesReport, type AddGithubTemplatesReport } from '../add-github-templates/render.ts';
 import { renderAddReviewReport, type AddReviewReport } from '../add-review/render.ts';
 import { renderAddBackendBody, type AddBackendReport } from '../add-backend/render.ts';
+import { renderAddTailwindReport, type AddTailwindReport } from '../add-tailwind/render.ts';
+import { renderAddStorybookReport, type AddStorybookReport } from '../add-storybook/render.ts';
 import { leftForYou, renderLeftForYou } from './left-for-you.ts';
 import type { LintInputsOutcome } from './lint-inputs.ts';
 
-export type InitSectionId = 'fsd' | 'agentRules' | 'githubTemplates' | 'review' | 'backend';
+export type InitSectionId = 'fsd' | 'agentRules' | 'githubTemplates' | 'review' | 'backend' | 'tailwind' | 'storybook';
 
 /** Tagged union over the four sub-generators' own report shapes — render.ts composes
  * their existing render functions rather than re-describing their
@@ -18,7 +20,9 @@ export type InitSectionReport =
   | { kind: 'agentRules'; report: AddAgentRulesReport }
   | { kind: 'githubTemplates'; report: AddGithubTemplatesReport }
   | { kind: 'review'; report: AddReviewReport }
-  | { kind: 'backend'; report: AddBackendReport };
+  | { kind: 'backend'; report: AddBackendReport }
+  | { kind: 'tailwind'; report: AddTailwindReport }
+  | { kind: 'storybook'; report: AddStorybookReport };
 
 export interface InitSection {
   id: InitSectionId;
@@ -32,6 +36,8 @@ export interface InitSection {
    * and folded into an aborted-style section instead of failing the whole run, so the
    * rest of the pipeline still gets a chance to proceed. */
   thrownError?: string;
+  /** Set only for a disabled section that was asked for but has nothing to run on: why. */
+  skippedBecause?: string;
 }
 
 export type InitConfigAction = 'created' | 'updated' | 'unchanged' | 'unrecognized' | 'skipped';
@@ -100,6 +106,8 @@ const SECTION_TITLES: Record<InitSectionId, string> = {
   githubTemplates: 'add-github-templates',
   review: 'add-review',
   backend: 'add-backend',
+  tailwind: 'add-tailwind',
+  storybook: 'add-storybook',
 };
 
 function renderSectionReport(report: InitSectionReport): string {
@@ -114,6 +122,10 @@ function renderSectionReport(report: InitSectionReport): string {
       return renderAddReviewReport(report.report);
     case 'backend':
       return renderAddBackendBody(report.report);
+    case 'tailwind':
+      return renderAddTailwindReport(report.report);
+    case 'storybook':
+      return renderAddStorybookReport(report.report);
   }
 }
 
@@ -158,6 +170,10 @@ export function renderInitReport(report: InitReport): string {
     if (section.id === 'backend' && !section.enabled) continue;
     lines.push('');
     lines.push(`## ${SECTION_TITLES[section.id]}`);
+    if (!section.enabled && section.skippedBecause !== undefined) {
+      lines.push(`  skipped (${section.skippedBecause})`);
+      continue;
+    }
     if (!section.enabled) {
       lines.push(
         section.id === 'fsd' && report.frontend === 'none'

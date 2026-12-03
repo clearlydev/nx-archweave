@@ -284,3 +284,38 @@ async function askReviewProvider(ask: Ask, firstHost: CliAiHost): Promise<CliRev
     if (picked !== null) return picked;
   }
 }
+
+/** The frontends add-tailwind and add-storybook take. */
+const TOOL_FRONTENDS: readonly CliFrontend[] = ['react-vite', 'next'];
+
+export interface ToolChoices {
+  tailwind: boolean;
+  storybook: boolean;
+}
+
+/**
+ * Tailwind CSS v4 and Storybook for the app, asked after the review questions — with a terminal,
+ * only for a React (Vite) or Next.js app, and only what no flag already settled. Enter means no,
+ * whatever the preset; without a terminal an unset one stays off.
+ */
+export async function collectToolChoices(
+  input: { frontend: CliFrontend; tailwind: boolean | undefined; storybook: boolean | undefined; interactive: boolean },
+  ask: Ask,
+): Promise<ToolChoices> {
+  if (!TOOL_FRONTENDS.includes(input.frontend)) return { tailwind: false, storybook: false };
+  const choose = async (flag: boolean | undefined, question: string): Promise<boolean> =>
+    flag ?? (input.interactive ? parseYesNo(await ask(question)) : false);
+  const tailwind = await choose(input.tailwind, 'Add Tailwind CSS v4? (y/N): ');
+  const storybook = await choose(input.storybook, 'Add Storybook? (y/N): ');
+  return { tailwind, storybook };
+}
+
+/** `--tailwind` or `--storybook` with a frontend neither tool takes is refused rather than
+ * dropped without a word. Undefined when there is nothing to refuse (no such flag, an app
+ * frontend, or the frontend still to be asked). */
+export function toolFlagConflict(frontend: CliFrontend | undefined, tailwind: boolean | undefined, storybook: boolean | undefined): string | undefined {
+  if (frontend === undefined || TOOL_FRONTENDS.includes(frontend)) return undefined;
+  const flag = tailwind === true ? '--tailwind' : storybook === true ? '--storybook' : undefined;
+  if (flag === undefined) return undefined;
+  return `${flag} needs a React (Vite) or Next.js frontend, and --frontend=${frontend} creates none: drop ${flag}.`;
+}

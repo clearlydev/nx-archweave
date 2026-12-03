@@ -8,6 +8,8 @@ import { runAddAgentRules } from '../add-agent-rules/generator.ts';
 import { runAddGithubTemplates } from '../add-github-templates/generator.ts';
 import { recordedReview, runAddReview } from '../add-review/generator.ts';
 import { runAddBackend } from '../add-backend/generator.ts';
+import { runAddTailwind } from '../add-tailwind/generator.ts';
+import { runAddStorybook } from '../add-storybook/generator.ts';
 import type { InitGeneratorSchema } from './schema.d.ts';
 import { leftForYou } from './left-for-you.ts';
 import { applyLintInputs } from './lint-inputs.ts';
@@ -20,6 +22,7 @@ import { messageOnlyError } from '../shared/message-only-error.ts';
 import {
   readToolkitConfigFile,
   recordedFrontends,
+  recordedToolProjects,
   recordedChoice,
   RECORDED_BACKENDS,
   RECORDED_FRONTENDS,
@@ -295,6 +298,39 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
     sections.push({ id: 'backend', enabled: true, report: { kind: 'backend', report } });
   } else {
     sections.push({ id: 'backend', enabled: false, report: null });
+  }
+
+  // Tailwind, then Storybook (so add-storybook finds the app's Tailwind record and puts its
+  // stylesheet into the preview). Each runs, when asked, for every app this run sets up (the one
+  // it finds when no --project names any); without the flag, for the projects the generator
+  // recorded, so a bare rerun keeps them set up; false skips it and removes nothing. Not asked
+  // for: no section, so the report reads as before. The generators record each project.
+  const toolTargets = (option: boolean | undefined, key: 'tailwind' | 'storybook'): (string | undefined)[] | null => {
+    if (option === false) return null;
+    if (option === true) return projects.length > 0 ? projects : [undefined];
+    const recordedProjects = recordedToolProjects(recorded, key);
+    return recordedProjects.length > 0 ? recordedProjects : null;
+  };
+  const tailwindTargets = toolTargets(options.tailwind, 'tailwind');
+  if (tailwindTargets !== null && frontend === 'none') {
+    sections.push({ id: 'tailwind', enabled: false, report: null, skippedBecause: 'backend-only workspace — no app for Tailwind' });
+  } else if (tailwindTargets !== null) {
+    for (const project of tailwindTargets) {
+      const report = runAddTailwind(tree, { dryRun, ...(project === undefined ? {} : { project }) });
+      sections.push({ id: 'tailwind', enabled: true, report: { kind: 'tailwind', report } });
+    }
+  }
+  // add-storybook never gets --tailwind (Tailwind in a library's Storybook) or --example: the
+  // app's Storybook loads the app's Tailwind through tailwind.projects. Without Nx's Storybook
+  // setup, add-storybook writes nothing and its report lists the setup steps.
+  const storybookTargets = toolTargets(options.storybook, 'storybook');
+  if (storybookTargets !== null && frontend === 'none') {
+    sections.push({ id: 'storybook', enabled: false, report: null, skippedBecause: 'backend-only workspace — no app for Storybook' });
+  } else if (storybookTargets !== null) {
+    for (const project of storybookTargets) {
+      const report = runAddStorybook(tree, { dryRun, applyEslint: options.applyEslint ?? false, ...(project === undefined ? {} : { project }) });
+      sections.push({ id: 'storybook', enabled: true, report: { kind: 'storybook', report } });
+    }
   }
 
   if (config.review.enabled) {

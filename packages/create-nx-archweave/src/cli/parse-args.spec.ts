@@ -77,6 +77,32 @@ describe('parseCliArgs', () => {
     expect(outcome).toEqual({ kind: 'ok', args: expect.objectContaining({ review: expected }) });
   });
 
+  it.each([
+    ['--tailwind', 'tailwind', true],
+    ['--tailwind=true', 'tailwind', true],
+    ['--no-tailwind', 'tailwind', false],
+    ['--tailwind=false', 'tailwind', false],
+    ['--storybook', 'storybook', true],
+    ['--storybook=true', 'storybook', true],
+    ['--no-storybook', 'storybook', false],
+    ['--storybook=false', 'storybook', false],
+  ])('parses %s as %s=%s', (flag, key, expected) => {
+    const outcome = parseCliArgs(['my-app', flag]);
+    expect(outcome).toEqual({ kind: 'ok', args: expect.objectContaining({ [key]: expected }) });
+  });
+
+  it('leaves tailwind and storybook undefined when not passed, and takes them alongside --review', () => {
+    expect(parseCliArgs(['my-app'])).toEqual({ kind: 'ok', args: expect.objectContaining({ tailwind: undefined, storybook: undefined }) });
+    expect(parseCliArgs(['my-app', '--no-review', '--tailwind', '--no-storybook'])).toEqual({
+      kind: 'ok',
+      args: expect.objectContaining({ review: false, tailwind: true, storybook: false }),
+    });
+  });
+
+  it.each(['tailwind', 'storybook'])('rejects an invalid --%s value', (flag) => {
+    expect(parseCliArgs(['my-app', `--${flag}=maybe`])).toEqual({ kind: 'error', message: `Invalid --${flag} value "maybe". Expected "true" or "false".` });
+  });
+
   it('parses the separated two-token form of string flags', () => {
     const outcome = parseCliArgs(['my-app', '--plugin-source', './local-plugin.tgz', '--preset', 'solo']);
     expect(outcome).toEqual({

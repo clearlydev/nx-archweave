@@ -20,9 +20,13 @@ describe('renderUsage', () => {
     expect(usage).not.toContain('asked if omitted, for hosts installed here');
     expect(usage).toContain('--help');
     expect(usage).toContain('--version');
-    expect(usage).toContain(
-      'doctor, init, add-integration, add-review, add-backend, add-agent-rules, add-github-templates, add-fsd-lite, page, widget, feature, entity, shared, install-integration, record-integration, allow-builds',
-    );
+    expect(usage).toContain('--tailwind, --no-tailwind          Add Tailwind CSS v4 to the app (React + Vite or Next.js; asked y/N if omitted; without a terminal: off)');
+    expect(usage).toContain('--storybook, --no-storybook        Add Storybook to the app, with an example story (React + Vite or Next.js; asked y/N if omitted; without a terminal: off)');
+  });
+
+  it("lists the plugin's generators as generators.json does, in its order", () => {
+    const manifest = JSON.parse(readFileSync(join(__dirname, '../../nx-plugin/generators.json'), 'utf-8')) as { generators: Record<string, unknown> };
+    expect(renderUsage()).toContain(`  ${Object.keys(manifest.generators).join(', ')}`);
   });
 });
 
