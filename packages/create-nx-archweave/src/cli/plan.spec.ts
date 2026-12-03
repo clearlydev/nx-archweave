@@ -844,3 +844,89 @@ describe('buildPlan — backend-only (frontend none)', () => {
     expect(init.args).toEqual(expect.arrayContaining(['--frontend=none', `--backend=${backend}`, '--applyEslint=true']));
   });
 });
+
+describe('buildPlan — Tailwind and Storybook', () => {
+  const ctx = (apps: string[], files: Record<string, string> = {}): StepContext => ({
+    workspacePath: '/w',
+    readFile: (rel) => files[rel],
+    listDir: (rel) => (rel === 'apps' ? apps : []),
+  });
+  const ids = (input: Partial<CreatePlanInput>) => buildPlan({ ...baseInput, ...input }).steps.map((step) => step.id);
+  const finalized = (input: Partial<CreatePlanInput>, id: string, context: StepContext): string[] | { error: string } | { skip: string } | undefined =>
+    stepById(buildPlan({ ...baseInput, ...input }), id).finalizeArgs?.(context);
+
+  it('neither: the steps are the same as before', () => {
+    expect(ids({ tailwind: false, storybook: false })).toEqual(ids({}));
+    expect(ids({})).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'settle-build-approvals']);
+  });
+
+  it('--tailwind goes to init as --tailwind=true, then the dependencies it added are installed before pnpm settles', () => {
+    const plan = buildPlan({ ...baseInput, tailwind: true });
+    expect(stepById(plan, 'run-init').args).toContain('--tailwind=true');
+    expect(plan.steps.map((step) => step.id)).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'install-tool-dependencies', 'settle-build-approvals']);
+    // add-tailwind and add-storybook leave package.json ahead of the lockfile, and pnpm freezes it under CI=true
+    expect(stepById(plan, 'install-tool-dependencies')).toMatchObject({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: 'my-app' });
+    expect(stepById(buildPlan(baseInput), 'run-init').args.some((arg) => arg.startsWith('--tailwind'))).toBe(false);
+  });
+
+  it('--storybook: after init, Nx adds and configures Storybook, add-storybook finishes it, then the install; settle stays last', () => {
+    expect(ids({ storybook: true })).toEqual([
+      'create-workspace',
+      'add-react-plugin',
+      'create-web-app',
+      'install-plugin',
+      'run-init',
+      'add-storybook-plugin',
+      'configure-storybook',
+      'run-add-storybook',
+      'install-tool-dependencies',
+      'settle-build-approvals',
+    ]);
+    const plan = buildPlan({ ...baseInput, storybook: true });
+    expect(stepById(plan, 'add-storybook-plugin')).toMatchObject({ command: 'pnpm', args: ['nx', 'add', '@nx/storybook'], cwd: 'my-app' });
+    // init can't run Nx's Storybook setup, so it is never asked to set up Storybook
+    expect(stepById(plan, 'run-init').args.some((arg) => arg.startsWith('--storybook'))).toBe(false);
+  });
+
+  it.each([
+    ['react-vite', '@storybook/react-vite'],
+    ['next', '@storybook/nextjs'],
+  ] as const)('%s: Nx configures the app by its project name with %s, asking nothing', (frontend, uiFramework) => {
+    expect(finalized({ frontend, storybook: true }, 'configure-storybook', ctx(['web'], { 'apps/web/package.json': JSON.stringify({ name: '@my-app/web' }) }))).toEqual([
+      'nx',
+      'g',
+      '@nx/storybook:configuration',
+      '@my-app/web',
+      `--uiFramework=${uiFramework}`,
+      '--no-interactive',
+    ]);
+  });
+
+  it('add-storybook gets the app, --example and --applyEslint — never --tailwind, even with --tailwind', () => {
+    const args = finalized({ tailwind: true, storybook: true, backend: 'express' }, 'run-add-storybook', ctx(['api', 'web'], { 'apps/web/project.json': JSON.stringify({ name: '@my-app/web' }) }));
+    expect(args).toEqual(['nx', 'g', '@clearlydev/nx-archweave:add-storybook', '--project=@my-app/web', '--example', '--applyEslint']);
+    expect(stepById(buildPlan({ ...baseInput, tailwind: true, storybook: true }), 'run-add-storybook').args.some((arg) => arg.startsWith('--tailwind'))).toBe(false);
+  });
+
+  it('no single frontend app under apps/: the Storybook steps stop with an error', () => {
+    expect(finalized({ storybook: true }, 'configure-storybook', ctx([]))).toEqual({ error: expect.stringContaining('no frontend app directory found under apps/') });
+    expect(finalized({ storybook: true }, 'run-add-storybook', ctx(['web', 'admin']))).toEqual({ error: expect.stringContaining('multiple app directories found under apps/ (web, admin)') });
+  });
+
+  it.each([
+    ['npm', ['exec', 'nx', '--', 'add', '@nx/storybook'], ['install']],
+    ['yarn', ['nx', 'add', '@nx/storybook'], ['install']],
+    ['bun', ['nx', 'add', '@nx/storybook'], ['install']],
+  ] as const)('%s runs nx and the install its own way, and keeps its last step last', (packageManager, addArgs, installArgs) => {
+    const plan = buildPlan({ ...baseInput, packageManager, storybook: true, tailwind: true });
+    expect(stepById(plan, 'add-storybook-plugin')).toMatchObject({ command: packageManager, args: addArgs });
+    expect(stepById(plan, 'install-tool-dependencies')).toMatchObject({ command: packageManager, args: installArgs });
+    const order = plan.steps.map((step) => step.id);
+    expect(order.indexOf('install-tool-dependencies')).toBe(order.indexOf('run-add-storybook') + 1);
+    if (packageManager === 'bun') expect(order[order.length - 1]).toBe('list-blocked-scripts');
+  });
+
+  it('a backend-only workspace gets neither, even if asked', () => {
+    expect(ids({ frontend: 'none', backend: 'express', tailwind: true, storybook: true })).toEqual(ids({ frontend: 'none', backend: 'express' }));
+  });
+});

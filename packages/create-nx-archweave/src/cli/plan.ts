@@ -25,6 +25,10 @@ export interface CreatePlanInput {
   review?: boolean;
   /** Picked or passed review provider; omitted → init's own default (the first AI host's). */
   reviewProvider?: CliReviewProvider;
+  /** Tailwind CSS v4 for the app: init runs add-tailwind (`--tailwind=true`). */
+  tailwind?: boolean;
+  /** Storybook for the app: Nx's own setup after init, then add-storybook. */
+  storybook?: boolean;
   /** Overrides the plugin package/version installed in step 2 — local dev / E2E use this
    * to point at a tarball or local path instead of the published package. */
   pluginSource?: string;
@@ -47,6 +51,10 @@ export interface PlanStep {
     | 'install-backend-plugin'
     | 'create-api-app'
     | 'run-init'
+    | 'add-storybook-plugin'
+    | 'configure-storybook'
+    | 'run-add-storybook'
+    | 'install-tool-dependencies'
     | 'settle-build-approvals'
     | 'list-blocked-scripts'
     | 'install-ai-plugin';
@@ -270,6 +278,12 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
   if (input.reviewProvider !== undefined && input.review !== false) {
     initArgs.push(`--reviewProvider=${input.reviewProvider}`);
   }
+  // Only for an app frontend. Storybook is never passed: Nx's own setup has to run first, which
+  // init doesn't do, so create runs it after init (storybookSteps).
+  const hasApp = input.frontend !== 'none';
+  const tailwind = hasApp && input.tailwind === true;
+  const storybook = hasApp && input.storybook === true;
+  if (tailwind) initArgs.push('--tailwind=true');
   // Decision (i): the CLI just created this workspace, so init writes the ESLint rules for
   // real instead of printing snippets — the scope constraints (backend axis) and the FSD
   // layer rule alike.
@@ -330,6 +344,8 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
       cwd: input.name,
       failureHint: "init's report above says what it could not do. Fix that, then run the steps below (init's files so far are kept).",
     },
+    ...(storybook && input.frontend !== 'none' ? storybookSteps(input.frontend, input.name, pm) : []),
+    ...(tailwind || storybook ? [installToolDependenciesStep(input.name, pm)] : []),
     ...(pm === 'pnpm' ? [settleBuildApprovalsStep(input.name)] : []),
     ...(pm === 'bun' ? [listBlockedScriptsStep(input.name)] : []),
     ...(input.plugins ?? []).map((plugin) => installPluginStep(plugin, input.name, pm)),
@@ -573,28 +589,89 @@ function backendSteps(
         const all = ctx.listDir('apps');
         if (all.length === 0) return { error: standaloneError };
         if (all.includes('api')) return { error: apiExistsError };
-        const apps = all.filter((name) => name !== 'api' && name !== 'e2e' && !name.endsWith('-e2e'));
-        if (apps.length === 0) return { error: 'no frontend app directory found under apps/ in the created workspace' };
-        if (apps.length > 1) return { error: `multiple app directories found under apps/ (${apps.join(', ')}) — cannot pick --frontendProject` };
-        // Nx registers SCOPED project names (@org/web) while the
-        // directory stays apps/web — --frontendProject needs the project name
-        // (E2E-CI finding: the directory name made nx fail with "Cannot find
-        // configuration"). project.json name, then package.json name, then dir.
-        const frontendProject = ((): string => {
-          for (const file of [`apps/${apps[0]}/project.json`, `apps/${apps[0]}/package.json`]) {
-            const raw = ctx.readFile(file);
-            if (raw === undefined) continue;
-            try {
-              const name = (JSON.parse(raw) as { name?: unknown }).name;
-              if (typeof name === 'string' && name.length > 0) return name;
-            } catch {
-              // unreadable — fall through
-            }
-          }
-          return apps[0];
-        })();
-        return [...nxArgs(pm), 'g', `@nx/${backend}:application`, 'apps/api', `--frontendProject=${frontendProject}`, ...API_APP_OPTIONS];
+        const frontend = frontendProjectOf(ctx, '--frontendProject');
+        if ('error' in frontend) return frontend;
+        return [...nxArgs(pm), 'g', `@nx/${backend}:application`, 'apps/api', `--frontendProject=${frontend.project}`, ...API_APP_OPTIONS];
       },
     },
   ];
+}
+
+/** The created workspace's one frontend app under apps/ (the api and e2e projects aside), by its
+ * Nx project name: Nx registers SCOPED names (@org/web) while the directory stays apps/web, and
+ * generators need the name (E2E-CI finding: the directory name made nx fail with "Cannot find
+ * configuration"). project.json name, then package.json name, then the directory. `option` names
+ * what the name is for, in the error when there isn't exactly one app. */
+function frontendProjectOf(ctx: StepContext, option: string): { project: string } | { error: string } {
+  const apps = ctx.listDir('apps').filter((name) => name !== 'api' && name !== 'e2e' && !name.endsWith('-e2e'));
+  if (apps.length === 0) return { error: 'no frontend app directory found under apps/ in the created workspace' };
+  if (apps.length > 1) return { error: `multiple app directories found under apps/ (${apps.join(', ')}) — cannot pick ${option}` };
+  for (const file of [`apps/${apps[0]}/project.json`, `apps/${apps[0]}/package.json`]) {
+    const raw = ctx.readFile(file);
+    if (raw === undefined) continue;
+    try {
+      const name = (JSON.parse(raw) as { name?: unknown }).name;
+      if (typeof name === 'string' && name.length > 0) return { project: name };
+    } catch {
+      // unreadable — fall through
+    }
+  }
+  return { project: apps[0] };
+}
+
+/** Storybook for the app, after init: Nx's own plugin and configuration (every option it would
+ * ask about passed, the rest at Nx's defaults), then add-storybook with the example story and the
+ * ESLint lines, which create always writes. add-storybook never gets --tailwind: that flag means
+ * Tailwind in a library's Storybook, while the app's Storybook loads the app's Tailwind through
+ * the tailwind.projects record init's add-tailwind wrote. */
+function storybookSteps(frontend: 'react-vite' | 'next', workspaceName: string, pm: CliPackageManager): PlanStep[] {
+  const uiFramework = frontend === 'next' ? '@storybook/nextjs' : '@storybook/react-vite';
+  const configure = (project: string): string[] => [...nxArgs(pm), 'g', '@nx/storybook:configuration', project, `--uiFramework=${uiFramework}`, '--no-interactive'];
+  const addStorybook = (project: string): string[] => [...nxArgs(pm), 'g', '@clearlydev/nx-archweave:add-storybook', `--project=${project}`, '--example', '--applyEslint'];
+  return [
+    {
+      id: 'add-storybook-plugin',
+      description: 'Add @nx/storybook with nx add (at the workspace nx version)',
+      command: pm,
+      args: [...nxArgs(pm), 'add', '@nx/storybook'],
+      cwd: workspaceName,
+    },
+    {
+      id: 'configure-storybook',
+      description: `Set up Storybook for the app with the official @nx/storybook generator (${uiFramework})`,
+      command: pm,
+      args: configure('<app>'),
+      cwd: workspaceName,
+      finalizeArgs: (ctx) => {
+        const app = frontendProjectOf(ctx, 'the app to set Storybook up for');
+        return 'error' in app ? app : configure(app.project);
+      },
+    },
+    {
+      id: 'run-add-storybook',
+      description: 'Finish Storybook for FSD with add-storybook (stories, ESLint, an example story)',
+      command: pm,
+      args: addStorybook('<app>'),
+      cwd: workspaceName,
+      finalizeArgs: (ctx) => {
+        const app = frontendProjectOf(ctx, 'the app to finish Storybook for');
+        return 'error' in app ? app : addStorybook(app.project);
+      },
+    },
+  ];
+}
+
+/** add-tailwind and add-storybook add their dependencies to package.json without installing
+ * them (Nx's Storybook setup installs its own), so one install follows both. The lockfile is then
+ * behind package.json: pnpm freezes it under CI=true, so pnpm's install unfreezes it, as Nx's own
+ * installs do (measured: ERR_PNPM_OUTDATED_LOCKFILE without it; npm, yarn classic and bun install
+ * as is, yarn berry under YARN_PLAN_ENV). */
+function installToolDependenciesStep(workspaceName: string, pm: CliPackageManager): PlanStep {
+  return {
+    id: 'install-tool-dependencies',
+    description: 'Install the dependencies add-tailwind and add-storybook added',
+    command: pm,
+    args: pm === 'pnpm' ? ['install', '--no-frozen-lockfile'] : ['install'],
+    cwd: workspaceName,
+  };
 }
