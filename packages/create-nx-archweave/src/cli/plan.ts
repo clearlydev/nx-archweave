@@ -54,7 +54,8 @@ export interface PlanStep {
     | 'add-storybook-plugin'
     | 'configure-storybook'
     | 'run-add-storybook'
-    | 'install-tool-dependencies'
+    | 'install-tailwind-dependencies'
+    | 'install-storybook-dependencies'
     | 'settle-build-approvals'
     | 'list-blocked-scripts'
     | 'install-ai-plugin';
@@ -344,8 +345,12 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
       cwd: input.name,
       failureHint: "init's report above says what it could not do. Fix that, then run the steps below (init's files so far are kept).",
     },
+    // Each generator's dependencies are installed right after it: the next `pnpm nx` would
+    // otherwise install them itself (pnpm 11 verifies dependencies before running), frozen
+    // under CI=true.
+    ...(tailwind ? [installDependenciesStep('install-tailwind-dependencies', 'add-tailwind', input.name, pm)] : []),
     ...(storybook && input.frontend !== 'none' ? storybookSteps(input.frontend, input.name, pm) : []),
-    ...(tailwind || storybook ? [installToolDependenciesStep(input.name, pm)] : []),
+    ...(storybook ? [installDependenciesStep('install-storybook-dependencies', 'add-storybook', input.name, pm)] : []),
     ...(pm === 'pnpm' ? [settleBuildApprovalsStep(input.name)] : []),
     ...(pm === 'bun' ? [listBlockedScriptsStep(input.name)] : []),
     ...(input.plugins ?? []).map((plugin) => installPluginStep(plugin, input.name, pm)),
@@ -661,15 +666,20 @@ function storybookSteps(frontend: 'react-vite' | 'next', workspaceName: string, 
   ];
 }
 
-/** add-tailwind and add-storybook add their dependencies to package.json without installing
- * them (Nx's Storybook setup installs its own), so one install follows both. The lockfile is then
- * behind package.json: pnpm freezes it under CI=true, so pnpm's install unfreezes it, as Nx's own
- * installs do (measured: ERR_PNPM_OUTDATED_LOCKFILE without it; npm, yarn classic and bun install
- * as is, yarn berry under YARN_PLAN_ENV). */
-function installToolDependenciesStep(workspaceName: string, pm: CliPackageManager): PlanStep {
+/** add-tailwind (through init) and add-storybook add their dependencies to package.json without
+ * installing them (Nx's Storybook setup installs its own), so an install follows each. The
+ * lockfile is then behind package.json: pnpm freezes it under CI=true, so pnpm's install
+ * unfreezes it, as Nx's own installs do (measured: ERR_PNPM_OUTDATED_LOCKFILE without it; npm,
+ * yarn classic and bun install as is, yarn berry under YARN_PLAN_ENV). */
+function installDependenciesStep(
+  id: 'install-tailwind-dependencies' | 'install-storybook-dependencies',
+  generator: 'add-tailwind' | 'add-storybook',
+  workspaceName: string,
+  pm: CliPackageManager,
+): PlanStep {
   return {
-    id: 'install-tool-dependencies',
-    description: 'Install the dependencies add-tailwind and add-storybook added',
+    id,
+    description: `Install the dependencies ${generator} added`,
     command: pm,
     args: pm === 'pnpm' ? ['install', '--no-frozen-lockfile'] : ['install'],
     cwd: workspaceName,

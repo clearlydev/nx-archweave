@@ -863,9 +863,9 @@ describe('buildPlan — Tailwind and Storybook', () => {
   it('--tailwind goes to init as --tailwind=true, then the dependencies it added are installed before pnpm settles', () => {
     const plan = buildPlan({ ...baseInput, tailwind: true });
     expect(stepById(plan, 'run-init').args).toContain('--tailwind=true');
-    expect(plan.steps.map((step) => step.id)).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'install-tool-dependencies', 'settle-build-approvals']);
-    // add-tailwind and add-storybook leave package.json ahead of the lockfile, and pnpm freezes it under CI=true
-    expect(stepById(plan, 'install-tool-dependencies')).toMatchObject({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: 'my-app' });
+    expect(plan.steps.map((step) => step.id)).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'install-tailwind-dependencies', 'settle-build-approvals']);
+    // add-tailwind leaves package.json ahead of the lockfile, and pnpm freezes it under CI=true
+    expect(stepById(plan, 'install-tailwind-dependencies')).toMatchObject({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: 'my-app' });
     expect(stepById(buildPlan(baseInput), 'run-init').args.some((arg) => arg.startsWith('--tailwind'))).toBe(false);
   });
 
@@ -879,10 +879,11 @@ describe('buildPlan — Tailwind and Storybook', () => {
       'add-storybook-plugin',
       'configure-storybook',
       'run-add-storybook',
-      'install-tool-dependencies',
+      'install-storybook-dependencies',
       'settle-build-approvals',
     ]);
     const plan = buildPlan({ ...baseInput, storybook: true });
+    expect(stepById(plan, 'install-storybook-dependencies')).toMatchObject({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: 'my-app' });
     expect(stepById(plan, 'add-storybook-plugin')).toMatchObject({ command: 'pnpm', args: ['nx', 'add', '@nx/storybook'], cwd: 'my-app' });
     // init can't run Nx's Storybook setup, so it is never asked to set up Storybook
     expect(stepById(plan, 'run-init').args.some((arg) => arg.startsWith('--storybook'))).toBe(false);
@@ -913,6 +914,22 @@ describe('buildPlan — Tailwind and Storybook', () => {
     expect(finalized({ storybook: true }, 'run-add-storybook', ctx(['web', 'admin']))).toEqual({ error: expect.stringContaining('multiple app directories found under apps/ (web, admin)') });
   });
 
+  it('--tailwind --storybook: what init added is installed before the next nx command (pnpm would install it itself, frozen under CI=true), and what add-storybook added after it', () => {
+    expect(ids({ tailwind: true, storybook: true })).toEqual([
+      'create-workspace',
+      'add-react-plugin',
+      'create-web-app',
+      'install-plugin',
+      'run-init',
+      'install-tailwind-dependencies',
+      'add-storybook-plugin',
+      'configure-storybook',
+      'run-add-storybook',
+      'install-storybook-dependencies',
+      'settle-build-approvals',
+    ]);
+  });
+
   it.each([
     ['npm', ['exec', 'nx', '--', 'add', '@nx/storybook'], ['install']],
     ['yarn', ['nx', 'add', '@nx/storybook'], ['install']],
@@ -920,9 +937,10 @@ describe('buildPlan — Tailwind and Storybook', () => {
   ] as const)('%s runs nx and the install its own way, and keeps its last step last', (packageManager, addArgs, installArgs) => {
     const plan = buildPlan({ ...baseInput, packageManager, storybook: true, tailwind: true });
     expect(stepById(plan, 'add-storybook-plugin')).toMatchObject({ command: packageManager, args: addArgs });
-    expect(stepById(plan, 'install-tool-dependencies')).toMatchObject({ command: packageManager, args: installArgs });
+    for (const id of ['install-tailwind-dependencies', 'install-storybook-dependencies']) expect(stepById(plan, id)).toMatchObject({ command: packageManager, args: installArgs });
     const order = plan.steps.map((step) => step.id);
-    expect(order.indexOf('install-tool-dependencies')).toBe(order.indexOf('run-add-storybook') + 1);
+    expect(order.indexOf('install-tailwind-dependencies')).toBe(order.indexOf('run-init') + 1);
+    expect(order.indexOf('install-storybook-dependencies')).toBe(order.indexOf('run-add-storybook') + 1);
     if (packageManager === 'bun') expect(order[order.length - 1]).toBe('list-blocked-scripts');
   });
 
