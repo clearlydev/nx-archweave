@@ -181,6 +181,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 ```
 
 - For `--frontend=next`, step 1 is `--preset=next --appName=web --e2eTestRunner=none`, which already holds the app, so steps 2 and 3 don't run.
+- `--tailwind` adds `--tailwind=true` to step 5: `init` runs `add-tailwind`.
+- `--storybook` adds three steps after `init`: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`.
+- With either one, an install follows (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): `add-tailwind` and `add-storybook` add dependencies to `package.json` without installing them.
 - pnpm adds a last step. It records the dependency build scripts pnpm skipped (see [pnpm 11](#pnpm-11)).
 - bun adds a last step too. It lists the install scripts bun blocked, with `bun pm untrusted`.
 
@@ -339,6 +342,8 @@ If you run `add-backend` by hand on such a workspace, you get the same result.
 | `--locale` | `ko` \| `en` |
 | `--review` / `--no-review` | — |
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor` (beta; not offered in the questions) |
+| `--tailwind` / `--no-tailwind` | — (React + Vite or Next.js) |
+| `--storybook` / `--no-storybook` | — (React + Vite or Next.js) |
 | `--plugin-source` | Package spec, path, or tarball |
 | `--allow-nested` | Create the workspace even inside a git repository or a folder with a `package.json`. Without it the CLI stops there and points you to `nx init` for an existing repository |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -387,6 +392,18 @@ AI review needs a provider API key and a repository secret, so it is off unless 
 - Enter picks the provider of the first AI tool you chose, for example Codex → GPT. Cursor maps to Claude: the `cursor` provider is picked only with `--review-provider=cursor`.
 - Without a terminal, the CLI uses that same default.
 - The CLI refuses this flag when review ends up off.
+
+#### `--tailwind` / `--no-tailwind`
+
+- Tailwind CSS v4 for the app: `init` runs `add-tailwind` (the Vite plugin or PostCSS config, the stylesheet, one `@source` for the libraries) and records the app in `toolkit.config.json`.
+- Only for `react-vite` and `next`. With `--frontend=none` the CLI refuses the flag.
+- If you pass neither flag, the CLI asks y/N, and Enter means no. Without a terminal it stays off.
+
+#### `--storybook` / `--no-storybook`
+
+- Storybook for the app. After `init`, the CLI runs Nx's own setup (`nx add @nx/storybook`, then `@nx/storybook:configuration` with `@storybook/react-vite` or `@storybook/nextjs`), then `add-storybook` with an example story in `shared/ui` and the ESLint lines, and installs what they added.
+- With `--tailwind` too, the Storybook preview imports the app's Tailwind stylesheet.
+- Only for `react-vite` and `next`, asked y/N like `--tailwind`.
 
 #### `--plugin-source`
 

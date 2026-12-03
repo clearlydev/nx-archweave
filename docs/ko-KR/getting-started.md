@@ -181,6 +181,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 ```
 
 - `--frontend=next`면 1단계가 `--preset=next --appName=web --e2eTestRunner=none`이 되고, 앱이 이미 들어 있어서 2·3단계는 실행하지 않아요.
+- `--tailwind`를 주면 5단계에 `--tailwind=true`가 붙어요. `init`이 `add-tailwind`를 실행해요.
+- `--storybook`을 주면 `init` 뒤에 세 단계가 붙어요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <앱> --uiFramework=@storybook/react-vite`(Next.js는 `@storybook/nextjs`) `--no-interactive`, `nx g @clearlydev/nx-archweave:add-storybook --project=<앱> --example --applyEslint`.
+- 둘 중 하나라도 주면 설치 단계가 하나 이어져요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). `add-tailwind`와 `add-storybook`은 `package.json`에 의존성을 더하기만 하고 설치하지 않거든요.
 - pnpm은 마지막 단계가 하나 더 붙어요. pnpm이 건너뛴 의존성 빌드 스크립트를 기록하는 단계예요([pnpm 11](#pnpm-11) 참고).
 - bun도 마지막 단계가 하나 더 붙어요. bun이 막은 설치 스크립트를 `bun pm untrusted`로 보여 주는 단계예요.
 
@@ -339,6 +342,8 @@ api에는 Nx 24.0 기준으로 기존 앱에 e2e 프로젝트를 추가하는 �
 | `--locale` | `ko` \| `en` |
 | `--review` / `--no-review` | — |
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor`(beta, 질문에는 없음) |
+| `--tailwind` / `--no-tailwind` | —(React + Vite 또는 Next.js) |
+| `--storybook` / `--no-storybook` | —(React + Vite 또는 Next.js) |
 | `--plugin-source` | 패키지 스펙·경로·tarball |
 | `--allow-nested` | git 저장소나 `package.json`이 있는 폴더 안에서도 워크스페이스를 만들어요. 없으면 CLI가 거기서 멈추고, 기존 저장소에는 `nx init`을 쓰라고 안내해요 |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -387,6 +392,18 @@ AI 리뷰는 프로바이더 API 키와 저장소 secret 등록이 필요해서,
 - 엔터를 누르면 첫 번째로 고른 AI 도구의 프로바이더를 써요(예: Codex → GPT). Cursor는 Claude로 이어져요. `cursor` 프로바이더는 `--review-provider=cursor`로만 골라요.
 - 터미널이 아니면 이 기본값을 써요.
 - 리뷰가 결국 꺼진 상태면 이 플래그를 거부해요.
+
+#### `--tailwind` / `--no-tailwind`
+
+- 앱에 Tailwind CSS v4를 붙여요. `init`이 `add-tailwind`를 실행하고(Vite 플러그인이나 PostCSS 설정, 스타일 파일, 라이브러리용 `@source` 한 줄) 그 앱을 `toolkit.config.json`에 기록해요.
+- `react-vite`와 `next`에서만 써요. `--frontend=none`이면 CLI가 이 플래그를 거부해요.
+- 두 플래그 모두 없으면 y/N으로 묻고, 엔터는 아니오예요. 터미널이 아니면 꺼진 채로 둬요.
+
+#### `--storybook` / `--no-storybook`
+
+- 앱에 Storybook을 붙여요. `init` 뒤에 Nx의 공식 설정(`nx add @nx/storybook`, 그다음 `@storybook/react-vite`나 `@storybook/nextjs`로 `@nx/storybook:configuration`)을 실행하고, `add-storybook`으로 `shared/ui`의 예시 스토리와 ESLint 줄을 넣은 뒤, 더해진 의존성을 설치해요.
+- `--tailwind`도 주면 Storybook preview가 앱의 Tailwind 스타일 파일을 import해요.
+- `react-vite`와 `next`에서만 쓰고, `--tailwind`처럼 y/N으로 물어요.
 
 #### `--plugin-source`
 
