@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseCliArgs } from './cli/parse-args.ts';
 import { checkInvocationDirectory, readExistingRepository, renderLocationRefusal } from './cli/location-check.ts';
-import { collectMissingInputs, reviewProviderConflict } from './cli/prompts.ts';
+import { collectMissingInputs, collectToolChoices, reviewProviderConflict, toolFlagConflict } from './cli/prompts.ts';
 import { resolvePresetAlias, SOLO_ALIAS_NOTE } from './cli/types.ts';
 import { buildPlan } from './cli/plan.ts';
 import { detectInstalledHosts } from './cli/host-probe.ts';
@@ -98,12 +98,19 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error(earlyConflict);
     return 1;
   }
+  // --tailwind / --storybook with --frontend=none fail before any question too.
+  const earlyToolConflict = toolFlagConflict(args.frontend, args.tailwind, args.storybook);
+  if (earlyToolConflict !== undefined) {
+    console.error(earlyToolConflict);
+    return 1;
+  }
   if (args.reviewProvider === 'cursor') console.error(CURSOR_PROVIDER_WARNING);
   const interactive = process.stdin.isTTY === true;
   // Probed only for the AI host question, which shows what is installed. A run with nothing to
   // ask probes nothing.
   const installedHosts = interactive && args.aiHosts === undefined ? await detectInstalledHosts(readHostVersion) : undefined;
   let inputs;
+  let tools;
   let pm;
   let plugins;
   try {
@@ -128,6 +135,13 @@ async function main(argv: readonly string[]): Promise<number> {
       console.error(conflict);
       return 1;
     }
+    // The frontend may have been answered none after --tailwind or --storybook was passed.
+    const toolConflict = toolFlagConflict(inputs.frontend, args.tailwind, args.storybook);
+    if (toolConflict !== undefined) {
+      console.error(toolConflict);
+      return 1;
+    }
+    tools = await collectToolChoices({ frontend: inputs.frontend, tailwind: args.tailwind, storybook: args.storybook, interactive }, ask);
     // Non-interactive runs take the launching manager instead of asking (CI and agents use
     // this path).
     pm = await choosePackageManager(
@@ -172,6 +186,8 @@ async function main(argv: readonly string[]): Promise<number> {
     plugins: plugins.plugins,
     review: inputs.review,
     ...(inputs.reviewProvider === undefined ? {} : { reviewProvider: inputs.reviewProvider }),
+    tailwind: tools.tailwind,
+    storybook: tools.storybook,
     pluginSource: args.pluginSource,
     packageManager: pm.packageManager,
   });
