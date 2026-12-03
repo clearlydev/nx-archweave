@@ -1,3 +1,16 @@
+## 0.7.0 (2026-12-03)
+
+### 🚀 Features
+
+- add the add-tailwind generator, and validate on Nx 24 only ([#69](https://github.com/clearlydev/nx-archweave/pull/69))
+- add the add-storybook generator for apps ([#70](https://github.com/clearlydev/nx-archweave/pull/70))
+- let add-storybook finish a library's Storybook ([#71](https://github.com/clearlydev/nx-archweave/pull/71))
+- add Tailwind and Storybook to create and init ([#73](https://github.com/clearlydev/nx-archweave/pull/73))
+
+### 🩹 Fixes
+
+- re-read a slice folder listed in the same clock tick as its last change ([#72](https://github.com/clearlydev/nx-archweave/pull/72))
+
 ## 0.6.1 (2026-12-02)
 
 ### 🩹 Fixes
