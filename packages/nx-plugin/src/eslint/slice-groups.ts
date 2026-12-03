@@ -16,16 +16,25 @@ export type DirectoryLister = (dir: string) => { name: string; directory: boolea
 
 interface Listing {
   mtimeMs: number;
+  /** When the listing was read. */
+  readAtMs: number;
   entries: { name: string; directory: boolean }[];
 }
+
+/** How close to a directory's mtime a listing has to be read for the mtime to prove nothing: a
+ * file clock that ticks coarsely (about 16 ms on Windows, 2 s on FAT) stamps a change made just
+ * after the read with the same mtime. */
+const SAME_TICK_MS = 2000;
 
 /** Directory listings, re-read whenever a directory's mtime moves. Only listings are cached,
  * never a verdict: a group's verdict depends on its children's listings, and adding
  * `features/mypage/order/index.ts` changes the mtime of `order/` alone. Kept for the life of
- * the process, so an editor's long-lived ESLint server sees changes without a restart. */
+ * the process, so an editor's long-lived ESLint server sees changes without a restart. A listing
+ * read within SAME_TICK_MS of the directory's last change is read again next time. */
 const listings = new Map<string, Listing>();
 
 function list(dir: string): Listing['entries'] | null {
+  const readAtMs = Date.now();
   let mtimeMs: number;
   try {
     mtimeMs = statSync(dir).mtimeMs;
@@ -34,10 +43,10 @@ function list(dir: string): Listing['entries'] | null {
     return null;
   }
   const cached = listings.get(dir);
-  if (cached !== undefined && cached.mtimeMs === mtimeMs) return cached.entries;
+  if (cached !== undefined && cached.mtimeMs === mtimeMs && cached.readAtMs - mtimeMs >= SAME_TICK_MS) return cached.entries;
   try {
     const entries = readdirSync(dir, { withFileTypes: true }).map((entry) => ({ name: entry.name, directory: entry.isDirectory() }));
-    listings.set(dir, { mtimeMs, entries });
+    listings.set(dir, { mtimeMs, readAtMs, entries });
     return entries;
   } catch {
     return null;
