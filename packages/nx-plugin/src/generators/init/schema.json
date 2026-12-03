@@ -75,6 +75,14 @@
       "type": "boolean",
       "description": "With review on, passed to add-review. false: no .github/dependabot.yml for the review workflow's pinned actions (an existing one is left alone), recorded as review.dependabot in toolkit.config.json. true clears that record. Omitted: the record, else true"
     },
+    "tailwind": {
+      "type": "boolean",
+      "description": "Run add-tailwind (Tailwind CSS v4) for the frontend app — every app --project names. Omitted: the apps toolkit.config.json's tailwind.projects records (a rerun keeps them set up); false skips it and removes nothing. Never passed to add-storybook."
+    },
+    "storybook": {
+      "type": "boolean",
+      "description": "Run add-storybook for the frontend app — every app --project names — once Nx's Storybook setup has run on it (without it, the report lists Nx's setup steps). Omitted: the projects toolkit.config.json's storybook.projects records; false skips it and removes nothing. add-storybook gets --applyEslint when init does, never --tailwind or --example."
+    },
     "dryRun": {
       "type": "boolean",
       "default": false,

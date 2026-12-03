@@ -11,6 +11,10 @@ export interface InitGeneratorSchema {
   githubTemplates?: boolean;
   review?: boolean;
   dependabot?: boolean;
+  /** Run add-tailwind for the frontend app(s); omitted: the apps tailwind.projects records. */
+  tailwind?: boolean;
+  /** Run add-storybook for the frontend app(s); omitted: the projects storybook.projects records. */
+  storybook?: boolean;
   dryRun?: boolean;
   allowDirty?: boolean;
   /** Internal: the dirty tree is the caller's own doing, so the report omits the earlier-changes note. Never affects the refusal. */
