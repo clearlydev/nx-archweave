@@ -54,6 +54,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { failureKind } from './e2e-failure-kind.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,19 +125,10 @@ if (frontend === 'none' && backend === 'none') {
 const MAX_BUFFER = 64 * 1024 * 1024;
 const stepLog = createStepLog();
 const steps = stepLog.names;
-// Plan steps whose commands belong to the upstream ecosystem, not to us: create-nx-workspace and
-// Nx's generators and plugins. install-tool-dependencies is ours: the CLI picks its arguments.
-const UPSTREAM_PLAN_STEPS = ['create-workspace', 'add-react-plugin', 'create-web-app', 'install-backend-plugin', 'create-api-app', 'add-storybook-plugin', 'configure-storybook'];
-function fail(step, detail, output, kind = 'ours') {
-  // 'create workspace' CLI failures are classified by WHICH plan step stopped.
-  // Anything before the plan print is ours: the tarball or bin not starting, a
-  // question asked without a terminal, the wrong package manager picked from the
-  // launcher or a compatibility stop — exactly what this launch guards.
-  if (step === 'create workspace' && output && output.includes('create-nx-archweave will run')) {
-    const stopped = /stopped: step "([^"]+)"/.exec(output);
-    if (!stopped || UPSTREAM_PLAN_STEPS.includes(stopped[1])) kind = 'upstream';
-  }
-  if (step === 'workspace install') kind = 'upstream'; // the workspace's own dep tree
+function fail(step, detail, output, givenKind = 'ours') {
+  // whose failure it is: e2e-failure-kind.mjs (by the plan step that stopped, and an outdated
+  // lockfile is always ours)
+  const kind = failureKind(step, output ?? '', givenKind);
   console.error(`\ne2e-create FAILED at: ${step} (${kind === 'upstream' ? 'upstream: create-nx-workspace, Nx generators or the workspace install' : 'ours'})`);
   if (detail) console.error(`  ${detail}`);
   if (output) console.error(`\n--- captured output (tail) ---\n${output.slice(-4000)}`);
@@ -252,6 +244,10 @@ for (const marker of [
   if (!createOutput.includes(marker)) fail('create output markers', `missing "${marker}"`, createOutput);
 }
 stepLog.record('create output markers');
+// init's best-effort validation inside create (its `nx graph` runs before create's later installs):
+// logged so a run shows it even when create succeeds, which prints nothing of create's output here
+const initGraph = /^\s*nx graph: .*$/m.exec(createOutput);
+console.log(`create init validation: ${initGraph === null ? 'no nx graph line' : initGraph[0].trim()}`);
 
 const demoDir = join(work, demo);
 console.log(`workspace eslint: ${workspaceEslintVersion(demoDir)}`);
