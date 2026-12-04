@@ -29,7 +29,10 @@
 // the product promises:
 //   1. the CLI takes the launching package manager, exits 0, and the
 //      add-backend report shows the deny-rule wiring
-//   2. libs/shared-types is registered (pnpm-workspace.yaml / workspaces field)
+//   2. libs/shared-types is registered (pnpm-workspace.yaml / workspaces field), and with a
+//      workspace link the frontend app and the api declare it (`workspace:*`, `*` on npm and
+//      yarn 1); a value and a type imported from it build, typecheck and test (Next.js: a type
+//      only), and a frontend import of a scope:backend library fails lint
 //   3. the generated workspace installs, `nx run-many -t build,lint` is green, then `-t typecheck,test`
 //      (bun × next skips the web app's test, a known Nx issue)
 //   4. `doctor --json --quiet` reports safe or manual-review-required (safe only with --review)
@@ -56,6 +59,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
+import { checkBoundaryViolation, checkSharedTypesDependency, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
@@ -229,7 +233,7 @@ for (const marker of [
   // the version proves which yarn ran (a yarn-1 runner would pass a bare "yarn" check)
   pm === 'yarn' ? `Package manager: yarn ${yarnMajor}.` : `Package manager: ${pm}`,
   pm === 'yarn' && (!yarnBerry || yarnOnWindows) ? '(--package-manager)' : '(the package manager that ran this command)',
-  ...(withBackend ? ['## add-backend', 'cross-side deny rules written'] : []),
+  ...(withBackend ? ['## add-backend', 'cross-side deny rules written', 'Install the dependencies add-backend added'] : []),
   // bun: the last step ran (its note, printed only after it succeeded) and names the way back
   ...(pm === 'bun' ? ['the list above (bun pm untrusted)', 'bun pm trust <package>'] : []),
   // create's own Tailwind and Storybook: init's add-tailwind section, then add-storybook's report
@@ -248,6 +252,10 @@ stepLog.record('create output markers');
 // logged so a run shows it even when create succeeds, which prints nothing of create's output here
 const initGraph = /^\s*nx graph: .*$/m.exec(createOutput);
 console.log(`create init validation: ${initGraph === null ? 'no nx graph line' : initGraph[0].trim()}`);
+// An install that left the lockfile behind shows up in a later step's output even when that step
+// exits 0 (pnpm's dependency check before `pnpm nx`): logged so a run can be read for it.
+const lockfileErrors = ['ERR_PNPM_OUTDATED_LOCKFILE', 'YN0028'].filter((code) => createOutput.includes(code));
+console.log(`create lockfile errors: ${lockfileErrors.length === 0 ? 'none' : lockfileErrors.join(', ')}`);
 
 const demoDir = join(work, demo);
 console.log(`workspace eslint: ${workspaceEslintVersion(demoDir)}`);
@@ -264,9 +272,13 @@ if (withBackend) {
 }
 
 // 4. workspace registration is real on disk (only the backend flow registers shared-types)
+// an integrated layout (Nx's nest preset): libs resolve through tsconfig paths, not packages
+const integratedLayout = withBackend && /libs\/shared-types\/src\/index\.ts/.test(readFileSync(join(demoDir, 'tsconfig.base.json'), 'utf-8'));
+const yarnClassic = pm === 'yarn' && !/^__metadata:/m.test(readFileSync(join(demoDir, 'yarn.lock'), 'utf-8'));
+const workspaceSpec = workspaceDependencySpec(pm, yarnClassic);
 if (!withBackend) {
   // nothing registered without a backend
-} else if (/libs\/shared-types\/src\/index\.ts/.test(readFileSync(join(demoDir, 'tsconfig.base.json'), 'utf-8'))) {
+} else if (integratedLayout) {
   // an integrated layout (Nx's nest preset): libs resolve through tsconfig paths, not packages
 } else if (pm === 'pnpm') {
   const yaml = readFileSync(join(demoDir, 'pnpm-workspace.yaml'), 'utf-8');
@@ -316,6 +328,29 @@ if (frontend !== 'none') {
   stepLog.record('fsd layers');
 }
 
+// 4'''. shared-types (e2e-shared-types-probes.mjs): the frontend app and the api declare it, a
+// value and a type from it are imported before the install (the build, typecheck and test below
+// cover them), and a scope:backend library the frontend app declares is set up for the boundary
+// check after the build. Not in an integrated layout (tsconfig paths link the lib, no workspace
+// packages) and, for the boundary, not without a frontend app.
+const sharedTypesPackage = `@${demo}/shared-types`;
+const backendProbePackage = `@${demo}/backend-probe`;
+const apiDir = join(demoDir, 'apps', 'api');
+if (withBackend && !integratedLayout) {
+  const problem = checkSharedTypesDependency({ workspaceDir: demoDir, appDirs: [...(fsdApp === null ? [] : [fsdApp.dir]), apiDir], packageName: sharedTypesPackage, spec: workspaceSpec });
+  if (problem !== null) fail('shared-types dependency', problem.error);
+  stepLog.record('shared-types dependency');
+}
+if (withBackend) {
+  plantSharedTypesImports({ sharedTypesDir: join(demoDir, 'libs', 'shared-types'), packageName: sharedTypesPackage, apiDir, frontend, webDir: fsdApp?.dir });
+  stepLog.record('shared-types probe planted');
+}
+const withBoundaryProbe = withBackend && !integratedLayout && fsdApp !== null;
+if (withBoundaryProbe) {
+  const problem = setUpBoundaryProbe({ workspaceDir: demoDir, pm, webDir: fsdApp.dir, packageName: backendProbePackage, spec: workspaceSpec });
+  if (problem !== null) fail('boundary probe', problem.error, problem.output);
+}
+
 // 5. the generated workspace installs and builds green
 // --no-frozen-lockfile: add-backend just registered libs/shared-types, so the
 // workspace's lockfile is legitimately behind — CI sets CI=true, which would
@@ -331,7 +366,6 @@ const nxArgs = (rest) => (pm === 'npm' ? ['exec', 'nx', '--', ...rest] : ['nx', 
 // Commands whose stdout is parsed run the way the docs' CI gate does: --silent keeps the
 // manager's own messages off stdout. yarn 1 prints a banner (berry prints none and rejects the
 // flag); pnpm 11 can print its dependency check (Nx's backend-only nest workspace).
-const yarnClassic = pm === 'yarn' && !/^__metadata:/m.test(readFileSync(join(demoDir, 'yarn.lock'), 'utf-8'));
 const silent = yarnClassic || pm === 'pnpm' ? ['--silent'] : [];
 
 // 5-. the guidance's run commands match the workspace: `dev` is the web app's, `serve` the api's
@@ -540,10 +574,9 @@ if (tailwind) {
   writeFileSync(libComponent, `export function UiKit() {\n  return <p className="text-[#${TAILWIND_LIB_CLASS}]">kit</p>;\n}\n\nexport default UiKit;\n`);
   const libPackage = JSON.parse(readFileSync(join(libDir, 'package.json'), 'utf-8')).name;
   uiKit = { dir: libDir, project: libPackage };
-  // npm and yarn classic have no workspace: protocol; "*" resolves to the workspace package there.
   const appManifest = join(fsdApp.dir, 'package.json');
   const appPackage = JSON.parse(readFileSync(appManifest, 'utf-8'));
-  appPackage.dependencies = { ...appPackage.dependencies, [libPackage]: pm === 'npm' || yarnClassic ? '*' : 'workspace:*' };
+  appPackage.dependencies = { ...appPackage.dependencies, [libPackage]: workspaceSpec };
   writeFileSync(appManifest, `${JSON.stringify(appPackage, null, 2)}\n`);
   const sharedUi = join(fsdApp.dir, 'src', 'shared', 'ui');
   mkdirSync(sharedUi, { recursive: true });
@@ -693,6 +726,21 @@ if (fsdApp !== null) {
     rmSync(join(fsdApp.dir, 'src/entities/probe'), { recursive: true, force: true });
     rmSync(join(fsdApp.dir, 'src/shared/lib'), { recursive: true, force: true });
   }
+}
+
+// 5'''. the frontend app importing the scope:backend library fails lint with the boundary rule's
+// own message; the probe file is removed afterwards.
+if (withBoundaryProbe) {
+  const problem = checkBoundaryViolation({
+    webDir: fsdApp.dir,
+    packageName: backendProbePackage,
+    lint: () => {
+      const result = spawnSync(pm, shellArgs(nxArgs(['lint', fsdApp.project, '--skip-nx-cache'])), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER, shell: SHELL });
+      return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+    },
+  });
+  if (problem !== null) fail('boundary probe', problem.error, problem.output);
+  stepLog.record('boundary probe');
 }
 
 // 5''. steiger, the official FSD linter, as an opt-in target: the
