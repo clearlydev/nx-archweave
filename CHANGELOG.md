@@ -1,3 +1,10 @@
+## 0.7.1 (2026-12-04)
+
+### 🩹 Fixes
+
+- make printed install commands pass under CI ([#74](https://github.com/clearlydev/nx-archweave/pull/74))
+- declare shared-types in the apps add-backend wires so imports resolve on pnpm and bun ([#75](https://github.com/clearlydev/nx-archweave/pull/75))
+
 ## 0.7.0 (2026-12-03)
 
 ### 🚀 Features
