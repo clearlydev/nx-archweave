@@ -64,7 +64,8 @@ describe('renderAddBackendBody', () => {
   });
 });
 
-it('renders the npm install hint when the workspace is npm', () => {
-  const text = renderAddBackendReport({ ...WIRED, packageManager: 'npm', workspaceGlob: 'added' }, false);
-  expect(text).toContain('run `npm install` once');
+it('prints the install to run after the registration line, not inside it', () => {
+  const text = renderAddBackendReport({ ...WIRED, packageManager: 'npm', workspaceGlob: 'added', installCommand: 'npm install' }, false);
+  expect(text).toContain("package.json workspaces: 'libs/shared-types' registered\n");
+  expect(text).toContain('link it: run `npm install`');
 });
