@@ -107,7 +107,7 @@ With `--backend=express|nest`, the CLI inserts two official steps before init:
 1. `@nx/<backend>`, pinned to the workspace's exact nx version
 2. `nx g @nx/<backend>:application apps/api --frontendProject=<detected app> --unitTestRunner=vitest --e2eTestRunner=none` (vitest like the frontend; the generator would otherwise ask)
 
-init then wires `shared-types` and `scope:` tags, and writes the boundary constraints (`--applyEslint=true` on this path).
+init then wires `shared-types` and `scope:` tags, and writes the boundary constraints (`--applyEslint=true` on this path). An install follows init (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others), since add-backend adds the shared-types dependency to the apps.
 
 With `--tailwind`, init gets `--tailwind=true` and runs `add-tailwind`. With `--storybook`, the CLI adds three steps after init: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`. An install follows each of them, right after init for `--tailwind` and right after add-storybook for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others), since both generators add dependencies to `package.json` without installing them.
 

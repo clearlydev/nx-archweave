@@ -18,7 +18,7 @@ test("a create step that is Nx's or create-nx-workspace's is upstream; our own s
   for (const step of ['create-workspace', 'add-react-plugin', 'create-web-app', 'install-backend-plugin', 'create-api-app', 'add-storybook-plugin', 'configure-storybook']) {
     assert.equal(failureKind('create workspace', stopped(step)), 'upstream', step);
   }
-  for (const step of ['install-plugin', 'run-init', 'install-tailwind-dependencies', 'run-add-storybook', 'install-storybook-dependencies', 'settle-build-approvals']) {
+  for (const step of ['install-plugin', 'run-init', 'install-backend-dependencies', 'install-tailwind-dependencies', 'run-add-storybook', 'install-storybook-dependencies', 'settle-build-approvals']) {
     assert.equal(failureKind('create workspace', stopped(step)), 'ours', step);
   }
 });

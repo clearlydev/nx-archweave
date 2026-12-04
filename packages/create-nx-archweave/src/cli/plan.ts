@@ -51,6 +51,7 @@ export interface PlanStep {
     | 'install-backend-plugin'
     | 'create-api-app'
     | 'run-init'
+    | 'install-backend-dependencies'
     | 'add-storybook-plugin'
     | 'configure-storybook'
     | 'run-add-storybook'
@@ -190,9 +191,6 @@ function buildNextSteps(input: CreatePlanInput): string[] {
   const hasBackend = input.backend !== 'none';
   const lines = [
     `cd ${input.name}`,
-    ...(hasBackend
-      ? [`${input.packageManager} install   (links the new shared-types workspace package — do this before the first commit)`]
-      : []),
     'git add -A && git commit -m "chore: initial commit"',
     '(create-nx-archweave never commits for you — review what the init report above generated first.)',
     '',
@@ -347,7 +345,8 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
     },
     // Each generator's dependencies are installed right after it: the next `pnpm nx` would
     // otherwise install them itself (pnpm 11 verifies dependencies before running), frozen
-    // under CI=true.
+    // under CI=true. add-backend, inside init, adds shared-types to the apps it wires.
+    ...(input.backend !== 'none' ? [installDependenciesStep('install-backend-dependencies', 'add-backend', input.name, pm)] : []),
     ...(tailwind ? [installDependenciesStep('install-tailwind-dependencies', 'add-tailwind', input.name, pm)] : []),
     ...(storybook && input.frontend !== 'none' ? storybookSteps(input.frontend, input.name, pm) : []),
     ...(storybook ? [installDependenciesStep('install-storybook-dependencies', 'add-storybook', input.name, pm)] : []),
@@ -666,14 +665,15 @@ function storybookSteps(frontend: 'react-vite' | 'next', workspaceName: string, 
   ];
 }
 
-/** add-tailwind (through init) and add-storybook add their dependencies to package.json without
- * installing them (Nx's Storybook setup installs its own), so an install follows each. The
+/** add-backend and add-tailwind (through init) and add-storybook add dependencies to package.json
+ * without installing them (Nx's Storybook setup installs its own), so an install follows each. The
  * lockfile is then behind package.json: pnpm freezes it under CI=true, so pnpm's install
  * unfreezes it, as Nx's own installs do (measured: ERR_PNPM_OUTDATED_LOCKFILE without it; npm,
- * yarn classic and bun install as is, yarn berry under YARN_PLAN_ENV). */
+ * yarn classic and bun install as is, yarn berry under YARN_PLAN_ENV). The generators' printed
+ * install commands and this step do the same per manager. */
 function installDependenciesStep(
-  id: 'install-tailwind-dependencies' | 'install-storybook-dependencies',
-  generator: 'add-tailwind' | 'add-storybook',
+  id: 'install-backend-dependencies' | 'install-tailwind-dependencies' | 'install-storybook-dependencies',
+  generator: 'add-backend' | 'add-tailwind' | 'add-storybook',
   workspaceName: string,
   pm: CliPackageManager,
 ): PlanStep {

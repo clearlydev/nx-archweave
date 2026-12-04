@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildPlan, isYarnBerry, nxGenerateCommand, pendingBuildDecisions, type CreatePlanInput, type StepContext } from './plan.ts';
 import { PLUGIN_CHOICES } from './types.ts';
 import { CLI_VERSION } from '../render-usage.ts';
@@ -202,7 +204,6 @@ describe('buildPlan', () => {
       const plan = buildPlan({ ...baseInput, backend: 'express', review: false });
       expect(plan.nextSteps).toEqual([
         'cd my-app',
-        'pnpm install   (links the new shared-types workspace package — do this before the first commit)',
         'git add -A && git commit -m "chore: initial commit"',
         '(create-nx-archweave never commits for you — review what the init report above generated first.)',
         '',
@@ -314,6 +315,7 @@ describe('buildPlan — backend steps', () => {
       'install-backend-plugin',
       'create-api-app',
       'run-init',
+      'install-backend-dependencies',
       'settle-build-approvals',
     ]);
     expect(stepById(plan, 'run-init').args).toContain('--backend=nest');
@@ -412,9 +414,10 @@ describe('buildPlan — both frontends build apps/web with no api, so both offic
 });
 
 describe('buildPlan — next steps and the nest conflict', () => {
-  it('nextSteps tell the user to pnpm install when a backend was wired', () => {
+  it('nextSteps ask for no install when a backend was wired — create installs right after init', () => {
     const plan = buildPlan({ name: 'my-app', preset: 'solo', frontend: 'react-vite', backend: 'express', locale: 'en', aiHosts: ['claude-code'], packageManager: 'pnpm' });
-    expect(plan.nextSteps.some((line) => line.includes('pnpm install'))).toBe(true);
+    expect(plan.nextSteps.some((line) => line.includes('pnpm install'))).toBe(false);
+    expect(stepById(plan, 'install-backend-dependencies').args).toEqual(['install', '--no-frozen-lockfile']);
   });
 
   it('nextSteps stay install-free when backend is none', () => {
@@ -470,8 +473,9 @@ describe('buildPlan — npm command matrix', () => {
     expect(finalized).toEqual(['install', '-D', '@nx/express@23.2.0']);
   });
 
-  it('nextSteps say npm install for the npm plan', () => {
-    expect(npmPlan().nextSteps.some((l) => l.includes('npm install'))).toBe(true);
+  it('the npm plan installs with npm install right after init, so the next steps ask for none', () => {
+    expect(stepById(npmPlan(), 'install-backend-dependencies')).toMatchObject({ command: 'npm', args: ['install'] });
+    expect(npmPlan().nextSteps.some((l) => l.includes('npm install'))).toBe(false);
   });
 
   it('pnpm plans keep the pnpm matrix and pass --packageManager=pnpm to init', () => {
@@ -593,10 +597,13 @@ describe('buildPlan — pnpm 11 build decisions (2026-10-14)', () => {
   });
 
   it('pnpm plans end with settle-build-approvals; npm plans never have it', () => {
-    for (const backend of ['none', 'express'] as const) {
+    for (const [backend, beforeLast] of [
+      ['none', 'run-init'],
+      ['express', 'install-backend-dependencies'],
+    ] as const) {
       const ids = buildPlan({ ...baseInput, backend }).steps.map((s) => s.id);
       expect(ids[ids.length - 1]).toBe('settle-build-approvals');
-      expect(ids[ids.length - 2]).toBe('run-init');
+      expect(ids[ids.length - 2]).toBe(beforeLast);
     }
     expect(buildPlan({ ...baseInput, packageManager: 'npm' }).steps.some((s) => s.id === 'settle-build-approvals')).toBe(false);
   });
@@ -751,7 +758,7 @@ describe('buildPlan — bun', () => {
     expect(init.args).toContain('--packageManager=bun');
     expect(plan.env).toBeUndefined();
     expect(plan.steps.some((step) => step.id === 'settle-build-approvals')).toBe(false);
-    expect(plan.nextSteps).toContain('bun install   (links the new shared-types workspace package — do this before the first commit)');
+    expect(plan.nextSteps.some((line) => line.startsWith('bun install'))).toBe(false);
   });
 
   it('the official backend steps use bun too', () => {
@@ -946,5 +953,79 @@ describe('buildPlan — Tailwind and Storybook', () => {
 
   it('a backend-only workspace gets neither, even if asked', () => {
     expect(ids({ frontend: 'none', backend: 'express', tailwind: true, storybook: true })).toEqual(ids({ frontend: 'none', backend: 'express' }));
+  });
+});
+
+describe('buildPlan — the install after init when a backend is chosen', () => {
+  const ids = (input: Partial<CreatePlanInput>) => buildPlan({ ...baseInput, ...input }).steps.map((step) => step.id);
+
+  it.each([
+    ['pnpm', ['install', '--no-frozen-lockfile']],
+    ['npm', ['install']],
+    ['yarn', ['install']],
+    ['bun', ['install']],
+  ] as const)('installs right after init when a backend is chosen (%s)', (packageManager, args) => {
+    for (const frontend of ['react-vite', 'next', 'none'] as const) {
+      const plan = buildPlan({ ...baseInput, packageManager, frontend, backend: 'nest' });
+      const order = plan.steps.map((step) => step.id);
+      // add-backend, inside init, adds shared-types to the apps' package.json
+      expect(order.indexOf('install-backend-dependencies')).toBe(order.indexOf('run-init') + 1);
+      expect(stepById(plan, 'install-backend-dependencies')).toMatchObject({
+        description: 'Install the dependencies add-backend added',
+        command: packageManager,
+        args,
+        cwd: 'my-app',
+      });
+    }
+  });
+
+  it('runs no backend install without a backend', () => {
+    expect(ids({})).not.toContain('install-backend-dependencies');
+    expect(ids({ frontend: 'next', tailwind: true, storybook: true })).not.toContain('install-backend-dependencies');
+  });
+
+  it('keeps the Tailwind and Storybook installs after the backend install', () => {
+    const order = ids({ backend: 'nest', tailwind: true, storybook: true });
+    const afterInit = order.slice(order.indexOf('run-init'));
+    expect(afterInit).toEqual([
+      'run-init',
+      'install-backend-dependencies',
+      'install-tailwind-dependencies',
+      'add-storybook-plugin',
+      'configure-storybook',
+      'run-add-storybook',
+      'install-storybook-dependencies',
+      'settle-build-approvals',
+    ]);
+  });
+
+  it('drops the "links the new shared-types" install from the next steps', () => {
+    for (const packageManager of ['pnpm', 'npm', 'yarn', 'bun'] as const) {
+      const lines = buildPlan({ ...baseInput, packageManager, backend: 'express' }).nextSteps;
+      expect(lines.some((line) => line.includes('shared-types'))).toBe(false);
+      expect(lines.some((line) => line.startsWith(`${packageManager} install`))).toBe(false);
+    }
+  });
+});
+
+describe('getting-started describes the installs the plan runs', () => {
+  // The guide lists create's install steps next to the options that add them; "each of them"
+  // once read as if it covered the backend too.
+  const guide = (file: string) => readFileSync(join(__dirname, '../../../../docs', file), 'utf-8');
+
+  it('names the two options an install follows, then the install after init with a backend (English)', () => {
+    const text = guide('getting-started.md');
+    expect(text).not.toContain('An install follows each of them');
+    expect(text).toContain('- An install follows each of these two options, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook`');
+    expect(text).toContain('- With `--backend`, the same install also runs right after `init`: add-backend, inside `init`, adds the shared-types dependency to the apps it wires.');
+    expect(text.indexOf('each of these two options')).toBeLessThan(text.indexOf('With `--backend`, the same install'));
+  });
+
+  it('says the same in Korean', () => {
+    const text = guide('ko-KR/getting-started.md');
+    expect(text).not.toContain('- 각각 바로 뒤에 설치 단계가 붙어요.');
+    expect(text).toContain('- `--tailwind`와 `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요.');
+    expect(text).toContain('- `--backend`를 주면 같은 설치가 `init` 바로 뒤에도 돌아요. `init` 안의 add-backend가 연결한 앱에 shared-types 의존성을 넣기 때문이에요.');
+    expect(text.indexOf('각각 바로 뒤에 설치 단계가 붙어요')).toBeLessThan(text.indexOf('같은 설치가 `init` 바로 뒤에도'));
   });
 });

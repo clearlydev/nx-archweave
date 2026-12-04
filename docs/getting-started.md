@@ -183,7 +183,8 @@ pnpm nx g @clearlydev/nx-archweave:init …
 - For `--frontend=next`, step 1 is `--preset=next --appName=web --e2eTestRunner=none`, which already holds the app, so steps 2 and 3 don't run.
 - `--tailwind` adds `--tailwind=true` to step 5: `init` runs `add-tailwind`.
 - `--storybook` adds three steps after `init`: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`.
-- An install follows each of them, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): both add dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
+- An install follows each of these two options, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): both add dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
+- With `--backend`, the same install also runs right after `init`: add-backend, inside `init`, adds the shared-types dependency to the apps it wires.
 - pnpm adds a last step. It records the dependency build scripts pnpm skipped (see [pnpm 11](#pnpm-11)).
 - bun adds a last step too. It lists the install scripts bun blocked, with `bun pm untrusted`.
 
@@ -204,7 +205,7 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 When it finishes, the CLI prints these steps as "Next steps", grouped the same way. `npx nx` works with any package manager; the CLI prints the form for the one you chose (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). The web app project is `@<name>/web` and the API `@<name>/api`, where `<name>` is the workspace name (in Nx's backend-only Nest workspace the API is `api`).
 
-1. Go into the workspace. With a backend, run your package manager's install once: it links the shared-types package.
+1. Go into the workspace.
 
    ```bash
    cd my-app
@@ -309,10 +310,11 @@ For the api, Nx 24.0 has no public generator that adds an e2e project to an exis
 
 ### Known issues in generated workspaces
 
-Both come from Nx's generated setup, not from nx-archweave. They show up on create-nx-workspace 23.3.0 and 24.0.1 alike (measured 2026-10-25).
+The first two come from Nx's generated setup, not from nx-archweave. They show up on create-nx-workspace 23.3.0 and 24.0.1 alike (measured 2026-10-25).
 
 - **`typecheck` and `build` in one run can fail with TS6305.** Nx's generated app tsconfigs keep the typecheck output (`.d.ts` files and `tsbuildinfo`) in the app's `dist`, which `build` empties. When both run at once, typecheck can find its output gone: `TS6305: Output file '…/dist/….d.ts' has not been built from source file`. It's intermittent. Run them in two steps, `nx run-many -t build` and then `nx run-many -t typecheck`, or rerun. Related Nx issue: [nrwl/nx#36744](https://github.com/nrwl/nx/issues/36744).
 - **bun + Next.js: the web app's `test` can't start.** Its jest config transforms with `@nx/react/plugins/jest`, and bun's default isolated install doesn't put `@nx/react` at the root, because it only arrives through `@nx/next`. Jest then reports `Module @nx/react/plugins/jest in the transform option was not found`. No Nx issue was found for it. In our measurement, installing with bun's hoisted linker (`bun install --linker hoisted`) avoided it.
+- **Next.js: importing a value from shared-types fails the build.** A value export (an enum or a `const`) imported into a Next.js app fails Turbopack's build with `Can't resolve './lib/api-types.js'`; types are fine. Until this is resolved (under review), keep shared-types to types, or import them with `import type`.
 
 ### Backend-only workspaces
 
