@@ -82,6 +82,15 @@ export function packageManagerCommands(pm: SupportedPackageManager, flavor: Yarn
   }
 }
 
+/** The version spec a project's package.json gives a package of its own workspace. pnpm, bun and
+ * yarn 2+ take the workspace protocol; npm doesn't know it and yarn 1 rejects it, while `*`
+ * resolves to the workspace package with both. */
+export function workspaceDependencySpec(pm: SupportedPackageManager, flavor: YarnFlavor = 'classic'): 'workspace:*' | '*' {
+  if (pm === 'npm') return '*';
+  if (pm === 'yarn') return flavor === 'berry' ? 'workspace:*' : '*';
+  return 'workspace:*';
+}
+
 /** How the printed nx commands run nx when the package manager is unknown (no lockfile, nothing
  * recorded): npx ships with Node and runs the nx in node_modules/.bin, whichever manager put it
  * there. Install commands can't take this form; they keep pnpm's, with a note. A yarn berry PnP

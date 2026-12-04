@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { createDoctorCheck, type DoctorCheck, type ToolkitBackend } from '@nx-archweave/shared';
 import { classifyBoundaryConstraints, ESLINT_CONFIG_CANDIDATES, readBoundaryTags } from '../backend/eslint-boundaries.ts';
 import { readSharedTypesConfig } from '../backend/compose-backend-wiring.ts';
+import { detectYarnFlavor, packageManagerCommands, workspaceDependencySpec, type SupportedPackageManager } from '../environment/package-manager.ts';
 import type { DoctorProject } from './doctor-projects.ts';
+import { projectImportsPackage } from './package-imports.ts';
 
 const CONFIG_PATH = 'toolkit.config.json';
 
@@ -11,6 +13,7 @@ export const BACKEND_CHECK_IDS = [
   'backend-framework',
   'backend-config-consistency',
   'shared-types-lib',
+  'shared-types-dependency',
   'boundary-constraints-applied',
   'boundary-tags-exist',
   'boundary-untagged-projects',
@@ -20,6 +23,7 @@ const CHECK_LABELS: Record<(typeof BACKEND_CHECK_IDS)[number], string> = {
   'backend-framework': 'Backend framework (root package.json only)',
   'backend-config-consistency': 'Backend config consistency',
   'shared-types-lib': 'shared-types library',
+  'shared-types-dependency': 'shared-types declared where it is imported',
   'boundary-constraints-applied': 'Module-boundary constraints',
   'boundary-tags-exist': 'Boundary tags exist',
   'boundary-untagged-projects': 'Projects without a boundary tag',
@@ -124,7 +128,7 @@ function readConfiguredBackend(root: string): ToolkitBackend | 'invalid' | null 
 
 /** The four backend-axis checks. Read-only, root-level files only —
  * the same root-only caveat as the frontend framework checks. */
-export function buildBackendChecks(root: string, projects?: DoctorProject[]): DoctorCheck[] {
+export function buildBackendChecks(root: string, projects?: DoctorProject[], packageManager?: SupportedPackageManager): DoctorCheck[] {
   const backend = readConfiguredBackend(root);
   if (backend === null) {
     return notApplicable('Skipped — no backend configured in toolkit.config.json');
@@ -217,6 +221,7 @@ export function buildBackendChecks(root: string, projects?: DoctorProject[]): Do
       }),
     );
   }
+  checks.push(buildSharedTypesDependencyCheck(root, sharedTypesConfig === false ? false : sharedTypesConfig.path, projects, packageManager));
   const boundaryTags = readBoundaryTags(config);
 
   const eslintPath = ESLINT_CONFIG_CANDIDATES.find((candidate) => existsSync(join(root, candidate)));
@@ -316,4 +321,113 @@ function buildUntaggedProjectsCheck(projects: DoctorProject[] | undefined, roleT
     evidence: untagged,
     suggestedAction: `Give each one the tag of its side (${roleTags.join(', ')}) in package.json nx.tags or project.json tags. When you generate a library, pass it right away: nx g @nx/js:lib libs/<name> --tags=${roleTags[2]}.`,
   });
+}
+
+/** The package name in a package.json, or null when it can't be read. */
+function readPackageName(path: string): string | null {
+  try {
+    const name = (JSON.parse(readFileSync(path, 'utf-8')) as { name?: unknown }).name;
+    return typeof name === 'string' && name.length > 0 ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/** tsconfig.base.json maps the package in `paths` — an integrated layout, linked without the
+ * workspace. A file JSON.parse rejects (comments) is matched as text. */
+function tsconfigPathsMap(root: string, packageName: string): boolean {
+  let raw: string;
+  try {
+    raw = readFileSync(join(root, 'tsconfig.base.json'), 'utf-8');
+  } catch {
+    return false;
+  }
+  try {
+    const paths = (JSON.parse(raw) as { compilerOptions?: { paths?: Record<string, unknown> } }).compilerOptions?.paths;
+    return paths?.[packageName] !== undefined;
+  } catch {
+    return raw.includes(`"${packageName}"`);
+  }
+}
+
+/** pnpm and bun link a workspace package only into the projects that declare it, so a project
+ * importing shared-types without declaring it fails there; npm and yarn hoist it to the root,
+ * where it resolves until the layout changes. The projects are the ones whose source imports
+ * the package — 0.7.0 recorded no list of the apps add-backend wired. Read-only. */
+function buildSharedTypesDependencyCheck(
+  root: string,
+  sharedTypesPath: string | false,
+  projects: DoctorProject[] | undefined,
+  packageManager: SupportedPackageManager | undefined,
+): DoctorCheck {
+  const id = 'shared-types-dependency';
+  const label = CHECK_LABELS[id];
+  const skip = (message: string, evidence: string[] = []): DoctorCheck =>
+    createDoctorCheck({ id, label, status: 'not-applicable', message, evidence });
+  if (sharedTypesPath === false) return skip('no shared-types lib (sharedTypes: false in toolkit.config.json)', [CONFIG_PATH]);
+  const manifest = `${sharedTypesPath}/package.json`;
+  const packageName = readPackageName(join(root, manifest));
+  if (packageName === null) return skip(`Skipped — ${manifest} not found or has no name`);
+  if (tsconfigPathsMap(root, packageName)) {
+    return skip(`Skipped — tsconfig.base.json paths resolve ${packageName} (integrated layout), so there is no workspace link to declare`, ['tsconfig.base.json']);
+  }
+  if (projects === undefined) return skip("Skipped — needs the workspace's Nx project list (run doctor through nx g)");
+
+  const importing = projects
+    .filter((project) => project.root !== '' && project.root !== '.' && project.root !== sharedTypesPath && project.packageName !== packageName)
+    .filter((project) => projectImportsPackage(root, project.sourceRoot || `${project.root}/src`, packageName));
+  if (importing.length === 0) {
+    return createDoctorCheck({ id, label, status: 'pass', message: `no project imports ${packageName} yet`, evidence: [] });
+  }
+  // DoctorProject.dependencies holds dependencies and devDependencies; peer and optional
+  // dependencies aren't installed for the project itself, so they don't count.
+  const missing = importing.filter((project) => !(project.dependencies ?? []).includes(packageName));
+  if (missing.length === 0) {
+    return createDoctorCheck({ id, label, status: 'pass', message: `every project that imports ${packageName} lists it in dependencies or devDependencies`, evidence: [] });
+  }
+
+  const listOf = (items: string[]): string =>
+    `${items.slice(0, UNTAGGED_LISTED).join(', ')}${items.length > UNTAGGED_LISTED ? ` and ${items.length - UNTAGGED_LISTED} more` : ''}`;
+  const names = listOf(missing.map((project) => project.name));
+  // No dependency list means the plugin found no package.json it could read for the project.
+  const withManifest = missing.filter((project) => project.dependencies !== undefined);
+  const withoutManifest = missing.filter((project) => project.dependencies === undefined);
+  const flavor = packageManager === 'yarn' ? detectYarnFlavor((p) => existsSync(join(root, p)), (p) => readText(join(root, p))) : undefined;
+  const missingIt = `${names} import ${packageName} without listing it in dependencies or devDependencies`;
+  let message: string;
+  if (packageManager === undefined || packageManager === 'pnpm' || packageManager === 'bun') {
+    message = `${missingIt} — ${packageManager ?? 'pnpm and bun'} ${packageManager === undefined ? 'link' : 'links'} a workspace package only into projects that declare it, so the import fails there`;
+  } else if (packageManager === 'npm' || flavor === 'classic' || yarnUsesNodeModules(root)) {
+    message = `${missingIt} — it resolves today only because ${packageManager} hoists workspace packages to the root`;
+  } else {
+    // yarn 2+ with Plug'n'Play (its default) or its pnpm linker hoists nothing
+    message = missingIt;
+  }
+  const actions: string[] = [];
+  if (withManifest.length > 0) {
+    const files = listOf(withManifest.map((project) => `${project.root}/package.json`));
+    actions.push(
+      packageManager === undefined
+        ? `Add "${packageName}" to "dependencies" in ${files} — "workspace:*" with pnpm, yarn 2+ and bun, "*" with npm and yarn 1 — then run your package manager's install.`
+        : `Add "${packageName}": "${workspaceDependencySpec(packageManager, flavor)}" to "dependencies" in ${files}, then run \`${packageManagerCommands(packageManager, flavor).install}\`.`,
+    );
+  }
+  if (withoutManifest.length > 0) {
+    const listed = listOf(withoutManifest.map((project) => project.name));
+    actions.push(`${listed} ${withoutManifest.length === 1 ? 'has' : 'have'} no package.json doctor can read to list ${withManifest.length > 0 ? 'it' : packageName} in.`);
+  }
+  return createDoctorCheck({ id, label, status: 'warning', message, evidence: missing.map((project) => project.name), suggestedAction: actions.join(' ') });
+}
+
+/** yarn 2+ installs into node_modules only with `nodeLinker: node-modules` in .yarnrc.yml. */
+function yarnUsesNodeModules(root: string): boolean {
+  return /^nodeLinker:\s*["']?node-modules["']?\s*$/m.test(readText(join(root, '.yarnrc.yml')) ?? '');
+}
+
+function readText(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf-8');
+  } catch {
+    return null;
+  }
 }

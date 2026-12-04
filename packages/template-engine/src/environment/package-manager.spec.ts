@@ -1,4 +1,4 @@
-import { detectWorkspacePackageManager, detectYarnFlavor, packageManagerCommands, runNxCommand, UNKNOWN_PM_RUN_NX } from './package-manager.ts';
+import { detectWorkspacePackageManager, detectYarnFlavor, packageManagerCommands, runNxCommand, UNKNOWN_PM_RUN_NX, workspaceDependencySpec } from './package-manager.ts';
 
 const existsIn = (files: string[]) => (p: string) => files.includes(p);
 
@@ -122,5 +122,19 @@ describe('runNxCommand', () => {
     expect(UNKNOWN_PM_RUN_NX).toBe('npx nx');
     expect(runNxCommand(null)).toBe('npx nx');
     expect(runNxCommand(undefined)).toBe('npx nx');
+  });
+});
+
+describe('workspaceDependencySpec', () => {
+  // yarn 1 rejects the workspace: protocol ("Couldn't find package …@workspace:*"); a plain
+  // "*" resolves to the workspace package there and with npm.
+  it.each([
+    ['pnpm', undefined, 'workspace:*'],
+    ['bun', undefined, 'workspace:*'],
+    ['yarn', 'berry', 'workspace:*'],
+    ['yarn', 'classic', '*'],
+    ['npm', undefined, '*'],
+  ] as const)('%s %s → %s', (pm, flavor, spec) => {
+    expect(workspaceDependencySpec(pm, flavor)).toBe(spec);
   });
 });

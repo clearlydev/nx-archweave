@@ -5,6 +5,7 @@ import {
   addSharedTypesWorkspaceGlob,
   detectYarnFlavor,
   packageManagerCommands,
+  workspaceDependencySpec,
   applyBoundaryConstraints,
   buildBoundarySnippet,
   composeBackendWiring,
@@ -85,10 +86,8 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
   // finding, 2026-10-05). The directory is the convention we own.
   const detectedPm = treePackageManager(tree, readToolkitConfig(tree));
   const packageManager = detectedPm ?? 'pnpm';
-  const pmCommands = packageManagerCommands(
-    packageManager,
-    packageManager === 'yarn' ? detectYarnFlavor((p) => tree.exists(p), (p) => tree.read(p, 'utf-8')) : undefined,
-  );
+  const yarnFlavor = packageManager === 'yarn' ? detectYarnFlavor((p) => tree.exists(p), (p) => tree.read(p, 'utf-8')) : undefined;
+  const pmCommands = packageManagerCommands(packageManager, yarnFlavor);
   // nx commands run through npx nx when the manager is unknown; install commands keep pnpm's form.
   const runNx = runNxCommand(detectedPm);
   const packageManagerNote =
@@ -211,12 +210,15 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     : 'workspace';
   const wiring = composeBackendWiring({ workspaceName, tags: boundaryTags, ...(sharedTypesConfig === false ? {} : { sharedTypes: sharedTypesConfig }) });
   const [apiProjectName, apiConfig] = apiEntry;
-  const tagTargets: { project: string; root: string }[] = [
+  // The apps this run wires: they get the role tags and, where the workspace link is the
+  // wiring, the shared-types dependency.
+  const wiredApps: { project: string; root: string }[] = [
     ...(frontendProject === undefined
       ? []
       : [{ project: frontendProject, root: projects.get(frontendProject)?.root ?? `apps/${frontendProject}` }]),
     { project: apiProjectName, root: apiConfig.root },
   ];
+  const tagTargets = [...wiredApps];
   if (sharedTypesExists) tagTargets.push({ project: wiring.sharedTypesPackageName, root: sharedTypesRoot });
 
   const parsedTargets = new Map<string, ParsedTagFile>();
@@ -233,6 +235,31 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     }
     try {
       parsedTargets.set(target.project, { path, raw, kind, parsed: JSON.parse(raw) as ParsedTagFile['parsed'] });
+    } catch {
+      invalidProjects.push(path);
+    }
+  }
+  // A wired app's package.json, where its dependencies go: the tag file itself for a package.json
+  // project (one raw, so the tag and the dependency edits land together), else read beside project.json.
+  // An app at the workspace root is left out: its package.json is the root manifest, which the
+  // workspace registration below rewrites.
+  const dependencyApps = wiredApps.filter(({ root }) => root !== '' && root !== '.');
+  const packageFiles = new Map<string, ParsedTagFile | null>();
+  for (const app of dependencyApps) {
+    const tagged = parsedTargets.get(app.project);
+    if (tagged === undefined) continue;
+    if (tagged.kind === 'package') {
+      packageFiles.set(app.project, tagged);
+      continue;
+    }
+    const path = `${app.root}/package.json`;
+    const raw = tree.read(path, 'utf-8');
+    if (raw === null) {
+      packageFiles.set(app.project, null);
+      continue;
+    }
+    try {
+      packageFiles.set(app.project, { path, raw, kind: 'package', parsed: JSON.parse(raw) as ParsedTagFile['parsed'] });
     } catch {
       invalidProjects.push(path);
     }
@@ -328,6 +355,28 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     }
   }
 
+  // pnpm and bun link a workspace package only into the projects that declare it, so the wired
+  // apps declare shared-types. Only where the workspace link is the wiring: an integrated layout
+  // resolves it through tsconfig paths and lists no workspace packages to link from.
+  let sharedTypesDependencies: AddBackendReport['sharedTypesDependencies'];
+  const sharedTypesSpec = workspaceDependencySpec(packageManager, yarnFlavor);
+  if (withSharedTypes && tsconfigPaths === 'workspace-link' && (workspaceGlob === 'added' || workspaceGlob === 'present')) {
+    const pkg = wiring.sharedTypesPackageName;
+    sharedTypesDependencies = dependencyApps.map(({ project, root }) => {
+      const file = packageFiles.get(project) ?? null;
+      if (file === null) return { project, file: `${root}/package.json`, action: 'no-package-json' as const };
+      const { dependencies, devDependencies } = file.parsed as { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> };
+      if (dependencies?.[pkg] !== undefined || devDependencies?.[pkg] !== undefined) {
+        return { project, file: file.path, action: 'present' as const };
+      }
+      file.raw = setJsonValue(file.raw, ['dependencies', pkg], sharedTypesSpec);
+      if (write) tree.write(file.path, file.raw);
+      return { project, file: file.path, action: 'added' as const };
+    });
+  }
+  // The registration and the new dependencies take effect only after an install.
+  const needsInstall = workspaceGlob === 'added' || (sharedTypesDependencies ?? []).some((entry) => entry.action === 'added');
+
   // ESLint constraints — write only on explicit opt-in
   let eslint: AddBackendReport['eslint'];
   let snippet: string | undefined;
@@ -362,6 +411,8 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     sharedTypesRoot: withSharedTypes ? sharedTypesRoot : undefined,
     config: configOutcome,
     packageManager,
+    ...(sharedTypesDependencies !== undefined ? { sharedTypesDependencies, sharedTypesDependencySpec: sharedTypesSpec } : {}),
+    ...(needsInstall ? { installCommand: pmCommands.install } : {}),
     ...(packageManagerNote !== undefined ? { packageManagerNote } : {}),
   };
 }

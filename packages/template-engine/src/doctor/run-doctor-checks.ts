@@ -110,7 +110,7 @@ export function runDoctorChecks(root: string, projects?: DoctorProject[], nxSupp
     buildGithubTemplatesCheck(root),
     buildIntegrationManifestCheck(root),
     ...buildReviewChecks(root),
-    ...buildBackendChecks(root, projects),
+    ...buildBackendChecks(root, projects, env.packageManager),
   ];
 
   const overallStatus = computeOverallStatus(checks);

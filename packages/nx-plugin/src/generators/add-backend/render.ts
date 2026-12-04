@@ -35,6 +35,13 @@ export interface AddBackendReport {
   sharedTypesPackage?: string;
   /** Where the shared-types lib lives (`libs/shared-types` unless configured). */
   sharedTypesRoot?: string;
+  /** The shared-types dependency in each wired app's package.json — only where the workspace
+   * link is the wiring. */
+  sharedTypesDependencies?: { project: string; file: string; action: 'added' | 'present' | 'no-package-json' }[];
+  /** The version spec those dependencies take (`workspace:*`, or `*` with npm and yarn 1). */
+  sharedTypesDependencySpec?: string;
+  /** The install to run, when the registration or a dependency changed. */
+  installCommand?: string;
 }
 
 /** Section body, no header — init prints its own `## add-backend` title and
@@ -103,7 +110,7 @@ export function renderAddBackendBody(report: AddBackendReport): string {
     const registry = packageManagerCommands(pmName).workspaceRegistration;
     lines.push(
       {
-        added: `  ${registry}: '${libPath}' registered — run \`${pmName} install\` once to link it`,
+        added: `  ${registry}: '${libPath}' registered`,
         present: `  ${registry}: already covers ${libPath}`,
         unrecognized:
           // an integrated layout lists no workspace packages: the paths alias below links it
@@ -113,6 +120,19 @@ export function renderAddBackendBody(report: AddBackendReport): string {
       }[report.workspaceGlob],
     );
   }
+  if (report.sharedTypesDependencies !== undefined) {
+    const dependency = `dependency ${report.sharedTypesPackage} ("${report.sharedTypesDependencySpec}")`;
+    const filesWith = (action: 'added' | 'present'): string =>
+      (report.sharedTypesDependencies ?? []).filter((entry) => entry.action === action).map((entry) => entry.file).join(', ');
+    if (filesWith('added') !== '') lines.push(`  ${dependency}: added to ${filesWith('added')}`);
+    if (filesWith('present') !== '') lines.push(`  ${dependency}: already declared in ${filesWith('present')}`);
+    for (const entry of report.sharedTypesDependencies.filter(({ action }) => action === 'no-package-json')) {
+      lines.push(
+        `  dependency ${report.sharedTypesPackage}: ${entry.project} has no package.json — add "${report.sharedTypesPackage}": "${report.sharedTypesDependencySpec}" to its dependencies yourself`,
+      );
+    }
+  }
+  if (report.installCommand !== undefined) lines.push(`  link it: run \`${report.installCommand}\``);
   for (const tag of report.tags) {
     lines.push(`  tag ${tag.project}: ${tag.action === 'added' ? 'added' : 'already present'}`);
   }

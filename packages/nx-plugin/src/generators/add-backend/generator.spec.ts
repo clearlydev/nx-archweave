@@ -375,7 +375,8 @@ describe('runAddBackend — yarn workspaces', () => {
     expect(report.packageManager).toBe('yarn');
     expect(report.workspaceGlob).toBe('added');
     expect(JSON.parse(tree.read('package.json', 'utf-8')!).workspaces).toContain('libs/shared-types');
-    expect(renderAddBackendReport(report, false)).toContain("package.json workspaces: 'libs/shared-types' registered — run `yarn install` once to link it");
+    expect(renderAddBackendReport(report, false)).toContain("package.json workspaces: 'libs/shared-types' registered");
+    expect(renderAddBackendReport(report, false)).toContain(`link it: run \`${flavor === 'berry' ? 'yarn install --no-immutable' : 'yarn install'}\``);
   });
 
   it('a yarn root without "private": true is reported, never written (yarn 1 refuses workspaces there)', () => {
@@ -415,7 +416,8 @@ describe('runAddBackend — bun workspaces', () => {
     expect(report.packageManager).toBe('bun');
     expect(report.workspaceGlob).toBe('added');
     expect(JSON.parse(tree.read('package.json', 'utf-8')!).workspaces).toContain('libs/shared-types');
-    expect(renderAddBackendReport(report, false)).toContain("package.json workspaces: 'libs/shared-types' registered — run `bun install` once to link it");
+    expect(renderAddBackendReport(report, false)).toContain("package.json workspaces: 'libs/shared-types' registered");
+    expect(renderAddBackendReport(report, false)).toContain('link it: run `bun install`');
   });
 
   it('the missing-api refusal prints bun commands', () => {
@@ -730,5 +732,196 @@ describe('runAddBackend — the api app goes next to a root-level frontend', () 
     const report = runAddBackend(tree, { backend: 'express' });
     expect(report.refused).toBe('missing-api-project');
     expect(report.commands?.at(-1)).toBe('npx nx g @nx/express:application api --frontendProject=web');
+  });
+});
+
+describe('runAddBackend — shared-types in the wired apps’ dependencies', () => {
+  type Pm = 'pnpm' | 'npm' | 'yarn-classic' | 'yarn-berry' | 'bun';
+  const WEB = `${JSON.stringify(
+    { name: '@acme/web', version: '0.0.1', private: true, dependencies: { react: '^19.0.0' }, nx: { projectType: 'application', tags: ['scope:frontend'] } },
+    null,
+    2,
+  )}\n`;
+  const API = `${JSON.stringify({ name: '@acme/api', version: '0.0.1', private: true, nx: { projectType: 'application' } }, null, 2)}\n`;
+
+  // The TS solution setup create-nx-workspace makes on Nx 24: package.json projects, no tsconfig
+  // paths or baseUrl, so the workspace package link is the wiring.
+  function linkedTree(pm: Pm, workspaces: string[] = ['apps/*']): Tree {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write('apps/web/package.json', WEB);
+    tree.write('apps/api/package.json', API);
+    tree.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { composite: true, module: 'nodenext' } }, null, 2)}\n`);
+    const root = { name: '@acme/source', private: true, ...(pm === 'pnpm' ? {} : { workspaces }) };
+    tree.write('package.json', `${JSON.stringify(root, null, 2)}\n`);
+    if (pm === 'pnpm') tree.write('pnpm-workspace.yaml', `packages:\n${workspaces.map((glob) => `  - '${glob}'\n`).join('')}`);
+    if (pm === 'npm') tree.write('package-lock.json', '{}\n');
+    if (pm === 'yarn-classic') tree.write('yarn.lock', '# yarn lockfile v1\n');
+    if (pm === 'yarn-berry') {
+      tree.write('yarn.lock', '__metadata:\n  version: 8\n');
+      tree.write('.yarnrc.yml', 'nodeLinker: node-modules\n');
+    }
+    if (pm === 'bun') tree.write('bun.lock', '{}\n');
+    return tree;
+  }
+  const declared = (tree: Tree, path: string): unknown =>
+    (JSON.parse(tree.read(path, 'utf-8')!) as { dependencies?: Record<string, string> }).dependencies?.['@acme/shared-types'];
+
+  it('adds shared-types to the frontend and api dependencies with workspace:* on pnpm', () => {
+    const tree = linkedTree('pnpm');
+    const report = runAddBackend(tree, { backend: 'nest' });
+
+    expect(declared(tree, 'apps/web/package.json')).toBe('workspace:*');
+    expect(declared(tree, 'apps/api/package.json')).toBe('workspace:*');
+    expect(report.sharedTypesDependencies).toEqual([
+      { project: '@acme/web', file: 'apps/web/package.json', action: 'added' },
+      { project: '@acme/api', file: 'apps/api/package.json', action: 'added' },
+    ]);
+    expect(report.installCommand).toBe('pnpm install --no-frozen-lockfile');
+    const text = renderAddBackendReport(report, false);
+    expect(text).toContain('dependency @acme/shared-types ("workspace:*"): added to apps/web/package.json, apps/api/package.json');
+    expect(text).toContain('link it: run `pnpm install --no-frozen-lockfile`');
+    // the api's tag goes into the same package.json as its dependency — both edits survive
+    expect(JSON.parse(tree.read('apps/api/package.json', 'utf-8')!).nx.tags).toEqual(['scope:backend']);
+  });
+
+  it.each([
+    ['npm', 'npm install'],
+    ['yarn-classic', 'yarn install'],
+  ] as const)('uses "*" on %s', (pm, install) => {
+    const tree = linkedTree(pm);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(declared(tree, 'apps/web/package.json')).toBe('*');
+    expect(declared(tree, 'apps/api/package.json')).toBe('*');
+    expect(report.installCommand).toBe(install);
+  });
+
+  it.each([
+    ['yarn-berry', 'yarn install --no-immutable'],
+    ['bun', 'bun install'],
+  ] as const)('uses workspace:* on %s', (pm, install) => {
+    const tree = linkedTree(pm);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(declared(tree, 'apps/web/package.json')).toBe('workspace:*');
+    expect(declared(tree, 'apps/api/package.json')).toBe('workspace:*');
+    expect(report.installCommand).toBe(install);
+  });
+
+  it('asks for an install even when the workspace glob was already registered', () => {
+    const tree = linkedTree('pnpm', ['apps/*', 'libs/*']);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.workspaceGlob).toBe('present');
+    expect(report.sharedTypesDependencies?.every((entry) => entry.action === 'added')).toBe(true);
+    expect(report.installCommand).toBe('pnpm install --no-frozen-lockfile');
+  });
+
+  it('leaves dependencies alone in an integrated layout (tsconfig paths)', () => {
+    const tree = linkedTree('pnpm');
+    tree.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { rootDir: '.', paths: {} } }, null, 2)}\n`);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.tsconfigPaths).toBe('added');
+    expect(report.sharedTypesDependencies).toBeUndefined();
+    expect(tree.read('apps/web/package.json', 'utf-8')).toBe(WEB);
+    expect(declared(tree, 'apps/api/package.json')).toBeUndefined();
+    // the registration alone still needs an install
+    expect(report.installCommand).toBe('pnpm install --no-frozen-lockfile');
+  });
+
+  it('reports an app without package.json instead of writing', () => {
+    const tree = linkedTree('pnpm');
+    tree.delete('apps/web/package.json');
+    tree.write('apps/web/project.json', `${JSON.stringify({ name: 'web', projectType: 'application', tags: [] }, null, 2)}\n`);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(tree.exists('apps/web/package.json')).toBe(false);
+    expect(report.sharedTypesDependencies).toEqual([
+      { project: 'web', file: 'apps/web/package.json', action: 'no-package-json' },
+      { project: '@acme/api', file: 'apps/api/package.json', action: 'added' },
+    ]);
+    expect(renderAddBackendReport(report, false)).toContain(
+      'web has no package.json — add "@acme/shared-types": "workspace:*" to its dependencies yourself',
+    );
+  });
+
+  it('writes the dependency into package.json when the tags live in project.json', () => {
+    const tree = linkedTree('pnpm');
+    tree.write('apps/web/project.json', `${JSON.stringify({ name: '@acme/web', projectType: 'application', tags: [] }, null, 2)}\n`);
+    runAddBackend(tree, { backend: 'nest' });
+    expect(declared(tree, 'apps/web/package.json')).toBe('workspace:*');
+    expect(JSON.parse(tree.read('apps/web/project.json', 'utf-8')!).tags).toEqual(['scope:frontend']);
+  });
+
+  it('is idempotent: a second run reports present and asks for no install', () => {
+    const tree = linkedTree('pnpm');
+    runAddBackend(tree, { backend: 'nest' });
+    const web = tree.read('apps/web/package.json', 'utf-8');
+    const second = runAddBackend(tree, { backend: 'nest' });
+    expect(second.sharedTypesDependencies?.map((entry) => entry.action)).toEqual(['present', 'present']);
+    expect(second.installCommand).toBeUndefined();
+    expect(tree.read('apps/web/package.json', 'utf-8')).toBe(web);
+    const text = renderAddBackendReport(second, false);
+    expect(text).toContain('dependency @acme/shared-types ("workspace:*"): already declared in apps/web/package.json, apps/api/package.json');
+    expect(text).not.toContain('link it');
+  });
+
+  it('counts a devDependencies entry as declared', () => {
+    const tree = linkedTree('pnpm');
+    const api = JSON.parse(API) as Record<string, unknown>;
+    tree.write('apps/api/package.json', `${JSON.stringify({ ...api, devDependencies: { '@acme/shared-types': 'workspace:*' } }, null, 2)}\n`);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.sharedTypesDependencies?.find((entry) => entry.project === '@acme/api')?.action).toBe('present');
+    expect(declared(tree, 'apps/api/package.json')).toBeUndefined();
+  });
+
+  it('writes nothing with --dryRun but reports what it would add', () => {
+    const tree = linkedTree('pnpm');
+    const before = tree.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const report = runAddBackend(tree, { backend: 'nest', dryRun: true });
+    expect(tree.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+    expect(report.sharedTypesDependencies?.map((entry) => entry.action)).toEqual(['added', 'added']);
+    expect(report.installCommand).toBe('pnpm install --no-frozen-lockfile');
+  });
+
+  it('writes no dependency when the package manager is unknown — there is no registration to link', () => {
+    const tree = linkedTree('npm');
+    tree.delete('package-lock.json');
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.packageManagerNote).toContain('could not be detected');
+    expect(report.workspaceGlob).toBe('unrecognized');
+    expect(report.sharedTypesDependencies).toBeUndefined();
+    expect(report.installCommand).toBeUndefined();
+    expect(tree.read('apps/web/package.json', 'utf-8')).toBe(WEB);
+  });
+
+  it('refuses before any write when a wired app’s package.json next to its project.json is unparseable', () => {
+    const tree = linkedTree('pnpm');
+    tree.write('apps/web/project.json', `${JSON.stringify({ name: '@acme/web', projectType: 'application', tags: [] }, null, 2)}\n`);
+    tree.write('apps/web/package.json', '{ "name": ');
+    const before = tree.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.refused).toBe('invalid-project-json');
+    expect(report.invalidProjects).toEqual(['apps/web/package.json']);
+    expect(tree.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+  });
+
+  it('leaves a frontend at the workspace root out: its package.json is the root manifest the registration just wrote', () => {
+    const tree = linkedTree('npm');
+    tree.delete('apps/web/package.json');
+    tree.write('project.json', `${JSON.stringify({ name: 'web', projectType: 'application', tags: [] }, null, 2)}\n`);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.frontendProject).toBe('web');
+    expect(report.workspaceGlob).toBe('added');
+    const root = JSON.parse(tree.read('package.json', 'utf-8')!) as { workspaces: string[]; dependencies?: Record<string, string> };
+    expect(root.workspaces).toContain('libs/shared-types');
+    expect(root.dependencies).toBeUndefined();
+    expect(report.sharedTypesDependencies).toEqual([{ project: '@acme/api', file: 'apps/api/package.json', action: 'added' }]);
+  });
+
+  it('keeps the rest of package.json byte-for-byte', () => {
+    const tree = linkedTree('pnpm');
+    const web = '{\n  "name": "@acme/web",\n  "private": true,\n  "dependencies": {\n    "react": "^19.0.0"\n  },\n  "nx": { "projectType": "application", "tags": ["scope:frontend"] }\n}\n';
+    tree.write('apps/web/package.json', web);
+    runAddBackend(tree, { backend: 'nest' });
+    expect(tree.read('apps/web/package.json', 'utf-8')).toBe(
+      '{\n  "name": "@acme/web",\n  "private": true,\n  "dependencies": {\n    "react": "^19.0.0",\n    "@acme/shared-types": "workspace:*"\n  },\n  "nx": { "projectType": "application", "tags": ["scope:frontend"] }\n}\n',
+    );
   });
 });

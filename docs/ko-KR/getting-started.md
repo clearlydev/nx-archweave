@@ -183,7 +183,8 @@ pnpm nx g @clearlydev/nx-archweave:init …
 - `--frontend=next`면 1단계가 `--preset=next --appName=web --e2eTestRunner=none`이 되고, 앱이 이미 들어 있어서 2·3단계는 실행하지 않아요.
 - `--tailwind`를 주면 5단계에 `--tailwind=true`가 붙어요. `init`이 `add-tailwind`를 실행해요.
 - `--storybook`을 주면 `init` 뒤에 세 단계가 붙어요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <앱> --uiFramework=@storybook/react-vite`(Next.js는 `@storybook/nextjs`) `--no-interactive`, `nx g @clearlydev/nx-archweave:add-storybook --project=<앱> --example --applyEslint`.
-- 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 두 생성기 모두 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
+- `--tailwind`와 `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 두 생성기 모두 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
+- `--backend`를 주면 같은 설치가 `init` 바로 뒤에도 돌아요. `init` 안의 add-backend가 연결한 앱에 shared-types 의존성을 넣기 때문이에요.
 - pnpm은 마지막 단계가 하나 더 붙어요. pnpm이 건너뛴 의존성 빌드 스크립트를 기록하는 단계예요([pnpm 11](#pnpm-11) 참고).
 - bun도 마지막 단계가 하나 더 붙어요. bun이 막은 설치 스크립트를 `bun pm untrusted`로 보여 주는 단계예요.
 
@@ -204,7 +205,7 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 CLI는 끝날 때 이 단계들을 "Next steps"로, 같은 묶음으로 출력해요. `npx nx`는 어떤 패키지 매니저에서도 되고, CLI는 고른 패키지 매니저의 형식으로 출력해요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 웹 앱 프로젝트 이름은 `@<이름>/web`, API는 `@<이름>/api`이고, `<이름>`은 워크스페이스 이름이에요(Nx의 백엔드 단독 Nest 워크스페이스에서는 API가 `api`예요).
 
-1. 워크스페이스로 들어가요. 백엔드가 있으면 패키지 매니저의 install을 한 번 실행하세요. shared-types 패키지를 연결해요.
+1. 워크스페이스로 들어가요.
 
    ```bash
    cd my-app
@@ -309,10 +310,11 @@ api에는 Nx 24.0 기준으로 기존 앱에 e2e 프로젝트를 추가하는 �
 
 ### 생성된 워크스페이스의 알려진 문제
 
-둘 다 nx-archweave가 아니라 Nx가 만드는 설정에서 생기는 문제예요. create-nx-workspace 23.3.0과 24.0.1 모두에서 나타나요(2026-10-25 측정).
+앞의 두 가지는 nx-archweave가 아니라 Nx가 만드는 설정에서 생기는 문제예요. create-nx-workspace 23.3.0과 24.0.1 모두에서 나타나요(2026-10-25 측정).
 
 - **`typecheck`와 `build`를 한 번에 돌리면 TS6305로 실패할 수 있어요.** Nx가 만드는 앱 tsconfig는 typecheck 결과물(`.d.ts`, `tsbuildinfo`)을 앱의 `dist`에 두는데, `build`가 이 폴더를 비워요. 둘이 동시에 돌면 typecheck가 자기 결과물이 사라진 걸 보고 `TS6305: Output file '…/dist/….d.ts' has not been built from source file`로 실패해요. 가끔 일어나는 문제예요. `nx run-many -t build` 다음에 `nx run-many -t typecheck`처럼 나눠 돌리거나 다시 실행하세요. 관련 Nx 이슈: [nrwl/nx#36744](https://github.com/nrwl/nx/issues/36744)
 - **bun + Next.js: web 앱의 `test`가 시작되지 않아요.** jest 설정이 `@nx/react/plugins/jest`로 변환하는데, bun의 기본 격리 설치는 `@nx/react`를 루트에 두지 않아요(`@nx/next`를 통해서만 들어와요). 그래서 jest가 `Module @nx/react/plugins/jest in the transform option was not found`를 보고해요. 관련 Nx 이슈는 찾지 못했어요. 측정에서는 bun의 hoisted 링커로 설치하면(`bun install --linker hoisted`) 이 문제가 나지 않았어요.
+- **Next.js: shared-types에서 값을 import하면 빌드가 실패해요.** 값 export(enum이나 `const`)를 Next.js 앱에서 import하면 Turbopack 빌드가 `Can't resolve './lib/api-types.js'`로 실패해요. 타입은 괜찮아요. 해결될 때까지(검토 중) shared-types에는 타입만 두거나 `import type`으로 가져오세요.
 
 ### 백엔드 단독 워크스페이스
 

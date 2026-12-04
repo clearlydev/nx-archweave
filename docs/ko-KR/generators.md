@@ -8,7 +8,7 @@
 
 제너레이터 18종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
 
-제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요. add-tailwind, add-storybook, add-fsd-lite가 의존성을 더한 뒤 출력하는 설치 명령은 CI에서도 lockfile을 갱신할 수 있게 나와요. pnpm은 `pnpm install --no-frozen-lockfile`, yarn 2 이상은 `yarn install --no-immutable`이에요(둘 다 `CI=true`면 lockfile을 잠가요). npm, bun, yarn 1은 그대로예요.
+제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요. add-tailwind, add-storybook, add-fsd-lite, add-backend가 의존성을 바꾼 뒤 출력하는 설치 명령은 CI에서도 lockfile을 갱신할 수 있게 나와요. pnpm은 `pnpm install --no-frozen-lockfile`, yarn 2 이상은 `yarn install --no-immutable`이에요(둘 다 `CI=true`면 lockfile을 잠가요). npm, bun, yarn 1은 그대로예요.
 
 ### 설정과 진단
 
@@ -130,6 +130,8 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 - `--backend`(필수), `--apiName`, `--frontendProject`, `--applyEslint`, `--dryRun`
 
 앱 생성 자체는 공식 경로를 따라요. `api` 프로젝트가 없으면 `add-backend`는 거부하고, 복사해 붙여 넣을 수 있는 `@nx` 명령을 보여줘요. 프론트엔드 없이 `api`만 있으면(백엔드 단독 워크스페이스) `api`만 배선해요.
+
+연결한 앱의 의존성에 shared-types 패키지도 넣어요(`workspace:*`, npm과 yarn 1은 `*`). 그래야 pnpm과 bun이 링크해요. 출력된 설치 명령을 실행하세요. `tsconfig.base.json` paths로 lib을 잇는 통합 레이아웃에서는 넣지 않아요. `package.json`이 없는 앱은 리포트에 이름과 넣을 줄을 보여줘요.
 
 #### `add-tailwind`
 
