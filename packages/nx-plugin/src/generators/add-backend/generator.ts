@@ -9,7 +9,11 @@ import {
   applyBoundaryConstraints,
   buildBoundarySnippet,
   composeBackendWiring,
+  entryImportsItself,
+  planSharedTypesSubpathEntry,
+  sharedTypesLayout,
   ESLINT_CONFIG_CANDIDATES,
+  loadsNxEslintPlugin,
   readBoundaryTags,
   readSharedTypesConfig,
   INSTALL_ASSUMES_PNPM,
@@ -208,7 +212,18 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
   const workspaceName = rootPackageJson
     ? ((JSON.parse(rootPackageJson) as { name?: string }).name ?? 'workspace')
     : 'workspace';
-  const wiring = composeBackendWiring({ workspaceName, tags: boundaryTags, ...(sharedTypesConfig === false ? {} : { sharedTypes: sharedTypesConfig }) });
+  // Where tsconfig paths link the lib (classic and integrated setups) its entry keeps the relative
+  // re-export: the package's own subpaths aren't in that alias. An unreadable tsconfig.base.json
+  // keeps it too. Everywhere else the workspace link is the wiring, and the entry re-exports through
+  // the package's subpaths so Next.js (Turbopack) can import its values.
+  const layout = sharedTypesLayout(tree.read('tsconfig.base.json', 'utf-8'));
+  const workspaceLinkLayout = withSharedTypes && layout === 'workspace-link';
+  const wiring = composeBackendWiring({
+    workspaceName,
+    tags: boundaryTags,
+    entry: workspaceLinkLayout ? 'subpath' : 'relative',
+    ...(sharedTypesConfig === false ? {} : { sharedTypes: sharedTypesConfig }),
+  });
   const [apiProjectName, apiConfig] = apiEntry;
   // The apps this run wires: they get the role tags and, where the workspace link is the
   // wiring, the shared-types dependency.
@@ -326,6 +341,51 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     ...(withSharedTypes ? [mergeTag(wiring.sharedTypesPackageName, wiring.tagByRole.shared)] : []),
   ];
 
+  // The shared-types entry. An existing one is rewritten only when it is the 0.7 template; an
+  // edited one is never touched — the report gives the whole entry and the exports to add. Its
+  // package.json is the tag file above, so the exports edit continues from that raw and both edits
+  // land together. A project.json-only lib (an older shape) has no package exports to work with.
+  const indexPath = `${sharedTypesRoot}/src/index.ts`;
+  let sharedTypesEntry: AddBackendReport['sharedTypesEntry'];
+  let sharedTypesEntryFix: AddBackendReport['sharedTypesEntryFix'];
+  if (withSharedTypes) {
+    const manifest = parsedTargets.get(wiring.sharedTypesPackageName);
+    if (!workspaceLinkLayout) {
+      sharedTypesEntry = 'relative';
+    } else if (sharedTypes === 'created') {
+      sharedTypesEntry = 'subpath';
+    } else if (manifest?.kind !== 'package') {
+      sharedTypesEntry = 'legacy';
+    } else {
+      const plan = planSharedTypesSubpathEntry(tree.read(indexPath, 'utf-8'), manifest.parsed['exports'], wiring.sharedTypesPackageName);
+      if (plan.status === 'converted') {
+        manifest.raw = setJsonValue(manifest.raw, ['exports'], plan.exports);
+        if (write) {
+          tree.write(manifest.path, manifest.raw);
+          tree.write(indexPath, plan.index);
+        }
+        sharedTypesEntry = 'converted';
+      } else if (plan.status === 'manual') {
+        sharedTypesEntry = 'manual';
+        sharedTypesEntryFix = { missing: plan.missing, index: plan.index, exportsToAdd: plan.exportsToAdd };
+      } else {
+        sharedTypesEntry = 'present';
+      }
+    }
+  }
+  // The subpath entry opens with an eslint-disable comment for @nx/enforce-module-boundaries;
+  // where the root config doesn't load that plugin, ESLint reports the comment as unused. An entry
+  // that doesn't import the package by its own name needs no comment.
+  let eslintWithoutNxPlugin: true | undefined;
+  const entryHasComment =
+    sharedTypesEntry === 'subpath' ||
+    sharedTypesEntry === 'converted' ||
+    (sharedTypesEntry === 'present' && entryImportsItself(tree.read(indexPath, 'utf-8') ?? '', wiring.sharedTypesPackageName));
+  if (entryHasComment) {
+    const rootEslint = ESLINT_CONFIG_CANDIDATES.map((candidate) => tree.read(candidate, 'utf-8')).find((text) => text !== null);
+    if (rootEslint !== undefined && rootEslint !== null && !loadsNxEslintPlugin(rootEslint)) eslintWithoutNxPlugin = true;
+  }
+
   // tsconfig.base.json path alias — for classic setups that carry a baseUrl, and for
   // integrated ones that resolve libs through `paths` without one (Nx 23's nest preset:
   // `paths: {}`, no baseUrl, no workspace packages — measured 2026-10-16); there the
@@ -411,6 +471,10 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     sharedTypesRoot: withSharedTypes ? sharedTypesRoot : undefined,
     config: configOutcome,
     packageManager,
+    ...(sharedTypesEntry !== undefined ? { sharedTypesEntry } : {}),
+    ...(sharedTypesEntryFix !== undefined ? { sharedTypesEntryFix } : {}),
+    ...(sharedTypesEntry === 'relative' && layout !== 'workspace-link' ? { sharedTypesLayout: layout } : {}),
+    ...(eslintWithoutNxPlugin ? { eslintWithoutNxPlugin } : {}),
     ...(sharedTypesDependencies !== undefined ? { sharedTypesDependencies, sharedTypesDependencySpec: sharedTypesSpec } : {}),
     ...(needsInstall ? { installCommand: pmCommands.install } : {}),
     ...(packageManagerNote !== undefined ? { packageManagerNote } : {}),

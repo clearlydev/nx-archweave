@@ -42,6 +42,16 @@ export interface AddBackendReport {
   sharedTypesDependencySpec?: string;
   /** The install to run, when the registration or a dependency changed. */
   installCommand?: string;
+  /** The shared-types entry: `subpath` (written so), `relative` (tsconfig paths link the lib, or
+   * tsconfig.base.json is unreadable — `sharedTypesLayout` says which), `converted` (a 0.7 entry
+   * rewritten), `present` (already without relative imports), `manual` (edited or missing — never
+   * written; `sharedTypesEntryFix` is the entry as it should read and the exports to add),
+   * `legacy` (a project.json-only lib, left alone). */
+  sharedTypesEntry?: 'subpath' | 'relative' | 'converted' | 'present' | 'manual' | 'legacy';
+  sharedTypesLayout?: 'tsconfig-paths' | 'unreadable';
+  sharedTypesEntryFix?: { missing: boolean; index: string; exportsToAdd: Record<string, unknown> };
+  /** The root ESLint config doesn't load @nx/eslint-plugin, so the entry's disable comment is unused. */
+  eslintWithoutNxPlugin?: true;
 }
 
 /** Section body, no header — init prints its own `## add-backend` title and
@@ -102,6 +112,38 @@ export function renderAddBackendBody(report: AddBackendReport): string {
         ? '  shared-types lib: none (sharedTypes: false in toolkit.config.json)'
         : `  ${libPath}: already exists — skipped`,
   );
+  if (report.sharedTypesEntry !== undefined) {
+    const entry = `${libPath}/src/index.ts`;
+    lines.push(
+      {
+        subpath: `  ${entry}: re-exports through package subpaths, so Next.js apps can import its values — give each new lib file a line: export * from '${report.sharedTypesPackage}/lib/<file>'`,
+        relative:
+          report.sharedTypesLayout === 'unreadable'
+            ? `  ${entry}: relative re-export kept — tsconfig.base.json isn't plain JSON (comments or trailing commas?), so add-backend can't tell how the lib is linked`
+            : `  ${entry}: relative re-export — tsconfig paths link the lib, and the package's own subpaths aren't in that alias, so importing a value into a Next.js app isn't supported here`,
+        converted: `  ${entry}: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./generated and ./lib/*`,
+        present: `  ${entry}: re-exports without relative imports — left as is`,
+        manual: report.sharedTypesEntryFix?.missing
+          ? `  ${entry}: not found — create it with:`
+          : `  ${entry}: not the 0.7 template — left as is. To let Next.js apps import its values, make it read:`,
+        legacy: `  ${libPath}: a project.json library with no package.json (an older shape) — its entry is left as is`,
+      }[report.sharedTypesEntry],
+    );
+    const fix = report.sharedTypesEntryFix;
+    if (report.sharedTypesEntry === 'manual' && fix !== undefined) {
+      for (const line of fix.index.replace(/\n$/, '').split('\n')) lines.push(`      ${line}`);
+      const added = Object.entries(fix.exportsToAdd);
+      if (added.length > 0) {
+        lines.push(`    and add to ${libPath}/package.json "exports":`);
+        for (const [key, value] of added) lines.push(`      "${key}": ${JSON.stringify(value)}`);
+      }
+    }
+    if (report.eslintWithoutNxPlugin) {
+      lines.push(
+        "  note: the root ESLint config doesn't load @nx/eslint-plugin, so ESLint reports the entry's eslint-disable comment as unused — a warning, which fails a lint run with --max-warnings=0",
+      );
+    }
+  }
   if (report.config !== undefined && report.config !== 'unchanged') {
     lines.push(`  toolkit.config.json: backend "${report.backend}" recorded (${report.config}) — doctor's backend checks now run`);
   }
