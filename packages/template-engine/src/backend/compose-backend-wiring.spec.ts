@@ -1,4 +1,11 @@
-import { addSharedTypesNpmWorkspace, addSharedTypesWorkspaceGlob, composeBackendWiring } from './compose-backend-wiring.ts';
+import {
+  addSharedTypesNpmWorkspace,
+  addSharedTypesWorkspaceGlob,
+  composeBackendWiring,
+  entryImportsItself,
+  planSharedTypesSubpathEntry,
+  sharedTypesLayout,
+} from './compose-backend-wiring.ts';
 
 describe('composeBackendWiring', () => {
   it('produces the three shared-types files as a package.json workspace project', () => {
@@ -11,6 +18,18 @@ describe('composeBackendWiring', () => {
     const pkg = JSON.parse(wiring.sharedTypesFiles[0].content);
     expect(pkg.nx.tags).toEqual(['scope:shared']);
     expect(pkg.exports['.'].import).toBe('./src/index.ts');
+  });
+
+  it('writes the subpath entry and exports when asked; the relative 0.7 entry otherwise', () => {
+    const files = (entry?: 'subpath' | 'relative') =>
+      Object.fromEntries(composeBackendWiring({ workspaceName: '@org/source', ...(entry ? { entry } : {}) }).sharedTypesFiles.map((f) => [f.filePath, f.content]));
+    const subpath = files('subpath');
+    expect(subpath['libs/shared-types/src/index.ts']).toBe("/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@org/shared-types/lib/api-types';\n");
+    expect(Object.keys(JSON.parse(subpath['libs/shared-types/package.json']).exports)).toEqual(['.', './generated', './lib/*']);
+    for (const relative of [files('relative'), files()]) {
+      expect(relative['libs/shared-types/src/index.ts']).toBe("export * from './lib/api-types.js';\n");
+      expect(Object.keys(JSON.parse(relative['libs/shared-types/package.json']).exports)).toEqual(['.']);
+    }
   });
 
   it('derives the package name from a bare workspace name', () => {
@@ -142,5 +161,101 @@ describe('addSharedTypesNpmWorkspace — line-surgical write', () => {
     const after = added(before);
     expect(JSON.parse(after).description).toBe('has "workspaces": [ in it');
     expect(JSON.parse(after).workspaces).toEqual(['apps/*', 'libs/shared-types']);
+  });
+});
+
+describe('planSharedTypesSubpathEntry', () => {
+  const file = (path: string) => ({ types: path, import: path, default: path });
+  const RELATIVE_INDEX = "export * from './lib/api-types.js';\n";
+  const RELATIVE_EXPORTS = { '.': file('./src/index.ts') };
+
+  it('rewrites the 0.7 template: the relative entry and its exports, keys in any order', () => {
+    const reordered = { '.': { default: './src/index.ts', import: './src/index.ts', types: './src/index.ts' } };
+    for (const exports of [RELATIVE_EXPORTS, reordered]) {
+      expect(planSharedTypesSubpathEntry(RELATIVE_INDEX, exports, '@org/shared-types')).toEqual({
+        status: 'converted',
+        index: "/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@org/shared-types/lib/api-types';\n",
+        exports: { '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') },
+      });
+    }
+  });
+
+  it('leaves an entry with no relative import as it is', () => {
+    expect(planSharedTypesSubpathEntry("/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@org/shared-types/lib/api-types';\n", RELATIVE_EXPORTS, '@org/shared-types')).toEqual({ status: 'present' });
+  });
+
+  const C = '/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */';
+  const D3_EXPORTS = { './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') };
+
+  // The manual result is the whole entry as it should read, so following it completes the subpath
+  // entry: every relative re-export turned into its subpath, the rest of the file kept, the comment
+  // first, and every exports entry those subpaths need.
+  it('never rewrites an edited entry: it gives the entry with each relative re-export turned into its subpath, and the exports to add', () => {
+    const edited = "export * from './lib/api-types.js';\nexport { Extra } from './lib/extra';\nexport type Local = { id: string };\n";
+    expect(planSharedTypesSubpathEntry(edited, RELATIVE_EXPORTS, '@org/shared-types')).toEqual({
+      status: 'manual',
+      missing: false,
+      index: `${C}\nexport * from '@org/shared-types/lib/api-types';\nexport { Extra } from '@org/shared-types/lib/extra';\nexport type Local = { id: string };\n`,
+      exportsToAdd: D3_EXPORTS,
+    });
+  });
+
+  it('adds an exports entry for a relative re-export outside lib/', () => {
+    const plan = planSharedTypesSubpathEntry("export * from './models/user.js';\n", RELATIVE_EXPORTS, '@org/shared-types');
+    expect(plan).toMatchObject({ status: 'manual', index: `${C}\nexport * from '@org/shared-types/models/user';\n` });
+    expect(plan.status === 'manual' && plan.exportsToAdd).toEqual({ ...D3_EXPORTS, './models/user': file('./src/models/user.ts') });
+  });
+
+  it('keeps an existing comment and asks only for the exports entries that are missing', () => {
+    const plan = planSharedTypesSubpathEntry(`${C}\nexport * from './lib/api-types.js';\n`, { ...RELATIVE_EXPORTS, './lib/*': file('./src/lib/*.ts') }, '@org/shared-types');
+    expect(plan).toEqual({ status: 'manual', missing: false, index: `${C}\nexport * from '@org/shared-types/lib/api-types';\n`, exportsToAdd: { './generated': file('./src/generated.ts') } });
+  });
+
+  it('edited exports with the template entry, and a missing entry, get the template entry', () => {
+    expect(planSharedTypesSubpathEntry(RELATIVE_INDEX, { '.': './src/index.ts' }, '@org/shared-types')).toEqual({
+      status: 'manual',
+      missing: false,
+      index: `${C}\nexport * from '@org/shared-types/lib/api-types';\n`,
+      exportsToAdd: D3_EXPORTS,
+    });
+    expect(planSharedTypesSubpathEntry(null, RELATIVE_EXPORTS, '@org/shared-types')).toEqual({
+      status: 'manual',
+      missing: true,
+      index: `${C}\nexport * from '@org/shared-types/lib/api-types';\n`,
+      exportsToAdd: D3_EXPORTS,
+    });
+  });
+});
+
+describe('sharedTypesLayout', () => {
+  // add-backend and doctor read tsconfig.base.json through this one function, so they never disagree.
+  it('reads the workspace link where tsconfig.base.json is absent or has neither baseUrl nor paths', () => {
+    expect(sharedTypesLayout(null)).toBe('workspace-link');
+    expect(sharedTypesLayout('{}')).toBe('workspace-link');
+    expect(sharedTypesLayout(JSON.stringify({ compilerOptions: { composite: true, customConditions: ['@org/source'] } }))).toBe('workspace-link');
+  });
+
+  it('reads tsconfig paths where it has a baseUrl or a paths key', () => {
+    expect(sharedTypesLayout(JSON.stringify({ compilerOptions: { baseUrl: '.' } }))).toBe('tsconfig-paths');
+    expect(sharedTypesLayout(JSON.stringify({ compilerOptions: { paths: {} } }))).toBe('tsconfig-paths');
+  });
+
+  it('calls a file plain JSON.parse rejects unreadable — comments, trailing commas, garbage', () => {
+    expect(sharedTypesLayout('{\n  // TS solution\n  "compilerOptions": { "composite": true }\n}\n')).toBe('unreadable');
+    expect(sharedTypesLayout('{ "compilerOptions": { "composite": true, } }')).toBe('unreadable');
+    expect(sharedTypesLayout('{ not json')).toBe('unreadable');
+  });
+});
+
+describe('entryImportsItself', () => {
+  it('finds a re-export of the package by its own name, in either quote', () => {
+    expect(entryImportsItself("export * from '@org/shared-types/lib/api-types';\n", '@org/shared-types')).toBe(true);
+    expect(entryImportsItself('export * from "@org/shared-types/generated";\n', '@org/shared-types')).toBe(true);
+  });
+
+  it('does not take inline types, other packages, or a longer name', () => {
+    expect(entryImportsItself('export type A = { id: string };\n', '@org/shared-types')).toBe(false);
+    expect(entryImportsItself("export * from '@org/other/lib/x';\n", '@org/shared-types')).toBe(false);
+    expect(entryImportsItself("export * from '@org/shared-types-extra/lib/x';\n", '@org/shared-types')).toBe(false);
   });
 });

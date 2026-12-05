@@ -1,7 +1,12 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
+  SHARED_TYPES_ENTRY_COMMENT,
   sharedTypesApiTypesContent,
+  sharedTypesExports,
   sharedTypesIndexContent,
   sharedTypesPackageJsonContent,
+  sharedTypesSubpathIndexContent,
+  type SharedTypesEntry,
 } from '@nx-archweave/templates';
 import { DEFAULT_BOUNDARY_TAGS, type BoundaryTags } from './eslint-boundaries.ts';
 
@@ -48,22 +53,92 @@ export function composeBackendWiring(input: {
   workspaceName: string;
   tags?: BoundaryTags;
   sharedTypes?: { path: string; importPath?: string };
+  /** `subpath` where the workspace links packages; `relative` (the 0.7 entry) where tsconfig paths do. */
+  entry?: SharedTypesEntry;
 }): BackendWiring {
   const scoped = /^@([^/]+)\//.exec(input.workspaceName);
   const scope = scoped ? `@${scoped[1]}` : `@${input.workspaceName.split('/').pop() || 'workspace'}`;
   const sharedTypesRoot = input.sharedTypes?.path ?? DEFAULT_SHARED_TYPES_ROOT;
   const sharedTypesPackageName = input.sharedTypes?.importPath ?? `${scope}/shared-types`;
   const tagByRole = input.tags ?? DEFAULT_BOUNDARY_TAGS;
+  const entry = input.entry ?? 'relative';
   return {
     sharedTypesFiles: [
-      { filePath: `${sharedTypesRoot}/package.json`, content: sharedTypesPackageJsonContent(sharedTypesPackageName, tagByRole.shared) },
-      { filePath: `${sharedTypesRoot}/src/index.ts`, content: sharedTypesIndexContent() },
+      { filePath: `${sharedTypesRoot}/package.json`, content: sharedTypesPackageJsonContent(sharedTypesPackageName, tagByRole.shared, entry) },
+      { filePath: `${sharedTypesRoot}/src/index.ts`, content: entry === 'subpath' ? sharedTypesSubpathIndexContent(sharedTypesPackageName) : sharedTypesIndexContent() },
       { filePath: `${sharedTypesRoot}/src/lib/api-types.ts`, content: sharedTypesApiTypesContent() },
     ],
     sharedTypesPackageName,
     sharedTypesRoot,
     tagByRole,
   };
+}
+
+/** A relative specifier in an import or re-export (`'./…'`, `'../…'`). */
+const RELATIVE_SPECIFIER = /\b(?:from|import)\s*\(?\s*['"]\.{1,2}\//;
+
+type ExportsEntry = { types: string; import: string; default: string };
+
+export type SharedTypesEntryUpdate =
+  | { status: 'converted'; index: string; exports: ReturnType<typeof sharedTypesExports> }
+  | { status: 'present' }
+  | { status: 'manual'; missing: boolean; index: string; exportsToAdd: Record<string, ExportsEntry> };
+
+/** A relative re-export or import in the entry (`'./x.js'`), captured to turn into a subpath. */
+const RELATIVE_REEXPORT = /(\b(?:from|import)\s*\(?\s*)(['"])\.\/([^'"]+?)(?:\.(?:[mc]?[jt]s|[jt]sx))?\2/g;
+
+/** What a workspace-package layout's existing shared-types entry needs for Next.js to import its
+ * values. The 0.7 template (its relative entry and its exports, untouched) is rewritten to the
+ * subpath entry; an entry with no relative import is left alone; anything else was edited by
+ * someone, so it is never rewritten. For that case the result is the whole entry as it should read
+ * — each relative re-export turned into its subpath, the rest kept, the comment first — and the
+ * exports entries those subpaths need, so following it completes the subpath entry. */
+export function planSharedTypesSubpathEntry(index: string | null, exports: unknown, packageName: string): SharedTypesEntryUpdate {
+  if (index !== null && !RELATIVE_SPECIFIER.test(index)) return { status: 'present' };
+  if (index === sharedTypesIndexContent() && isDeepStrictEqual(exports, sharedTypesExports('relative'))) {
+    return { status: 'converted', index: sharedTypesSubpathIndexContent(packageName), exports: sharedTypesExports('subpath') };
+  }
+  const subpathExports = sharedTypesExports('subpath');
+  const needed: Record<string, ExportsEntry> = { './generated': subpathExports['./generated'], './lib/*': subpathExports['./lib/*'] };
+  let next: string;
+  if (index === null || index === sharedTypesIndexContent()) {
+    next = sharedTypesSubpathIndexContent(packageName);
+  } else {
+    const rewritten = index.replace(RELATIVE_REEXPORT, (_match, lead: string, quote: string, path: string) => {
+      if (!path.startsWith('lib/') && path !== 'generated') {
+        const file = `./src/${path}.ts`;
+        needed[`./${path}`] = { types: file, import: file, default: file };
+      }
+      return `${lead}${quote}${packageName}/${path}${quote}`;
+    });
+    next = rewritten.startsWith(SHARED_TYPES_ENTRY_COMMENT) ? rewritten : `${SHARED_TYPES_ENTRY_COMMENT}\n${rewritten}`;
+  }
+  const present = typeof exports === 'object' && exports !== null ? (exports as Record<string, unknown>) : {};
+  const exportsToAdd = Object.fromEntries(Object.entries(needed).filter(([key]) => present[key] === undefined));
+  return { status: 'manual', missing: index === null, index: next, exportsToAdd };
+}
+
+/** Whether the entry imports the package by its own name — what @nx/enforce-module-boundaries
+ * reports, so only then does the entry need its eslint-disable comment. */
+export function entryImportsItself(index: string, packageName: string): boolean {
+  const name = packageName.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  return new RegExp(`['"]${name}/`).test(index);
+}
+
+export type SharedTypesLayout = 'workspace-link' | 'tsconfig-paths' | 'unreadable';
+
+/** How the lib is linked, read from tsconfig.base.json: none, or one with neither a baseUrl nor
+ * `paths`, means the workspace package link (the TS solution setup); a baseUrl or a `paths` key
+ * means tsconfig paths (classic and integrated setups); a file plain JSON.parse rejects is
+ * unreadable. add-backend and doctor both read it here, so they decide the same way. */
+export function sharedTypesLayout(tsconfigText: string | null): SharedTypesLayout {
+  if (tsconfigText === null) return 'workspace-link';
+  try {
+    const options = (JSON.parse(tsconfigText) as { compilerOptions?: { baseUrl?: string; paths?: unknown } } | null)?.compilerOptions;
+    return options && (options.baseUrl || options.paths !== undefined) ? 'tsconfig-paths' : 'workspace-link';
+  } catch {
+    return 'unreadable';
+  }
 }
 
 export type WorkspaceGlobResult = { status: 'added'; text: string } | { status: 'present' } | { status: 'unrecognized' };
