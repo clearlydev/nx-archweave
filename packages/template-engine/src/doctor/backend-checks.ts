@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createDoctorCheck, type DoctorCheck, type ToolkitBackend } from '@nx-archweave/shared';
-import { classifyBoundaryConstraints, ESLINT_CONFIG_CANDIDATES, readBoundaryTags } from '../backend/eslint-boundaries.ts';
-import { readSharedTypesConfig } from '../backend/compose-backend-wiring.ts';
+import { SHARED_TYPES_ENTRY_COMMENT } from '@nx-archweave/templates';
+import { classifyBoundaryConstraints, ESLINT_CONFIG_CANDIDATES, loadsNxEslintPlugin, readBoundaryTags } from '../backend/eslint-boundaries.ts';
+import { entryImportsItself, planSharedTypesSubpathEntry, readSharedTypesConfig, sharedTypesLayout } from '../backend/compose-backend-wiring.ts';
 import { detectYarnFlavor, packageManagerCommands, workspaceDependencySpec, type SupportedPackageManager } from '../environment/package-manager.ts';
 import type { DoctorProject } from './doctor-projects.ts';
 import { projectImportsPackage } from './package-imports.ts';
@@ -14,6 +15,7 @@ export const BACKEND_CHECK_IDS = [
   'backend-config-consistency',
   'shared-types-lib',
   'shared-types-dependency',
+  'shared-types-entry',
   'boundary-constraints-applied',
   'boundary-tags-exist',
   'boundary-untagged-projects',
@@ -24,6 +26,7 @@ const CHECK_LABELS: Record<(typeof BACKEND_CHECK_IDS)[number], string> = {
   'backend-config-consistency': 'Backend config consistency',
   'shared-types-lib': 'shared-types library',
   'shared-types-dependency': 'shared-types declared where it is imported',
+  'shared-types-entry': 'shared-types entry for Next.js',
   'boundary-constraints-applied': 'Module-boundary constraints',
   'boundary-tags-exist': 'Boundary tags exist',
   'boundary-untagged-projects': 'Projects without a boundary tag',
@@ -222,6 +225,7 @@ export function buildBackendChecks(root: string, projects?: DoctorProject[], pac
     );
   }
   checks.push(buildSharedTypesDependencyCheck(root, sharedTypesConfig === false ? false : sharedTypesConfig.path, projects, packageManager));
+  checks.push(buildSharedTypesEntryCheck(root, sharedTypesConfig === false ? false : sharedTypesConfig.path, projects));
   const boundaryTags = readBoundaryTags(config);
 
   const eslintPath = ESLINT_CONFIG_CANDIDATES.find((candidate) => existsSync(join(root, candidate)));
@@ -422,6 +426,77 @@ function buildSharedTypesDependencyCheck(
 /** yarn 2+ installs into node_modules only with `nodeLinker: node-modules` in .yarnrc.yml. */
 function yarnUsesNodeModules(root: string): boolean {
   return /^nodeLinker:\s*["']?node-modules["']?\s*$/m.test(readText(join(root, '.yarnrc.yml')) ?? '');
+}
+
+const NEXT_CONFIGS = ['next.config.js', 'next.config.mjs', 'next.config.ts', 'next.config.cjs', 'next.config.mts'];
+
+/** A file-level eslint-disable that covers @nx/enforce-module-boundaries: rule-less, or naming it. */
+const ENTRY_DISABLE = /\/\*\s*eslint-disable(?:\s*(?:--|\*\/)|\s+[^*]*@nx\/enforce-module-boundaries)/;
+
+/** Next.js builds with Turbopack, which can't map a relative `.js` re-export in the shared-types
+ * entry to its `.ts` file, so a value imported from the package fails a Next.js app's build (types
+ * are erased and pass). Workspaces made before 0.8.0 have that entry; add-backend rewrites it while
+ * it is still the template. Where tsconfig paths link the lib, the relative entry stays by design.
+ * The subpath entry needs its eslint-disable comment where @nx/eslint-plugin runs: the module-
+ * boundaries rule reports a package importing itself by name, and `eslint --fix` in a workspace
+ * without the plugin may drop the comment as unused. */
+function buildSharedTypesEntryCheck(root: string, sharedTypesPath: string | false, projects: DoctorProject[] | undefined): DoctorCheck {
+  const id = 'shared-types-entry';
+  const label = CHECK_LABELS[id];
+  const skip = (message: string, evidence: string[] = []): DoctorCheck => createDoctorCheck({ id, label, status: 'not-applicable', message, evidence });
+  if (sharedTypesPath === false) return skip('no shared-types lib (sharedTypes: false in toolkit.config.json)', [CONFIG_PATH]);
+  const manifest = `${sharedTypesPath}/package.json`;
+  const packageName = readPackageName(join(root, manifest));
+  if (packageName === null) return skip(`Skipped — ${manifest} not found or has no name`);
+  // the same reading add-backend makes, so the two never disagree on what to do
+  const layout = sharedTypesLayout(readText(join(root, 'tsconfig.base.json')));
+  if (layout === 'tsconfig-paths') {
+    return skip(`Skipped — tsconfig.base.json paths link ${packageName}, so its entry keeps the relative re-export`, ['tsconfig.base.json']);
+  }
+  if (layout === 'unreadable') {
+    return skip(
+      "Skipped — tsconfig.base.json isn't plain JSON (comments or trailing commas?), and add-backend reads it the same way: it keeps the relative entry",
+      ['tsconfig.base.json'],
+    );
+  }
+  if (projects === undefined) return skip("Skipped — needs the workspace's Nx project list (run doctor through nx g)");
+  const entry = `${sharedTypesPath}/src/index.ts`;
+  const text = readText(join(root, entry));
+  if (text === null) return skip(`Skipped — ${entry} not found`);
+  const nextApps = projects.filter(
+    (project) => project.root !== '' && project.root !== '.' && NEXT_CONFIGS.some((file) => existsSync(join(root, project.root, file))),
+  );
+  const names = nextApps.map((project) => project.name).join(', ');
+
+  if (planSharedTypesSubpathEntry(text, undefined, packageName).status === 'present') {
+    const eslintConfig = ESLINT_CONFIG_CANDIDATES.map((candidate) => readText(join(root, candidate))).find((config) => config !== null);
+    if (entryImportsItself(text, packageName) && !ENTRY_DISABLE.test(text) && eslintConfig !== undefined && eslintConfig !== null && loadsNxEslintPlugin(eslintConfig)) {
+      return createDoctorCheck({
+        id,
+        label,
+        status: 'warning',
+        message: `${entry} re-exports through package subpaths but lacks its eslint-disable comment — @nx/enforce-module-boundaries reports those imports and suggests relative ones, which Turbopack can't resolve`,
+        evidence: [entry],
+        suggestedAction: `Put this line back at the top of ${entry}: ${SHARED_TYPES_ENTRY_COMMENT} — don't switch to relative imports (Turbopack can't resolve them in a Next.js build).`,
+      });
+    }
+    return createDoctorCheck({
+      id,
+      label,
+      status: 'pass',
+      message: nextApps.length === 0 ? `${entry} re-exports without relative imports` : `${entry} re-exports without relative imports, so ${names} can import its values`,
+      evidence: [entry],
+    });
+  }
+  if (nextApps.length === 0) return skip('no Next.js app in this workspace');
+  return createDoctorCheck({
+    id,
+    label,
+    status: 'warning',
+    message: `${entry} re-exports by relative path, which Turbopack can't resolve — importing a value (an enum or a const) from ${packageName} fails the build of ${names}; types are fine`,
+    evidence: [entry, ...nextApps.map((project) => project.name)],
+    suggestedAction: `Run add-backend again: it rewrites ${entry} if it is still the 0.7 template. Otherwise start ${entry} with ${SHARED_TYPES_ENTRY_COMMENT}, re-export through the package's subpaths — export * from '${packageName}/lib/api-types'; (a line per lib file) — and add "./lib/*" to "exports" in ${manifest}. Don't switch back to relative imports: Turbopack can't resolve them.`,
+  });
 }
 
 function readText(path: string): string | null {

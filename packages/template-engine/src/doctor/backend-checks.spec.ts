@@ -11,12 +11,13 @@ function byId(checks: ReturnType<typeof buildBackendChecks>, id: string) {
 }
 
 describe('buildBackendChecks', () => {
-  it('exports the seven backend check ids', () => {
+  it('exports the eight backend check ids', () => {
     expect(BACKEND_CHECK_IDS).toEqual([
       'backend-framework',
       'backend-config-consistency',
       'shared-types-lib',
       'shared-types-dependency',
+      'shared-types-entry',
       'boundary-constraints-applied',
       'boundary-tags-exist',
       'boundary-untagged-projects',
@@ -25,7 +26,7 @@ describe('buildBackendChecks', () => {
 
   it('all pass on a fully wired fullstack workspace (the untagged check needs the project list)', () => {
     const checks = buildBackendChecks(join(FIXTURES, 'fullstack-workspace'));
-    expect(checks).toHaveLength(7);
+    expect(checks).toHaveLength(8);
     expect(byId(checks, 'boundary-untagged-projects')?.status).toBe('not-applicable');
     expect(byId(checks, 'backend-framework')?.status).toBe('pass');
     expect(byId(checks, 'backend-config-consistency')?.status).toBe('pass');
@@ -340,5 +341,120 @@ describe('shared-types-dependency', () => {
     expect(result?.suggestedAction).toBe(
       'Add "@acme/shared-types" to "dependencies" in apps/web/package.json, apps/api/package.json — "workspace:*" with pnpm, yarn 2+ and bun, "*" with npm and yarn 1 — then run your package manager\'s install.',
     );
+  });
+});
+
+describe('shared-types-entry', () => {
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  });
+  const RELATIVE = "export * from './lib/api-types.js';\n";
+  const COMMENT = '/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */';
+  const SUBPATH = `${COMMENT}\nexport * from '@acme/shared-types/lib/api-types';\n`;
+  const NX_ESLINT = "import nx from '@nx/eslint-plugin';\nexport default [...nx.configs['flat/base']];\n";
+  function workspace(files: Record<string, string>, config: Record<string, unknown> = { backend: 'nest' }): string {
+    const root = mkdtempSync(join(tmpdir(), 'shared-types-entry-'));
+    roots.push(root);
+    const all: Record<string, string> = {
+      'toolkit.config.json': JSON.stringify(config),
+      'libs/shared-types/package.json': JSON.stringify({ name: '@acme/shared-types' }),
+      'libs/shared-types/src/index.ts': RELATIVE,
+      'apps/web/next.config.js': 'module.exports = {};\n',
+      'apps/api/src/main.ts': 'export {};\n',
+      ...files,
+    };
+    for (const [rel, content] of Object.entries(all)) {
+      mkdirSync(join(root, rel, '..'), { recursive: true });
+      writeFileSync(join(root, rel), content);
+    }
+    return root;
+  }
+  const project = (name: string, root: string): DoctorProject => ({ name, root, sourceRoot: `${root}/src`, tags: [] });
+  const PROJECTS = [project('@acme/web', 'apps/web'), project('@acme/api', 'apps/api'), project('@acme/shared-types', 'libs/shared-types')];
+  const check = (root: string, projects: DoctorProject[] | undefined = PROJECTS) => byId(buildBackendChecks(root, projects), 'shared-types-entry');
+
+  it('warns when a Next.js app meets an entry that re-exports by relative path', () => {
+    const result = check(workspace({}));
+    expect(result?.status).toBe('warning');
+    expect(result?.message).toBe(
+      "libs/shared-types/src/index.ts re-exports by relative path, which Turbopack can't resolve — importing a value (an enum or a const) from @acme/shared-types fails the build of @acme/web; types are fine",
+    );
+    expect(result?.evidence).toEqual(['libs/shared-types/src/index.ts', '@acme/web']);
+    expect(result?.suggestedAction).toBe(
+      `Run add-backend again: it rewrites libs/shared-types/src/index.ts if it is still the 0.7 template. Otherwise start libs/shared-types/src/index.ts with ${COMMENT}, re-export through the package's subpaths — export * from '@acme/shared-types/lib/api-types'; (a line per lib file) — and add "./lib/*" to "exports" in libs/shared-types/package.json. Don't switch back to relative imports: Turbopack can't resolve them.`,
+    );
+  });
+
+  it('finds a Next.js app by any next.config file', () => {
+    for (const config of ['next.config.mjs', 'next.config.ts', 'next.config.cjs']) {
+      const root = workspace({});
+      rmSync(join(root, 'apps/web/next.config.js'));
+      writeFileSync(join(root, 'apps/web', config), 'export default {};\n');
+      expect(check(root)?.status).toBe('warning');
+    }
+  });
+
+  it('passes when the entry has no relative import', () => {
+    const result = check(workspace({ 'libs/shared-types/src/index.ts': SUBPATH }));
+    expect(result?.status).toBe('pass');
+    expect(result?.message).toBe('libs/shared-types/src/index.ts re-exports without relative imports, so @acme/web can import its values');
+  });
+
+  it('warns when a subpath entry lost its eslint-disable comment and the root ESLint config loads the Nx plugin, Next.js app or not', () => {
+    const bare = "export * from '@acme/shared-types/lib/api-types';\n";
+    const expected = {
+      status: 'warning',
+      message:
+        "libs/shared-types/src/index.ts re-exports through package subpaths but lacks its eslint-disable comment — @nx/enforce-module-boundaries reports those imports and suggests relative ones, which Turbopack can't resolve",
+      suggestedAction: `Put this line back at the top of libs/shared-types/src/index.ts: ${COMMENT} — don't switch to relative imports (Turbopack can't resolve them in a Next.js build).`,
+    };
+    expect(check(workspace({ 'libs/shared-types/src/index.ts': bare, 'eslint.config.mjs': NX_ESLINT }))).toMatchObject(expected);
+    const noNext = workspace({ 'libs/shared-types/src/index.ts': bare, 'eslint.config.mjs': NX_ESLINT });
+    rmSync(join(noNext, 'apps/web/next.config.js'));
+    expect(check(noNext)).toMatchObject(expected);
+  });
+
+  it('accepts a comment that names the rule, and asks for none when the root config does not load the Nx plugin', () => {
+    const named = "/* eslint-disable @nx/enforce-module-boundaries -- subpaths */\nexport * from '@acme/shared-types/lib/api-types';\n";
+    expect(check(workspace({ 'libs/shared-types/src/index.ts': named, 'eslint.config.mjs': NX_ESLINT }))?.status).toBe('pass');
+    const bare = "export * from '@acme/shared-types/lib/api-types';\n";
+    expect(check(workspace({ 'libs/shared-types/src/index.ts': bare, 'eslint.config.mjs': 'export default [];\n' }))?.status).toBe('pass');
+    expect(check(workspace({ 'libs/shared-types/src/index.ts': bare }))?.status).toBe('pass');
+  });
+
+  it('reads tsconfig.base.json the way add-backend does: one that is not plain JSON is not applicable, never "run add-backend again"', () => {
+    const jsonc = '{\n  // TS solution\n  "compilerOptions": { "composite": true }\n}\n';
+    const result = check(workspace({ 'tsconfig.base.json': jsonc }));
+    expect(result?.status).toBe('not-applicable');
+    expect(result?.message).toBe(
+      "Skipped — tsconfig.base.json isn't plain JSON (comments or trailing commas?), and add-backend reads it the same way: it keeps the relative entry",
+    );
+    expect(result?.suggestedAction ?? '').not.toContain('add-backend again');
+  });
+
+  it('asks for no comment when the entry does not import the package by its own name', () => {
+    const inline = "export interface ApiHealthResponse {\n  status: 'ok';\n}\n";
+    expect(check(workspace({ 'libs/shared-types/src/index.ts': inline, 'eslint.config.mjs': NX_ESLINT }))?.status).toBe('pass');
+  });
+
+  it('is not applicable without a Next.js app, with tsconfig paths, sharedTypes false, no lib or no project list', () => {
+    const noNext = workspace({});
+    rmSync(join(noNext, 'apps/web/next.config.js'));
+    expect(check(noNext)?.message).toBe('no Next.js app in this workspace');
+
+    const paths = check(workspace({ 'tsconfig.base.json': JSON.stringify({ compilerOptions: { paths: { '@acme/shared-types': ['./libs/shared-types/src/index.ts'] } } }) }));
+    expect(paths?.status).toBe('not-applicable');
+    expect(paths?.message).toContain('tsconfig.base.json paths');
+
+    expect(check(workspace({}, { backend: 'nest', sharedTypes: false }))?.status).toBe('not-applicable');
+
+    const noLib = workspace({});
+    rmSync(join(noLib, 'libs/shared-types/package.json'));
+    expect(check(noLib)?.status).toBe('not-applicable');
+
+    const unlisted = byId(buildBackendChecks(workspace({}), undefined), 'shared-types-entry');
+    expect(unlisted?.status).toBe('not-applicable');
+    expect(unlisted?.message).toContain("needs the workspace's Nx project list");
   });
 });
