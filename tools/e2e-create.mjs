@@ -31,8 +31,9 @@
 //      add-backend report shows the deny-rule wiring
 //   2. libs/shared-types is registered (pnpm-workspace.yaml / workspaces field), and with a
 //      workspace link the frontend app and the api declare it (`workspace:*`, `*` on npm and
-//      yarn 1); a value and a type imported from it build, typecheck and test (Next.js: a type
-//      only), and a frontend import of a scope:backend library fails lint
+//      yarn 1) and its entry re-exports without relative paths; a value and a type imported from
+//      it build, typecheck and test (Next.js too), and a frontend import of a scope:backend library
+//      fails lint
 //   3. the generated workspace installs, `nx run-many -t build,lint` is green, then `-t typecheck,test`
 //      (bun × next skips the web app's test, a known Nx issue)
 //   4. `doctor --json --quiet` reports safe or manual-review-required (safe only with --review)
@@ -59,7 +60,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
-import { checkBoundaryViolation, checkSharedTypesDependency, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
+import { checkBoundaryViolation, checkSharedTypesDependency, checkSharedTypesEntry, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
@@ -328,11 +329,12 @@ if (frontend !== 'none') {
   stepLog.record('fsd layers');
 }
 
-// 4'''. shared-types (e2e-shared-types-probes.mjs): the frontend app and the api declare it, a
-// value and a type from it are imported before the install (the build, typecheck and test below
-// cover them), and a scope:backend library the frontend app declares is set up for the boundary
-// check after the build. Not in an integrated layout (tsconfig paths link the lib, no workspace
-// packages) and, for the boundary, not without a frontend app.
+// 4'''. shared-types (e2e-shared-types-probes.mjs): the frontend app and the api declare it, its entry
+// re-exports without relative paths, a value and a type from it are imported before the install
+// (the build, typecheck and test below cover them, Next.js included), and a scope:backend library
+// the frontend app declares is set up for the boundary check after the build. Not in an integrated
+// layout (tsconfig paths link the lib, the entry stays relative, no workspace packages) and, for the
+// boundary, not without a frontend app.
 const sharedTypesPackage = `@${demo}/shared-types`;
 const backendProbePackage = `@${demo}/backend-probe`;
 const apiDir = join(demoDir, 'apps', 'api');
@@ -340,6 +342,9 @@ if (withBackend && !integratedLayout) {
   const problem = checkSharedTypesDependency({ workspaceDir: demoDir, appDirs: [...(fsdApp === null ? [] : [fsdApp.dir]), apiDir], packageName: sharedTypesPackage, spec: workspaceSpec });
   if (problem !== null) fail('shared-types dependency', problem.error);
   stepLog.record('shared-types dependency');
+  const entryProblem = checkSharedTypesEntry({ sharedTypesDir: join(demoDir, 'libs', 'shared-types') });
+  if (entryProblem !== null) fail('shared-types entry', entryProblem.error, entryProblem.output);
+  stepLog.record('shared-types entry');
 }
 if (withBackend) {
   plantSharedTypesImports({ sharedTypesDir: join(demoDir, 'libs', 'shared-types'), packageName: sharedTypesPackage, apiDir, frontend, webDir: fsdApp?.dir });
