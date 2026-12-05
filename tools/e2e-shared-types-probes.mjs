@@ -3,9 +3,10 @@
 // it holds, or { error, output } saying what went wrong.
 //
 // pnpm and bun link a workspace package only into the projects that declare it, so the frontend
-// app and the api must declare shared-types; then a value and a type imported from it must build,
-// typecheck and test. A library tagged scope:backend that the frontend app declares must fail the
-// app's lint when the app imports it.
+// app and the api must declare shared-types; its entry must re-export without relative paths
+// (Turbopack can't resolve a relative `.js` re-export); then a value and a type imported from it
+// must build, typecheck and test — in a Next.js app too. A library tagged scope:backend that the
+// frontend app declares must fail the app's lint when the app imports it.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -30,6 +31,18 @@ export function checkSharedTypesDependency({ workspaceDir, appDirs, packageName,
   return null;
 }
 
+/** The shared-types entry re-exports through the package's own subpaths: no relative import in
+ * src/index.ts, its eslint-disable comment first (Nx's module-boundaries rule reports a package
+ * importing itself by name), and package.json exports list "./lib/*" for the lib files. */
+export function checkSharedTypesEntry({ sharedTypesDir }) {
+  const entry = readFileSync(join(sharedTypesDir, 'src', 'index.ts'), 'utf-8');
+  if (/\b(?:from|import)\s*\(?\s*['"]\.{1,2}\//.test(entry)) return { error: 'src/index.ts re-exports by relative path', output: entry };
+  if (!/^\/\*\s*eslint-disable\s+--/.test(entry)) return { error: 'src/index.ts does not open with its eslint-disable comment', output: entry };
+  const exports = readJson(join(sharedTypesDir, 'package.json')).exports ?? {};
+  if (!('./lib/*' in exports)) return { error: `package.json exports lack "./lib/*": ${JSON.stringify(Object.keys(exports))}` };
+  return null;
+}
+
 /** Puts `line` first in a source file: Nx's React lint config makes import/first an error. */
 function prependImport(file, line) {
   writeFileSync(file, `${line}\n${readFileSync(file, 'utf-8')}`);
@@ -39,9 +52,8 @@ function appendLine(file, line) {
   writeFileSync(file, `${readFileSync(file, 'utf-8')}\n${line}\n`);
 }
 
-/** A value export in shared-types, imported with a type into the api and a react-vite app.
- * Next.js gets a type only, in a file of its own (a page file may only export what Next.js
- * reads): a value import fails Turbopack's build there, a known issue left to a later release. */
+/** A value export in shared-types, imported with a type into the api and the web app. Next.js gets
+ * a route of its own (a page file may only export what Next.js reads), so next build compiles it. */
 export function plantSharedTypesImports({ sharedTypesDir, packageName, apiDir, frontend, webDir }) {
   const apiTypes = join(sharedTypesDir, 'src', 'lib', 'api-types.ts');
   writeFileSync(apiTypes, `${readFileSync(apiTypes, 'utf-8')}export const SHARED_TYPES_PROBE = 'ok' as const;\n`);
@@ -52,9 +64,11 @@ export function plantSharedTypesImports({ sharedTypesDir, packageName, apiDir, f
     appendLine(main, usage);
   }
   if (frontend === 'next') {
+    const route = join(webDir, 'src', 'app', 'shared-types-probe');
+    mkdirSync(route, { recursive: true });
     writeFileSync(
-      join(webDir, 'src', 'shared-types-probe.ts'),
-      `import type { ApiHealthResponse } from '${packageName}';\nexport const sharedTypesProbe: ApiHealthResponse = { status: 'ok' };\n`,
+      join(route, 'page.tsx'),
+      `${valueAndType}\n\nconst sharedTypesProbe: ApiHealthResponse = { status: SHARED_TYPES_PROBE };\n\nexport default function SharedTypesProbe() {\n  return <p>{sharedTypesProbe.status}</p>;\n}\n`,
     );
   }
 }

@@ -925,3 +925,189 @@ describe('runAddBackend — shared-types in the wired apps’ dependencies', () 
     );
   });
 });
+
+describe('runAddBackend — the shared-types entry Next.js can import values from', () => {
+  const app = (name: string) => `${JSON.stringify({ name, version: '0.0.1', private: true, nx: { projectType: 'application' } }, null, 2)}\n`;
+  // The TS solution setup create-nx-workspace makes: package.json projects, no tsconfig paths.
+  function linkTree(): Tree {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.write('apps/web/package.json', app('@acme/web'));
+    tree.write('apps/api/package.json', app('@acme/api'));
+    tree.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { composite: true } }, null, 2)}\n`);
+    tree.write('package.json', `${JSON.stringify({ name: '@acme/source', private: true }, null, 2)}\n`);
+    tree.write('pnpm-workspace.yaml', "packages:\n  - 'apps/*'\n");
+    return tree;
+  }
+  // What add-backend 0.7 wrote, as it wrote it (tags left out, so this run adds one to the same file).
+  const ENTRY_07 = "export * from './lib/api-types.js';\n";
+  const MANIFEST_07 = `${JSON.stringify(
+    {
+      name: '@acme/shared-types',
+      version: '0.0.1',
+      private: true,
+      type: 'module',
+      main: './src/index.ts',
+      types: './src/index.ts',
+      exports: { '.': { types: './src/index.ts', import: './src/index.ts', default: './src/index.ts' } },
+      nx: { projectType: 'library', tags: [], targets: {} },
+    },
+    null,
+    2,
+  )}\n`;
+  function with07(tree: Tree, entry = ENTRY_07): Tree {
+    tree.write('libs/shared-types/package.json', MANIFEST_07);
+    tree.write('libs/shared-types/src/index.ts', entry);
+    tree.write('libs/shared-types/src/lib/api-types.ts', "export interface ApiHealthResponse {\n  status: 'ok';\n}\n");
+    return tree;
+  }
+  const ENTRY_COMMENT = '/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */';
+  const SUBPATH_ENTRY = `${ENTRY_COMMENT}\nexport * from '@acme/shared-types/lib/api-types';\n`;
+  const exportsOf = (tree: Tree) => JSON.parse(tree.read('libs/shared-types/package.json', 'utf-8')!).exports;
+  const entryOf = (tree: Tree) => tree.read('libs/shared-types/src/index.ts', 'utf-8');
+
+  it('writes the subpath entry in a workspace-package layout', () => {
+    const tree = linkTree();
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(entryOf(tree)).toBe(SUBPATH_ENTRY);
+    expect(Object.keys(exportsOf(tree))).toEqual(['.', './generated', './lib/*']);
+    expect(report.sharedTypesEntry).toBe('subpath');
+    expect(renderAddBackendReport(report, false)).toContain(
+      "libs/shared-types/src/index.ts: re-exports through package subpaths, so Next.js apps can import its values — give each new lib file a line: export * from '@acme/shared-types/lib/<file>'",
+    );
+  });
+
+  it('keeps the relative entry where tsconfig paths link the lib, and when tsconfig.base.json cannot be parsed', () => {
+    for (const tsconfig of [`${JSON.stringify({ compilerOptions: { baseUrl: '.', paths: {} } })}\n`, `${JSON.stringify({ compilerOptions: { paths: {} } })}\n`, '{ not json']) {
+      const tree = linkTree();
+      tree.write('tsconfig.base.json', tsconfig);
+      const report = runAddBackend(tree, { backend: 'nest' });
+      expect(entryOf(tree)).toBe(ENTRY_07);
+      expect(Object.keys(exportsOf(tree))).toEqual(['.']);
+      expect(report.sharedTypesEntry).toBe('relative');
+    }
+    const paths = linkTree();
+    paths.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { baseUrl: '.', paths: {} } })}\n`);
+    expect(renderAddBackendReport(runAddBackend(paths, { backend: 'nest' }), false)).toContain(
+      "libs/shared-types/src/index.ts: relative re-export — tsconfig paths link the lib, and the package's own subpaths aren't in that alias, so importing a value into a Next.js app isn't supported here",
+    );
+    // doctor reads tsconfig.base.json the same way and says the same, so it never asks to run add-backend again
+    const jsonc = linkTree();
+    jsonc.write('tsconfig.base.json', '{\n  // TS solution\n  "compilerOptions": { "composite": true }\n}\n');
+    const report = runAddBackend(jsonc, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('relative');
+    expect(renderAddBackendReport(report, false)).toContain(
+      "libs/shared-types/src/index.ts: relative re-export kept — tsconfig.base.json isn't plain JSON (comments or trailing commas?), so add-backend can't tell how the lib is linked",
+    );
+  });
+
+  it('rewrites a 0.7 entry when add-backend runs again, keeping the rest of package.json', () => {
+    const tree = with07(linkTree());
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('converted');
+    expect(entryOf(tree)).toBe(SUBPATH_ENTRY);
+    const manifest = JSON.parse(tree.read('libs/shared-types/package.json', 'utf-8')!);
+    expect(Object.keys(manifest.exports)).toEqual(['.', './generated', './lib/*']);
+    // the shared tag lands in the same file in the same run
+    expect(manifest.nx.tags).toEqual(['scope:shared']);
+    expect({ ...manifest, exports: undefined, nx: undefined }).toEqual({ ...JSON.parse(MANIFEST_07), exports: undefined, nx: undefined });
+    expect(renderAddBackendReport(report, false)).toContain(
+      'libs/shared-types/src/index.ts: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./generated and ./lib/*',
+    );
+
+    const files = [entryOf(tree), tree.read('libs/shared-types/package.json', 'utf-8')];
+    const second = runAddBackend(tree, { backend: 'nest' });
+    expect(second.sharedTypesEntry).toBe('present');
+    expect([entryOf(tree), tree.read('libs/shared-types/package.json', 'utf-8')]).toEqual(files);
+    expect(renderAddBackendReport(second, false)).toContain('libs/shared-types/src/index.ts: re-exports without relative imports — left as is');
+  });
+
+  it('reports the whole entry for an edited one and never rewrites it — following it completes the subpath entry', () => {
+    const edited = `${ENTRY_07}export * from './lib/extra.js';\n`;
+    const tree = with07(linkTree(), edited);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('manual');
+    expect(entryOf(tree)).toBe(edited);
+    expect(Object.keys(exportsOf(tree))).toEqual(['.']);
+    const text = renderAddBackendReport(report, false);
+    expect(text).toContain(
+      [
+        "  libs/shared-types/src/index.ts: not the 0.7 template — left as is. To let Next.js apps import its values, make it read:",
+        `      ${ENTRY_COMMENT}`,
+        "      export * from '@acme/shared-types/lib/api-types';",
+        "      export * from '@acme/shared-types/lib/extra';",
+        '    and add to libs/shared-types/package.json "exports":',
+        '      "./generated": {"types":"./src/generated.ts","import":"./src/generated.ts","default":"./src/generated.ts"}',
+        '      "./lib/*": {"types":"./src/lib/*.ts","import":"./src/lib/*.ts","default":"./src/lib/*.ts"}',
+      ].join('\n'),
+    );
+  });
+
+  it('gives the entry to create when src/index.ts is missing, and leaves a project.json-only lib alone', () => {
+    const missing = with07(linkTree());
+    missing.delete('libs/shared-types/src/index.ts');
+    const report = runAddBackend(missing, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('manual');
+    expect(missing.exists('libs/shared-types/src/index.ts')).toBe(false);
+    expect(renderAddBackendReport(report, false)).toContain('  libs/shared-types/src/index.ts: not found — create it with:');
+
+    const legacy = linkTree();
+    legacy.write('libs/shared-types/project.json', `${JSON.stringify({ name: 'shared-types', projectType: 'library', tags: ['scope:shared'] }, null, 2)}\n`);
+    legacy.write('libs/shared-types/src/index.ts', ENTRY_07);
+    const legacyReport = runAddBackend(legacy, { backend: 'nest' });
+    expect(legacyReport.sharedTypesEntry).toBe('legacy');
+    expect(entryOf(legacy)).toBe(ENTRY_07);
+    expect(renderAddBackendReport(legacyReport, false)).toContain(
+      '  libs/shared-types: a project.json library with no package.json (an older shape) — its entry is left as is',
+    );
+  });
+
+  it('previews the rewrite with --dryRun and writes nothing', () => {
+    const tree = with07(linkTree());
+    const before = tree.listChanges().map((change) => [change.path, change.content?.toString()]);
+    const report = runAddBackend(tree, { backend: 'nest', dryRun: true });
+    expect(report.sharedTypesEntry).toBe('converted');
+    expect(tree.listChanges().map((change) => [change.path, change.content?.toString()])).toEqual(before);
+  });
+
+  it('leaves a 0.7 entry alone where tsconfig paths link the lib', () => {
+    const tree = with07(linkTree());
+    tree.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { baseUrl: '.', paths: {} } })}\n`);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('relative');
+    expect(entryOf(tree)).toBe(ENTRY_07);
+    expect(Object.keys(exportsOf(tree))).toEqual(['.']);
+  });
+
+  it('notes the unused-directive warning when the root ESLint config does not load the Nx plugin', () => {
+    const note =
+      "note: the root ESLint config doesn't load @nx/eslint-plugin, so ESLint reports the entry's eslint-disable comment as unused — a warning, which fails a lint run with --max-warnings=0";
+    const without = linkTree();
+    without.write('eslint.config.mjs', "import tseslint from 'typescript-eslint';\nexport default [{ files: ['**/*.ts'] }];\n");
+    const report = runAddBackend(without, { backend: 'nest' });
+    expect(report.eslintWithoutNxPlugin).toBe(true);
+    expect(renderAddBackendReport(report, false)).toContain(note);
+
+    const withPlugin = linkTree();
+    withPlugin.write('eslint.config.mjs', NX_DEFAULT_ESLINT);
+    expect(renderAddBackendReport(runAddBackend(withPlugin, { backend: 'nest' }), false)).not.toContain(note);
+    // no ESLint config at all: nothing lints the entry
+    expect(runAddBackend(linkTree(), { backend: 'nest' }).eslintWithoutNxPlugin).toBeUndefined();
+    // an entry that doesn't import itself needs no comment, so there is nothing to warn about
+    const inline = with07(linkTree(), "export interface ApiHealthResponse {\n  status: 'ok';\n}\n");
+    inline.write('eslint.config.mjs', "export default [];\n");
+    const inlineReport = runAddBackend(inline, { backend: 'nest' });
+    expect(inlineReport.sharedTypesEntry).toBe('present');
+    expect(inlineReport.eslintWithoutNxPlugin).toBeUndefined();
+    // the relative entry carries no comment
+    const paths = linkTree();
+    paths.write('eslint.config.mjs', "export default [];\n");
+    paths.write('tsconfig.base.json', `${JSON.stringify({ compilerOptions: { baseUrl: '.', paths: {} } })}\n`);
+    expect(runAddBackend(paths, { backend: 'nest' }).eslintWithoutNxPlugin).toBeUndefined();
+  });
+
+  it('says nothing about an entry with sharedTypes: false', () => {
+    const tree = linkTree();
+    tree.write('toolkit.config.json', JSON.stringify({ sharedTypes: false }));
+    expect(runAddBackend(tree, { backend: 'nest' }).sharedTypesEntry).toBeUndefined();
+  });
+});

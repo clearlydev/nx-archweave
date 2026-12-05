@@ -137,6 +137,12 @@ function findAllowAllMatches(masked: string): { index: number; length: number }[
   return matches;
 }
 
+/** Whether an ESLint config loads @nx/eslint-plugin: it imports or requires the package, or uses
+ * `nx.configs` (a config extending the root one). Comments don't count. */
+export function loadsNxEslintPlugin(configText: string): boolean {
+  return /@nx\/eslint-plugin|\bnx\.configs\b/.test(maskComments(configText));
+}
+
 export type BoundaryClassification = 'enforced' | 'allow-all' | 'unknown';
 
 /** Doctor's read-only view (the boundary-constraints-applied check). Comments

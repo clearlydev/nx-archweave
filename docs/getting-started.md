@@ -314,7 +314,11 @@ The first two come from Nx's generated setup, not from nx-archweave. They show u
 
 - **`typecheck` and `build` in one run can fail with TS6305.** Nx's generated app tsconfigs keep the typecheck output (`.d.ts` files and `tsbuildinfo`) in the app's `dist`, which `build` empties. When both run at once, typecheck can find its output gone: `TS6305: Output file '…/dist/….d.ts' has not been built from source file`. It's intermittent. Run them in two steps, `nx run-many -t build` and then `nx run-many -t typecheck`, or rerun. Related Nx issue: [nrwl/nx#36744](https://github.com/nrwl/nx/issues/36744).
 - **bun + Next.js: the web app's `test` can't start.** Its jest config transforms with `@nx/react/plugins/jest`, and bun's default isolated install doesn't put `@nx/react` at the root, because it only arrives through `@nx/next`. Jest then reports `Module @nx/react/plugins/jest in the transform option was not found`. No Nx issue was found for it. In our measurement, installing with bun's hoisted linker (`bun install --linker hoisted`) avoided it.
-- **Next.js: importing a value from shared-types fails the build.** A value export (an enum or a `const`) imported into a Next.js app fails Turbopack's build with `Can't resolve './lib/api-types.js'`; types are fine. Until this is resolved (under review), keep shared-types to types, or import them with `import type`.
+- **A Next.js app can't import a value from shared-types whose entry re-exports by relative path.** Turbopack can't resolve that path: a value export (an enum or a `const`) fails the build with `Can't resolve './lib/api-types.js'`; types are fine. Two kinds of workspace have that entry:
+  - Made with 0.7: run `add-backend` again (or `init`, which runs it). It rewrites the entry while the entry and its package.json `exports` are still the 0.7 template. Otherwise `doctor`'s `shared-types-entry` check gives the lines to change.
+  - Linked through `tsconfig.base.json` paths (classic and integrated layouts): the entry keeps relative re-exports, because the package's subpaths aren't in that alias, so importing a value into a Next.js app isn't supported there. Keep shared-types to types, or import them with `import type`.
+
+  Workspaces made with 0.8.0 or later in the workspace-package layout re-export through package subpaths and aren't affected.
 
 ### Backend-only workspaces
 

@@ -4,8 +4,7 @@ import {
   applyBoundaryConstraints,
   buildBoundarySnippet,
   classifyBoundaryConstraints,
-  SCOPE_CONSTRAINTS,
-} from './eslint-boundaries.ts';
+  SCOPE_CONSTRAINTS, loadsNxEslintPlugin } from './eslint-boundaries.ts';
 
 const FIXTURES = join(__dirname, '../../../../tools/fixtures/eslint-configs');
 const read = (name: string) => readFileSync(join(FIXTURES, name), 'utf-8');
@@ -124,5 +123,18 @@ describe('buildBoundarySnippet — applied shape', () => {
     expect(snippet).toContain("sourceTag: 'scope:frontend'"); // APPLIED_MARKER literal
     expect(snippet).toContain("notDependOnLibsWithTags: ['scope:backend']");
     expect(classifyBoundaryConstraints(snippet)).toBe('enforced');
+  });
+});
+
+describe('loadsNxEslintPlugin', () => {
+  it('reads the Nx plugin from a flat config that imports it or spreads nx.configs', () => {
+    expect(loadsNxEslintPlugin("import nx from '@nx/eslint-plugin';\nexport default [...nx.configs['flat/base']];\n")).toBe(true);
+    expect(loadsNxEslintPlugin("const nx = require('@nx/eslint-plugin');\nmodule.exports = [...nx.configs['flat/base']];\n")).toBe(true);
+    expect(loadsNxEslintPlugin("import base from '../../eslint.config.mjs';\nexport default [...base, ...nx.configs['flat/react']];\n")).toBe(true);
+  });
+
+  it('does not take a config without it, or one that only names it in a comment', () => {
+    expect(loadsNxEslintPlugin("import tseslint from 'typescript-eslint';\nexport default [{ files: ['**/*.ts'] }];\n")).toBe(false);
+    expect(loadsNxEslintPlugin("// we dropped @nx/eslint-plugin and nx.configs\nexport default [];\n")).toBe(false);
   });
 });
