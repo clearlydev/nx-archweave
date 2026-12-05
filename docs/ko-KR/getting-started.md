@@ -314,7 +314,11 @@ api에는 Nx 24.0 기준으로 기존 앱에 e2e 프로젝트를 추가하는 �
 
 - **`typecheck`와 `build`를 한 번에 돌리면 TS6305로 실패할 수 있어요.** Nx가 만드는 앱 tsconfig는 typecheck 결과물(`.d.ts`, `tsbuildinfo`)을 앱의 `dist`에 두는데, `build`가 이 폴더를 비워요. 둘이 동시에 돌면 typecheck가 자기 결과물이 사라진 걸 보고 `TS6305: Output file '…/dist/….d.ts' has not been built from source file`로 실패해요. 가끔 일어나는 문제예요. `nx run-many -t build` 다음에 `nx run-many -t typecheck`처럼 나눠 돌리거나 다시 실행하세요. 관련 Nx 이슈: [nrwl/nx#36744](https://github.com/nrwl/nx/issues/36744)
 - **bun + Next.js: web 앱의 `test`가 시작되지 않아요.** jest 설정이 `@nx/react/plugins/jest`로 변환하는데, bun의 기본 격리 설치는 `@nx/react`를 루트에 두지 않아요(`@nx/next`를 통해서만 들어와요). 그래서 jest가 `Module @nx/react/plugins/jest in the transform option was not found`를 보고해요. 관련 Nx 이슈는 찾지 못했어요. 측정에서는 bun의 hoisted 링커로 설치하면(`bun install --linker hoisted`) 이 문제가 나지 않았어요.
-- **Next.js: shared-types에서 값을 import하면 빌드가 실패해요.** 값 export(enum이나 `const`)를 Next.js 앱에서 import하면 Turbopack 빌드가 `Can't resolve './lib/api-types.js'`로 실패해요. 타입은 괜찮아요. 해결될 때까지(검토 중) shared-types에는 타입만 두거나 `import type`으로 가져오세요.
+- **shared-types 진입 파일이 상대 경로로 다시 내보내면, Next.js 앱이 값을 import하지 못해요.** Turbopack이 그 경로를 찾지 못해서, 값 export(enum이나 `const`)를 import하면 빌드가 `Can't resolve './lib/api-types.js'`로 실패해요. 타입은 괜찮아요. 이런 진입 파일을 가진 워크스페이스는 두 가지예요.
+  - 0.7로 만든 워크스페이스: `add-backend`를 다시 돌리세요(add-backend를 부르는 `init`도 돼요). 진입 파일과 package.json의 `exports`가 아직 0.7 템플릿 그대로면 고쳐 줘요. 그렇지 않으면 `doctor`의 `shared-types-entry` 체크가 바꿀 줄을 알려 줘요.
+  - `tsconfig.base.json` paths로 잇는 워크스페이스(classic, integrated 레이아웃): 그 별칭에는 패키지 서브패스가 없어서 진입 파일이 상대 경로로 다시 내보내요. 그래서 그곳에서는 Next.js 앱에서 값을 import하는 것을 지원하지 않아요. shared-types에는 타입만 두거나 `import type`으로 가져오세요.
+
+  0.8.0 이후 워크스페이스 패키지 레이아웃으로 만든 워크스페이스는 패키지 서브패스로 다시 내보내서 해당하지 않아요.
 
 ### 백엔드 단독 워크스페이스
 
