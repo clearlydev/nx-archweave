@@ -1,4 +1,11 @@
-import { sharedTypesApiTypesContent, sharedTypesIndexContent, sharedTypesPackageJsonContent } from './shared-types.ts';
+import {
+  SHARED_TYPES_ENTRY_COMMENT,
+  sharedTypesApiTypesContent,
+  sharedTypesExports,
+  sharedTypesIndexContent,
+  sharedTypesPackageJsonContent,
+  sharedTypesSubpathIndexContent,
+} from './shared-types.ts';
 
 describe('shared-types library content', () => {
   it('ships a demonstrative ApiHealthResponse type', () => {
@@ -17,5 +24,29 @@ describe('shared-types library content', () => {
     expect(parsed.nx.projectType).toBe('library');
     expect(parsed.nx.tags).toEqual(['scope:shared']);
     expect(parsed.nx.targets).toEqual({});
+  });
+
+  // Turbopack can't map a relative `.js` re-export to its `.ts` file, so a Next.js app importing a
+  // value from the package failed its build; a re-export through the package's own subpath resolves.
+  it('the subpath entry re-exports api-types through the package name, with no relative import', () => {
+    const entry = sharedTypesSubpathIndexContent('@org/shared-types');
+    // @nx/enforce-module-boundaries reports a project importing itself by name and suggests a
+    // relative import — the one Turbopack can't resolve. The comment names no rule: a workspace
+    // without @nx/eslint-plugin would report an unknown rule in it as an error.
+    expect(entry).toBe("/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@org/shared-types/lib/api-types';\n");
+    expect(SHARED_TYPES_ENTRY_COMMENT).toBe('/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */');
+    expect(entry).not.toMatch(/['"]\.{1,2}\//);
+  });
+
+  it('subpath exports name the generated file and every lib file; relative exports keep the 0.7 entry only', () => {
+    const file = (path: string) => ({ types: path, import: path, default: path });
+    expect(sharedTypesExports('subpath')).toEqual({
+      '.': file('./src/index.ts'),
+      './generated': file('./src/generated.ts'),
+      './lib/*': file('./src/lib/*.ts'),
+    });
+    expect(sharedTypesExports('relative')).toEqual({ '.': file('./src/index.ts') });
+    expect(JSON.parse(sharedTypesPackageJsonContent('@org/shared-types', 'scope:shared', 'subpath')).exports).toEqual(sharedTypesExports('subpath'));
+    expect(JSON.parse(sharedTypesPackageJsonContent('@org/shared-types')).exports).toEqual(sharedTypesExports('relative'));
   });
 });

@@ -10,8 +10,35 @@
  * already carry a baseUrl.
  */
 
+/** The 0.7 entry: a relative re-export. Kept for workspaces that link the lib through
+ * tsconfig.base.json paths, where the package's own subpaths aren't in the alias. */
 export function sharedTypesIndexContent(): string {
   return `export * from './lib/api-types.js';\n`;
+}
+
+/** The entry re-exports through the package's own subpaths, with no relative import: Turbopack
+ * can't map a relative `.js` re-export to its `.ts` file, so a Next.js app importing a value
+ * failed its build. A new lib file gets one more line, `export * from '<pkg>/lib/<file>'`. */
+export function sharedTypesSubpathIndexContent(packageName: string): string {
+  return `${SHARED_TYPES_ENTRY_COMMENT}\nexport * from '${packageName}/lib/api-types';\n`;
+}
+
+/** First line of the subpath entry. @nx/enforce-module-boundaries reports a project importing
+ * itself by name and suggests a relative import — the one Turbopack can't resolve. It names no
+ * rule: ESLint reports an unknown rule in a disable comment as an error, and a workspace without
+ * @nx/eslint-plugin would hit that (there the comment is only an unused-directive warning). */
+export const SHARED_TYPES_ENTRY_COMMENT =
+  '/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */';
+
+export type SharedTypesEntry = 'subpath' | 'relative';
+
+/** package.json `exports`: the entry, plus — for the subpath entry — the generated file and every
+ * lib file, so adding a lib file needs no change here. */
+export function sharedTypesExports(entry: SharedTypesEntry): Record<string, { types: string; import: string; default: string }> {
+  const file = (path: string) => ({ types: path, import: path, default: path });
+  return entry === 'subpath'
+    ? { '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') }
+    : { '.': file('./src/index.ts') };
 }
 
 export function sharedTypesApiTypesContent(): string {
@@ -28,7 +55,7 @@ export function sharedTypesApiTypesContent(): string {
 
 /** @param packageName e.g. `@org/shared-types` — also the import specifier. */
 /** `sharedTag` is the tag the shared role carries (`boundaries.tags.shared`). */
-export function sharedTypesPackageJsonContent(packageName: string, sharedTag = 'scope:shared'): string {
+export function sharedTypesPackageJsonContent(packageName: string, sharedTag = 'scope:shared', entry: SharedTypesEntry = 'relative'): string {
   return `${JSON.stringify(
     {
       name: packageName,
@@ -37,13 +64,7 @@ export function sharedTypesPackageJsonContent(packageName: string, sharedTag = '
       type: 'module',
       main: './src/index.ts',
       types: './src/index.ts',
-      exports: {
-        '.': {
-          types: './src/index.ts',
-          import: './src/index.ts',
-          default: './src/index.ts',
-        },
-      },
+      exports: sharedTypesExports(entry),
       nx: {
         projectType: 'library',
         tags: [sharedTag],
