@@ -93,7 +93,7 @@ In the option lists below:
 
 A preset-driven pipeline over the five `add-*` generators: `add-fsd-lite`, `add-agent-rules`, `add-github-templates`, `add-review` and `add-backend`. `--tailwind` runs `add-tailwind` for the app, and `--storybook` runs `add-storybook` once Nx's Storybook setup is there (otherwise the report lists its steps); left out, both run again for the projects they recorded. `init` never passes `--tailwind` to `add-storybook`. After the run, `init` does a best-effort validation (actionlint, `nx graph`).
 
-Options: `--preset`†, `--frontend`†, `--backend`, `--packageManager`, `--locale`, `--aiHosts`, `--reviewProvider`, `--fsd`, `--agentRules`, `--githubTemplates`, `--review`, `--tailwind`, `--storybook`, `--applyEslint`, `--allowDirty`, `--dryRun`
+Options: `--preset`†, `--frontend`†, `--backend`, `--packageManager`, `--locale`, `--aiHosts`, `--reviewProvider`, `--fsd`, `--agentRules`, `--githubTemplates`, `--review`, `--tailwind`, `--storybook`, `--steiger`, `--applyEslint`, `--allowDirty`, `--dryRun`
 
 ### `doctor`
 
@@ -129,9 +129,9 @@ Writes nx-archweave's rules as one marked block in the file each AI host reads:
 - `CLAUDE.md` for Claude Code
 - `AGENTS.md` for Codex, Cursor and Gemini CLI
 
-The generator never touches the text around the block.
+The generator never touches the text around the block, so keep your team's own rules there. A block you edited by hand is kept (the report shows the difference) until `--overwriteBlock` replaces it.
 
-Options: `--hosts`, `--teamRules`, `--locale`, `--dryRun`
+Options: `--hosts`, `--teamRules`, `--overwriteBlock`, `--locale`, `--dryRun`
 
 ### `add-github-templates`
 

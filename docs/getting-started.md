@@ -121,6 +121,7 @@ With no tool picked, the CLI passes `--aiAgents=none`. Otherwise Nx would add fi
 - nx-archweave puts its rules into `CLAUDE.md` and/or `AGENTS.md` as one marked block (`<!-- nx-archweave:agent-rules start hash=… -->` … `end -->`).
 - The start marker records a hash of the block. If you edit the block (for example, fill in a TODO), a rerun keeps your version and shows what it would have written. Pass `--overwriteBlock` to replace it.
 - nx-archweave never touches Nx's block or anything you write around the nx-archweave block.
+- Write your team's own rules outside the block, above or below its markers. A later run (after an upgrade, say) updates the block and leaves that text alone. An edit inside the block stops those updates: the block stays as you left it until `--overwriteBlock` replaces it, your edit included.
 - If a file still has the block but none of your picked hosts reads that file, the block stays until you remove it.
 
 To change the hosts later, run `add-agent-rules`. It records the new hosts in `toolkit.config.json`.
@@ -182,8 +183,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 - For `--frontend=next`, step 1 is `--preset=next --appName=web --e2eTestRunner=none`, which already holds the app, so steps 2 and 3 don't run.
 - `--tailwind` adds `--tailwind=true` to step 5: `init` runs `add-tailwind`.
+- `--steiger` adds `--steiger=true` to step 5: `init` passes it to `add-fsd-lite`.
 - `--storybook` adds three steps after `init`: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`.
-- An install follows each of these two options, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): both add dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
+- An install follows each of these three options, right after `init` for `--tailwind` and `--steiger` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): each adds dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
 - With `--backend`, the same install also runs right after `init`: add-backend, inside `init`, adds the shared-types dependency to the apps it wires.
 - pnpm adds a last step. It records the dependency build scripts pnpm skipped (see [pnpm 11](#pnpm-11)).
 - bun adds a last step too. It lists the install scripts bun blocked, with `bun pm untrusted`.
@@ -361,6 +363,7 @@ If you run `add-backend` by hand on such a workspace, you get the same result.
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor` (beta; not offered in the questions) |
 | `--tailwind` / `--no-tailwind` | — (React + Vite or Next.js) |
 | `--storybook` / `--no-storybook` | — (React + Vite or Next.js) |
+| `--steiger` / `--no-steiger` | — (React + Vite or Next.js) |
 | `--plugin-source` | Package spec, path, or tarball |
 | `--allow-nested` | Create the workspace even inside a git repository or a folder with a `package.json`. Without it the CLI stops there and points you to `nx init` for an existing repository |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -420,6 +423,12 @@ AI review needs a provider API key and a repository secret, so it is off unless 
 
 - Storybook for the app. After `init`, the CLI runs Nx's own setup (`nx add @nx/storybook`, then `@nx/storybook:configuration` with `@storybook/react-vite` or `@storybook/nextjs`), then `add-storybook` with an example story in `shared/ui` and the ESLint lines, and installs what they added.
 - With `--tailwind` too, the Storybook preview imports the app's Tailwind stylesheet.
+- Only for `react-vite` and `next`, asked y/N like `--tailwind`.
+
+#### `--steiger` / `--no-steiger`
+
+- steiger, the official FSD linter, as the app's `fsd-check` target: `init` passes `--steiger` to `add-fsd-lite`, which writes `steiger.config.mjs`, the target and two devDependencies, and the CLI installs them. See [Optional: steiger](fsd-lite.md#optional-steiger).
+- The printed next steps then include `nx run-many -t fsd-check`. On a new workspace it reports 0 errors; the `insignificant-slice` warnings on new slices (nothing imports them yet) are expected.
 - Only for `react-vite` and `next`, asked y/N like `--tailwind`.
 
 #### `--plugin-source`
@@ -488,3 +497,22 @@ If the app already follows its own FSD conventions (slice groups like `features/
 
 > [!IMPORTANT]
 > `init` needs a clean git working tree, so a partial run can be undone exactly. On a dirty tree it lists the uncommitted files and exits non-zero. Right after the plugin install, when only `package.json` and the lockfile changed, it also prints the command that commits them. When a section aborts, init exits non-zero and the report lists what the run wrote: a `git restore -- <files>` line for the files it modified, and the files it created, which you delete yourself (`git clean -n` lists them first). Pass `--allowDirty` to skip the clean-tree check. The report then warns you that restoring a modified file also reverts the changes you had made to it before.
+
+## Removing nx-archweave
+
+What nx-archweave generates is ordinary code and configuration: slices, `shared-types`, boundary tags and deny rules, templates. After setup, two places still load the package:
+
+- each frontend app's `eslint.config.mjs` imports `fsdBoundaries` from `@clearlydev/nx-archweave/eslint`, so lint fails once the package is gone.
+- the AI review workflow's `review` job runs the package's `archweave-review-verdict`. Without it, the job reports `The verdict tool is not installed in this workspace` and the check fails.
+
+So take those two out first, then the package:
+
+1. **The FSD rule.** In each app's `eslint.config.mjs`, delete the `fsdBoundaries` import and its `...fsdBoundaries({...})` entry. The boundary deny rules `add-backend` wrote are Nx's own `@nx/enforce-module-boundaries` and can stay.
+2. **AI review**, if you set it up. First take `review` out of the branch ruleset's required checks: a required check that no workflow reports keeps every pull request waiting. Then delete the workflow file (`.github/workflows/<provider>-code-review.yml`), its secret, and the `ARCHWEAVE_REVIEW_DISABLED` variable if you set one. See [Automated PR review](pr-review.md#switching-review-off).
+3. **The package.** Run `pnpm remove -w @clearlydev/nx-archweave` (or your package manager's remove command) and install. Drop a CI step that runs `doctor`, if you added one.
+4. **Optional: `toolkit.config.json`.** Nothing reads it without the package. Delete it, and the `{workspaceRoot}/toolkit.config.json` entry in `nx.json`'s `targetDefaults.lint.inputs`.
+5. **Optional: agent rules.** Delete the block from `<!-- nx-archweave:agent-rules start … -->` to `end -->` in `CLAUDE.md` / `AGENTS.md`. The text around it is yours.
+
+In this order, lint, build, typecheck and (with steiger) `fsd-check` keep passing after every step. That was checked on a React (Vite) × Nest workspace with steiger; the review step is written from the workflow's code.
+
+steiger (`--steiger`) doesn't depend on nx-archweave: `steiger.config.mjs` imports only `steiger` and `@feature-sliced/steiger-plugin`, so `fsd-check` keeps working and can stay. To remove it too, delete the app's `steiger.config.mjs`, its `fsd-check` target and the two devDependencies. The `nx-archweave:` comment in the config is only a comment.

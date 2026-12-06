@@ -82,6 +82,8 @@ describe('parseCliArgs', () => {
     ['--tailwind=true', 'tailwind', true],
     ['--no-tailwind', 'tailwind', false],
     ['--tailwind=false', 'tailwind', false],
+    ['--steiger', 'steiger', true],
+    ['--no-steiger', 'steiger', false],
     ['--storybook', 'storybook', true],
     ['--storybook=true', 'storybook', true],
     ['--no-storybook', 'storybook', false],
@@ -92,7 +94,7 @@ describe('parseCliArgs', () => {
   });
 
   it('leaves tailwind and storybook undefined when not passed, and takes them alongside --review', () => {
-    expect(parseCliArgs(['my-app'])).toEqual({ kind: 'ok', args: expect.objectContaining({ tailwind: undefined, storybook: undefined }) });
+    expect(parseCliArgs(['my-app'])).toEqual({ kind: 'ok', args: expect.objectContaining({ tailwind: undefined, storybook: undefined, steiger: undefined }) });
     expect(parseCliArgs(['my-app', '--no-review', '--tailwind', '--no-storybook'])).toEqual({
       kind: 'ok',
       args: expect.objectContaining({ review: false, tailwind: true, storybook: false }),

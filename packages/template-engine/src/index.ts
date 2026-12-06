@@ -7,6 +7,7 @@ export * from './agent-rules/index.ts';
 export * from './fsd/index.ts';
 export * from './frameworks/profiles.ts';
 export * from './environment/package-manager.ts';
+export * from './environment/lower-bound.ts';
 export * from './backend/compose-backend-wiring.ts';
 export * from './backend/eslint-boundaries.ts';
 export * from './pnpm/allow-builds.ts';

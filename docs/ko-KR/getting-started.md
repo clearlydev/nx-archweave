@@ -121,6 +121,7 @@ CLI는 어떤 **AI 코딩 도구**를 쓰는지도 물어요. Claude Code, Codex
 - nx-archweave는 `CLAUDE.md`나 `AGENTS.md` 안에 표시된 블록 하나(`<!-- nx-archweave:agent-rules start hash=… -->` … `end -->`)로 규칙을 넣어요.
 - 시작 마커에는 블록 내용의 해시가 기록돼요. 블록을 직접 고치면(예: TODO 채우기) 다시 실행해도 고친 내용을 그대로 두고, 대신 쓰려던 내용을 보여 줘요. 바꾸려면 `--overwriteBlock`을 주세요.
 - Nx의 블록과, nx-archweave 블록 주변에 직접 쓴 내용은 절대 건드리지 않아요.
+- 팀 고유 규칙은 블록 밖, 마커 위나 아래에 쓰세요. 나중에 다시 실행하면(예: 업그레이드 뒤) 블록만 갱신되고 그 내용은 그대로예요. 블록 안을 고치면 그 갱신이 멈춰요. `--overwriteBlock`으로 바꿀 때까지 블록은 고친 그대로이고, 바꾸면 고친 내용도 함께 사라져요.
 - 고른 도구 중 어느 것도 읽지 않는 파일에 nx-archweave 블록이 남아 있으면, 직접 지울 때까지 그대로 있어요.
 
 나중에 도구를 바꾸려면 `add-agent-rules`를 실행하세요. 바꾼 도구는 `toolkit.config.json`에도 기록돼요.
@@ -182,8 +183,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 - `--frontend=next`면 1단계가 `--preset=next --appName=web --e2eTestRunner=none`이 되고, 앱이 이미 들어 있어서 2·3단계는 실행하지 않아요.
 - `--tailwind`를 주면 5단계에 `--tailwind=true`가 붙어요. `init`이 `add-tailwind`를 실행해요.
+- `--steiger`를 주면 5단계에 `--steiger=true`가 붙어요. `init`이 이걸 `add-fsd-lite`에 넘겨요.
 - `--storybook`을 주면 `init` 뒤에 세 단계가 붙어요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <앱> --uiFramework=@storybook/react-vite`(Next.js는 `@storybook/nextjs`) `--no-interactive`, `nx g @clearlydev/nx-archweave:add-storybook --project=<앱> --example --applyEslint`.
-- `--tailwind`와 `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 두 생성기 모두 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
+- `--tailwind`, `--steiger`, `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`와 `--steiger`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 어느 생성기든 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
 - `--backend`를 주면 같은 설치가 `init` 바로 뒤에도 돌아요. `init` 안의 add-backend가 연결한 앱에 shared-types 의존성을 넣기 때문이에요.
 - pnpm은 마지막 단계가 하나 더 붙어요. pnpm이 건너뛴 의존성 빌드 스크립트를 기록하는 단계예요([pnpm 11](#pnpm-11) 참고).
 - bun도 마지막 단계가 하나 더 붙어요. bun이 막은 설치 스크립트를 `bun pm untrusted`로 보여 주는 단계예요.
@@ -361,6 +363,7 @@ api에는 Nx 24.0 기준으로 기존 앱에 e2e 프로젝트를 추가하는 �
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor`(beta, 질문에는 없음) |
 | `--tailwind` / `--no-tailwind` | —(React + Vite 또는 Next.js) |
 | `--storybook` / `--no-storybook` | —(React + Vite 또는 Next.js) |
+| `--steiger` / `--no-steiger` | —(React + Vite 또는 Next.js) |
 | `--plugin-source` | 패키지 스펙·경로·tarball |
 | `--allow-nested` | git 저장소나 `package.json`이 있는 폴더 안에서도 워크스페이스를 만들어요. 없으면 CLI가 거기서 멈추고, 기존 저장소에는 `nx init`을 쓰라고 안내해요 |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -420,6 +423,12 @@ AI 리뷰는 프로바이더 API 키와 저장소 secret 등록이 필요해서,
 
 - 앱에 Storybook을 붙여요. `init` 뒤에 Nx의 공식 설정(`nx add @nx/storybook`, 그다음 `@storybook/react-vite`나 `@storybook/nextjs`로 `@nx/storybook:configuration`)을 실행하고, `add-storybook`으로 `shared/ui`의 예시 스토리와 ESLint 줄을 넣은 뒤, 더해진 의존성을 설치해요.
 - `--tailwind`도 주면 Storybook preview가 앱의 Tailwind 스타일 파일을 import해요.
+- `react-vite`와 `next`에서만 쓰고, `--tailwind`처럼 y/N으로 물어요.
+
+#### `--steiger` / `--no-steiger`
+
+- FSD 공식 린터 steiger를 앱의 `fsd-check` 타깃으로 붙여요. `init`이 `--steiger`를 `add-fsd-lite`에 넘기고, `add-fsd-lite`가 `steiger.config.mjs`, 타깃, devDependencies 2개를 쓴 뒤 CLI가 설치해요. [선택: steiger](fsd-lite.md#선택-steiger)를 보세요.
+- 그러면 마지막에 출력하는 다음 단계에 `nx run-many -t fsd-check`가 들어가요. 새 워크스페이스에서는 오류 0이에요. 새 슬라이스의 `insignificant-slice` 경고(아직 아무도 import하지 않음)는 예상된 것이에요.
 - `react-vite`와 `next`에서만 쓰고, `--tailwind`처럼 y/N으로 물어요.
 
 #### `--plugin-source`
@@ -488,3 +497,22 @@ pnpm nx g @clearlydev/nx-archweave:init --preset=team --frontend=next --project=
 
 > [!IMPORTANT]
 > `init`은 깨끗한 git 워킹 트리가 필요해요. 그래야 중간에 멈춘 실행을 정확히 되돌릴 수 있어요. 트리가 깨끗하지 않으면 커밋하지 않은 파일을 보여 주고 0이 아닌 코드로 끝나요. 플러그인을 설치한 직후라 `package.json`과 lockfile만 바뀌었으면, 그 둘을 커밋하는 명령도 보여 줘요. 섹션이 중단되면 0이 아닌 코드로 끝나고, 리포트가 이번 실행이 쓴 파일을 보여 줘요. 수정한 파일은 `git restore -- <파일들>` 한 줄로, 새로 만든 파일은 목록으로 보여 주고 직접 지우게 해요(`git clean -n`으로 먼저 확인할 수 있어요). `--allowDirty`를 주면 깨끗한 트리 검사를 건너뛰어요. 이때 리포트는 "수정된 파일을 복원하면 그 파일에 있던 기존 미커밋 변경까지 되돌린다"고 경고해요.
+
+## nx-archweave 제거하기
+
+nx-archweave가 만든 것은 보통의 코드와 설정이에요. 슬라이스, `shared-types`, 경계 태그와 deny 규칙, 템플릿이요. 설정이 끝난 뒤에도 패키지를 불러오는 곳은 두 군데예요.
+
+- 각 프런트 앱의 `eslint.config.mjs`가 `@clearlydev/nx-archweave/eslint`에서 `fsdBoundaries`를 import해요. 패키지가 없으면 lint가 실패해요.
+- AI 리뷰 워크플로의 `review` 잡이 패키지의 `archweave-review-verdict`를 실행해요. 없으면 잡이 `The verdict tool is not installed in this workspace`를 남기고 check가 실패해요.
+
+그래서 이 둘을 먼저 빼고 패키지를 지워요.
+
+1. **FSD 규칙.** 각 앱의 `eslint.config.mjs`에서 `fsdBoundaries` import와 `...fsdBoundaries({...})` 항목을 지우세요. `add-backend`가 쓴 경계 deny 규칙은 Nx의 `@nx/enforce-module-boundaries`라서 그대로 둬도 돼요.
+2. **AI 리뷰**(설정했다면). 먼저 브랜치 ruleset의 required check에서 `review`를 빼세요. 아무 워크플로도 보고하지 않는 required check가 남으면 모든 pull request가 그 check를 기다려요. 그다음 워크플로 파일(`.github/workflows/<프로바이더>-code-review.yml`), 그 시크릿, 설정했다면 `ARCHWEAVE_REVIEW_DISABLED` 변수를 지우세요. [자동 PR 리뷰](pr-review.md#리뷰-끄기)를 보세요.
+3. **패키지.** `pnpm remove -w @clearlydev/nx-archweave`(또는 쓰는 패키지 매니저의 제거 명령)를 실행하고 설치하세요. CI에 `doctor`를 실행하는 단계를 넣었다면 그것도 빼세요.
+4. **선택: `toolkit.config.json`.** 패키지가 없으면 이 파일을 읽는 것이 없어요. 파일과, `nx.json`의 `targetDefaults.lint.inputs`에 있는 `{workspaceRoot}/toolkit.config.json` 항목을 지우세요.
+5. **선택: 에이전트 규칙.** `CLAUDE.md`/`AGENTS.md`에서 `<!-- nx-archweave:agent-rules start … -->`부터 `end -->`까지의 블록을 지우세요. 블록 밖 내용은 원래 여러분 것이에요.
+
+이 순서로 하면 단계마다 lint, build, typecheck와 (steiger가 있으면) `fsd-check`가 계속 통과해요. steiger를 켠 React (Vite) × Nest 워크스페이스에서 확인했고, 리뷰 단계는 워크플로 코드를 근거로 적었어요.
+
+steiger(`--steiger`)는 nx-archweave에 의존하지 않아요. `steiger.config.mjs`는 `steiger`와 `@feature-sliced/steiger-plugin`만 import해서, `fsd-check`는 계속 동작하고 그대로 둬도 돼요. 함께 빼려면 앱의 `steiger.config.mjs`, `fsd-check` 타깃, devDependencies 두 개를 지우세요. 설정 파일의 `nx-archweave:` 주석은 동작과 상관없는 주석이에요.

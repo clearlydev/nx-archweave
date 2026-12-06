@@ -3,6 +3,7 @@ import type { Tree } from '@nx/devkit';
 import { readFsdEnforcement, sameFileText, type FsdEnforcement } from '@nx-archweave/shared';
 import {
   applyFsdEslintConfig,
+  belowLowerBound,
   buildFsdCheckTarget,
   buildFsdEslintPasteSnippet,
   buildSteigerConfig,
@@ -11,6 +12,7 @@ import {
   ESLINT_CONFIG_CANDIDATES,
   FSD_CHECK_TARGET,
   type FrameworkProfile,
+  outdatedSteigerLine,
   packageManagerCommands,
   profileById,
   STEIGER_CONFIG_FILE,
@@ -121,7 +123,9 @@ function readJsonObject(tree: Tree, path: string): { raw: string; parsed: Record
  * target. Three writes, each idempotent and each reported on its own: the app's
  * steiger.config.mjs (an existing one with other content is kept, never replaced), the
  * target in the app's project.json / package.json `nx`, and the two devDependencies in the
- * root package.json. Nothing is installed — the report carries the install command.
+ * root package.json. Nothing is installed — the report carries the install command. A steiger
+ * already there below the range add-fsd-lite sets up is reported with the command that raises it,
+ * never changed.
  */
 function addSteiger(
   tree: Tree,
@@ -164,11 +168,18 @@ function addSteiger(
   }
 
   let dependenciesAction: SteigerOutcome['dependencies'] = 'unrecognized';
+  let foundSteiger: string | undefined;
   const rootPackage = readJsonObject(tree, 'package.json');
   if (rootPackage !== null) {
     const devDependencies = ((rootPackage.parsed['devDependencies'] ??= {}) as Record<string, unknown>);
     const dependencies = (rootPackage.parsed['dependencies'] ?? {}) as Record<string, unknown>;
     const missing = Object.entries(STEIGER_DEPENDENCIES).filter(([name]) => devDependencies[name] === undefined && dependencies[name] === undefined);
+    // the installed version counts first, else the declared range; one added just now is not compared
+    if (!missing.some(([name]) => name === 'steiger')) {
+      const installed = readJsonObject(tree, 'node_modules/steiger/package.json')?.parsed['version'];
+      const declared = devDependencies['steiger'] ?? dependencies['steiger'];
+      foundSteiger = typeof installed === 'string' ? installed : typeof declared === 'string' ? declared : undefined;
+    }
     if (missing.length === 0) {
       dependenciesAction = 'present';
     } else {
@@ -182,6 +193,9 @@ function addSteiger(
   const known = treePackageManager(tree, input.config);
   const pm = known ?? 'pnpm';
   const commands = packageManagerCommands(pm, pm === 'yarn' ? detectYarnFlavor((p) => tree.exists(p), (p) => tree.read(p, 'utf-8')) : undefined);
+  const steigerRange = STEIGER_DEPENDENCIES['steiger'];
+  const outdated =
+    foundSteiger !== undefined && belowLowerBound(foundSteiger, steigerRange) ? outdatedSteigerLine(foundSteiger, commands.addDevAtRoot(`steiger@${steigerRange}`)) : undefined;
   return {
     configPath,
     config: configAction,
@@ -192,6 +206,7 @@ function addSteiger(
     // nx runs through npx nx when the manager is unknown; the install command keeps pnpm's form
     ...(known === null ? { installAssumed: true as const } : {}),
     runCommand: `${runNxCommand(known)} run <project>:${FSD_CHECK_TARGET}`,
+    ...(outdated !== undefined ? { outdated } : {}),
   };
 }
 

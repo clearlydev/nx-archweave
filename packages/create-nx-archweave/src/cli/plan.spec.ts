@@ -262,7 +262,7 @@ describe('buildPlan', () => {
       for (const shape of SHAPES) {
         for (const review of [true, false, undefined]) {
           it(`${pm} × ${shape.frontend} × ${shape.backend} × review ${String(review)}: every command uses the workspace's nx, nx graph is last`, () => {
-            const plan = buildPlan({ ...baseInput, packageManager: pm, ...shape, review });
+            const plan = buildPlan({ ...baseInput, packageManager: pm, ...shape, review, steiger: true });
             const nx = PREFIX[pm];
             const steps = plan.nextSteps;
             const hasFrontend = shape.frontend !== 'none';
@@ -272,6 +272,7 @@ describe('buildPlan', () => {
             expect(steps[steps.length - 1]).toBe(`  ${nx} graph   (the project graph, in the browser)`);
             expect(steps).toContain(`  ${nx} run-many -t lint,test   (lint and unit tests for every project)`);
             expect(steps.includes(`  ${nx} run-many -t dev   (the web app's dev server)`)).toBe(hasFrontend);
+            expect(steps.includes(`  ${nx} run-many -t fsd-check   (steiger, the official FSD linter, on the web app)`)).toBe(hasFrontend);
             expect(steps.includes(`  ${nx} g @clearlydev/nx-archweave:feature --name=counter   (a first FSD slice in the web app)`)).toBe(hasFrontend);
             const serve = steps.filter((line) => line.includes(' serve '));
             expect(serve).toEqual(
@@ -867,6 +868,25 @@ describe('buildPlan — Tailwind and Storybook', () => {
     expect(ids({})).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'settle-build-approvals']);
   });
 
+  it('--steiger goes to init as --steiger=true, then the dependencies add-fsd-lite added are installed before pnpm settles', () => {
+    const plan = buildPlan({ ...baseInput, steiger: true });
+    expect(stepById(plan, 'run-init').args).toContain('--steiger=true');
+    expect(plan.steps.map((step) => step.id)).toEqual(['create-workspace', 'add-react-plugin', 'create-web-app', 'install-plugin', 'run-init', 'install-steiger-dependencies', 'settle-build-approvals']);
+    expect(stepById(plan, 'install-steiger-dependencies')).toMatchObject({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: 'my-app' });
+    expect(stepById(buildPlan(baseInput), 'run-init').args.some((arg) => arg.startsWith('--steiger'))).toBe(false);
+  });
+
+  it('with --steiger the next steps name fsd-check; without it they do not', () => {
+    expect(buildPlan({ ...baseInput, steiger: true }).nextSteps).toContain('  pnpm nx run-many -t fsd-check   (steiger, the official FSD linter, on the web app)');
+    expect(buildPlan(baseInput).nextSteps.join('\n')).not.toContain('fsd-check');
+  });
+
+  it('a backend-only workspace never passes --steiger to init', () => {
+    const plan = buildPlan({ ...baseInput, frontend: 'none', backend: 'nest', steiger: true });
+    expect(stepById(plan, 'run-init').args.some((arg) => arg.startsWith('--steiger'))).toBe(false);
+    expect(plan.steps.some((step) => step.id === 'install-steiger-dependencies')).toBe(false);
+  });
+
   it('--tailwind goes to init as --tailwind=true, then the dependencies it added are installed before pnpm settles', () => {
     const plan = buildPlan({ ...baseInput, tailwind: true });
     expect(stepById(plan, 'run-init').args).toContain('--tailwind=true');
@@ -1013,18 +1033,20 @@ describe('getting-started describes the installs the plan runs', () => {
   // once read as if it covered the backend too.
   const guide = (file: string) => readFileSync(join(__dirname, '../../../../docs', file), 'utf-8');
 
-  it('names the two options an install follows, then the install after init with a backend (English)', () => {
+  it('names the three options an install follows, then the install after init with a backend (English)', () => {
     const text = guide('getting-started.md');
     expect(text).not.toContain('An install follows each of them');
-    expect(text).toContain('- An install follows each of these two options, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook`');
+    expect(text).toContain('- An install follows each of these three options, right after `init` for `--tailwind` and `--steiger` and right after `add-storybook` for `--storybook`');
+    expect(text).toContain('- `--steiger` adds `--steiger=true` to step 5: `init` passes it to `add-fsd-lite`.');
     expect(text).toContain('- With `--backend`, the same install also runs right after `init`: add-backend, inside `init`, adds the shared-types dependency to the apps it wires.');
-    expect(text.indexOf('each of these two options')).toBeLessThan(text.indexOf('With `--backend`, the same install'));
+    expect(text.indexOf('each of these three options')).toBeLessThan(text.indexOf('With `--backend`, the same install'));
   });
 
   it('says the same in Korean', () => {
     const text = guide('ko-KR/getting-started.md');
     expect(text).not.toContain('- 각각 바로 뒤에 설치 단계가 붙어요.');
-    expect(text).toContain('- `--tailwind`와 `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요.');
+    expect(text).toContain('- `--tailwind`, `--steiger`, `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요.');
+    expect(text).toContain('- `--steiger`를 주면 5단계에 `--steiger=true`가 붙어요. `init`이 이걸 `add-fsd-lite`에 넘겨요.');
     expect(text).toContain('- `--backend`를 주면 같은 설치가 `init` 바로 뒤에도 돌아요. `init` 안의 add-backend가 연결한 앱에 shared-types 의존성을 넣기 때문이에요.');
     expect(text.indexOf('각각 바로 뒤에 설치 단계가 붙어요')).toBeLessThan(text.indexOf('같은 설치가 `init` 바로 뒤에도'));
   });

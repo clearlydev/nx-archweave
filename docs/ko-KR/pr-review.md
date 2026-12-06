@@ -138,7 +138,7 @@ AI 리뷰가 돌았는데 head 커밋에 verdict를 남기지 않았거나, 커�
 
 저장소 변수 `ARCHWEAVE_REVIEW_DISABLED`를 `true`로 설정하세요(**Settings → Secrets and variables → Actions → Variables**, 또는 `gh variable set ARCHWEAVE_REVIEW_DISABLED --body true`). 다음 실행부터 AI 리뷰가 시작되지 않고, `review`는 `AI review did not run for this commit (the ARCHWEAVE_REVIEW_DISABLED repository variable is set to true)` notice와 함께 녹색으로 끝나요. 다른 것은 바뀌지 않아요. 시크릿, 워크플로 파일, 브랜치 ruleset은 그대로예요. 다시 켜려면 변수를 지우거나 `true` 말고 다른 값으로 바꾸세요. 0.4.2 이전에 생성된 워크플로는 이 변수를 읽지 않으니 다시 생성하세요([워크플로 버전](#워크플로-버전) 참고).
 
-리뷰를 아예 없애려면 워크플로 파일과 시크릿을 지우세요.
+리뷰를 아예 없애려면 먼저 브랜치 ruleset의 required check에서 `review`를 빼세요. 아무 워크플로도 보고하지 않는 required check가 남으면 모든 pull request가 그 check를 기다려요. 그다음 워크플로 파일과 시크릿을 지우세요. `review` 잡이 플러그인의 `archweave-review-verdict`를 실행하므로, `@clearlydev/nx-archweave`를 지우기 전에 리뷰부터 없애세요([nx-archweave 제거하기](getting-started.md#nx-archweave-제거하기) 참고).
 
 ### 워크플로 버전
 

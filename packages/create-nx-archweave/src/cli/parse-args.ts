@@ -40,6 +40,9 @@ export interface ParsedArgs {
   tailwind: boolean | undefined;
   /** `--storybook`/`--no-storybook`: Storybook for the app; undefined means "not passed". */
   storybook: boolean | undefined;
+  /** `--steiger`/`--no-steiger`: steiger, the official FSD linter, as the app's fsd-check target;
+   * undefined means "not passed". */
+  steiger: boolean | undefined;
   pluginSource: string | undefined;
   /** `--package-manager`, when passed: npm, pnpm, yarn or bun. Undefined means "not
    * passed" — package-manager.ts then asks or reads the launching manager. Any other
@@ -66,7 +69,7 @@ export type ParseArgsOutcome =
 const STRING_VALUE_FLAGS = new Set(['--preset', '--frontend', '--backend', '--locale', '--ai-hosts', '--plugins', '--review-provider', '--plugin-source', '--package-manager']);
 
 /** The on/off flags, each taking `--x`, `--no-x` and `--x=true|false`. */
-const ON_OFF_FLAGS = ['review', 'tailwind', 'storybook'] as const;
+const ON_OFF_FLAGS = ['review', 'tailwind', 'storybook', 'steiger'] as const;
 type OnOffFlag = (typeof ON_OFF_FLAGS)[number];
 
 /** node:util's parseArgs has no built-in `--no-foo` negation (verified locally: it
@@ -79,7 +82,7 @@ function extractOnOffFlags(argv: readonly string[]): {
   rest: string[];
 } {
   const rest: string[] = [];
-  const values: Record<OnOffFlag, boolean | undefined> = { review: undefined, tailwind: undefined, storybook: undefined };
+  const values: Record<OnOffFlag, boolean | undefined> = { review: undefined, tailwind: undefined, storybook: undefined, steiger: undefined };
   let error: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
@@ -239,6 +242,7 @@ export function parseCliArgs(argv: readonly string[]): ParseArgsOutcome {
       review: onOff.review,
       tailwind: onOff.tailwind,
       storybook: onOff.storybook,
+      steiger: onOff.steiger,
       pluginSource: parsed.values['plugin-source'],
       packageManager,
       allowNested: parsed.values['allow-nested'] === true,

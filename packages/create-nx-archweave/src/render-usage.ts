@@ -65,6 +65,7 @@ export function renderUsage(): string {
     '  --review-provider <name>           claude, gemini, gpt or cursor (asked when review is on; default: the first AI tool\'s)',
     '  --tailwind, --no-tailwind          Add Tailwind CSS v4 to the app (React + Vite or Next.js; asked y/N if omitted; without a terminal: off)',
     '  --storybook, --no-storybook        Add Storybook to the app, with an example story (React + Vite or Next.js; asked y/N if omitted; without a terminal: off)',
+    '  --steiger, --no-steiger            Add steiger, the official FSD linter, as the app\'s fsd-check target (React + Vite or Next.js; asked y/N if omitted; without a terminal: off)',
     '  --plugin-source <spec>             Override the nx-archweave plugin package/version to install',
     '  --allow-nested                     Create the workspace even inside a git repository or package.json project',
     '  --package-manager <name>           npm, pnpm, yarn or bun (asked if omitted; without a terminal: the one that ran this command, else npm)',

@@ -235,6 +235,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
           dryRun,
           enforcement: config.fsd.enforcement,
           applyEslint: options.applyEslint ?? false,
+          ...(options.steiger === true ? { steiger: true } : {}),
           ...(project === undefined ? {} : { project }),
         });
         sections.push({ id: 'fsd', enabled: true, report: { kind: 'fsd', report } });
@@ -247,6 +248,8 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
         });
       }
     }
+  } else if (options.steiger === true && frontend === 'none') {
+    sections.push({ id: 'fsd', enabled: false, report: null, skippedBecause: 'backend-only workspace — no app for steiger' });
   } else {
     sections.push({ id: 'fsd', enabled: false, report: null });
   }

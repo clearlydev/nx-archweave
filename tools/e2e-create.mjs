@@ -13,6 +13,7 @@
 //   node tools/e2e-create.mjs --pm=pnpm --review   (AI PR review on, without a secret)
 //   node tools/e2e-create.mjs --pm=pnpm --preset=solo   (the solo alias; default quick-start)
 //   node tools/e2e-create.mjs --pm=pnpm --tailwind   (create --tailwind, with a library)
+//   node tools/e2e-create.mjs --pm=pnpm --steiger   (create --steiger; without it, add-fsd-lite --steiger by hand)
 //   node tools/e2e-create.mjs --pm=pnpm --storybook --tailwind   (create --storybook --tailwind)
 //   node tools/e2e-create.mjs --pm=pnpm --storybook --tailwind --tools-by-hand
 //       (create without either; then Nx's Storybook setup, add-storybook, and add-tailwind last,
@@ -51,6 +52,9 @@
 //      doctor's storybook-setup check passes. With --tailwind too, the same for the library in
 //      libs/: Nx's react-vite setup, add-storybook --project=<lib> --tailwind, its story in the
 //      build and the library's Tailwind class in its Storybook bundle
+//   8. with a frontend app: steiger's fsd-check reports 0 errors on the scaffolded slices. With
+//      --steiger, create sets it up (init --steiger, then create's install) and names fsd-check in
+//      its next steps; without it, add-fsd-lite --steiger and an install run after create
 //
 // Read-only toward the repo; everything happens in a temp directory.
 
@@ -60,6 +64,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { failureKind } from './e2e-failure-kind.mjs';
+import { steigerReport } from './e2e-steiger.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 import { checkBoundaryViolation, checkSharedTypesDependency, checkSharedTypesEntry, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
 import { checkOpenApiWiring, generatedDigest, installCommandFrom, plantOpenApiClient, wrapQueryProvider } from './e2e-openapi-probes.mjs';
@@ -67,9 +72,9 @@ import { checkOpenApiWiring, generatedDigest, installCommandFrom, plantOpenApiCl
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
   .slice(2)
-  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook' && a !== '--tools-by-hand' && a !== '--openapi-file');
+  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook' && a !== '--tools-by-hand' && a !== '--openapi-file' && a !== '--steiger');
 if (extraArgs.length > 0) {
-  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook, --tools-by-hand, --openapi-file)`);
+  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook, --tools-by-hand, --openapi-file, --steiger)`);
   process.exit(2);
 }
 // --review turns AI PR review on, as a user would; no secret is set, so the workflow is only
@@ -83,6 +88,9 @@ const review = process.argv.includes('--review');
 const tailwind = process.argv.includes('--tailwind');
 const storybook = process.argv.includes('--storybook');
 const toolsByHand = process.argv.includes('--tools-by-hand');
+// --steiger: create sets steiger up (init --steiger and create's install); without it, the steiger
+// check below sets it up by hand with add-fsd-lite --steiger, the way a user adds it later.
+const steigerByCreate = process.argv.includes('--steiger');
 // add-openapi --input=file with tools/fixtures/openapi/posts.json (nightly and legs=all only)
 const openApiFile = process.argv.includes('--openapi-file');
 if (toolsByHand && !tailwind && !storybook) {
@@ -122,8 +130,8 @@ if (!['express', 'nest', 'none'].includes(backend)) {
   console.error(`e2e-create: unsupported --backend "${backend}" (express|nest|none)`);
   process.exit(2);
 }
-if ((tailwind || storybook) && frontend === 'none') {
-  console.error('e2e-create: --tailwind and --storybook need a frontend app');
+if ((tailwind || storybook || steigerByCreate) && frontend === 'none') {
+  console.error('e2e-create: --tailwind, --storybook and --steiger need a frontend app');
   process.exit(2);
 }
 if (frontend === 'none' && backend === 'none') {
@@ -204,6 +212,7 @@ const cliArgs = [
   `--plugin-source=${pluginSource}`,
   ...(review ? ['--review'] : []),
   ...(toolsByHand ? [] : [...(tailwind ? ['--tailwind'] : []), ...(storybook ? ['--storybook'] : [])]),
+  ...(steigerByCreate ? ['--steiger'] : []),
 ];
 // The yarn flavor on PATH decides the yarn leg: berry launches like a user does
 // (`yarn dlx`), classic has no dlx, so it names the manager through `npm exec`.
@@ -245,6 +254,8 @@ for (const marker of [
   ...(tailwind && !toolsByHand ? ['## add-tailwind', 'Tailwind CSS v4 for', 'under tailwind.projects'] : []),
   // add-storybook's own report line, at a line start: create's step list also says "Storybook for"
   ...(storybook && !toolsByHand ? ['\nStorybook for ', 'under storybook.projects', 'Example (--example):'] : []),
+  // create --steiger: init's add-fsd-lite section, and fsd-check in the next steps
+  ...(steigerByCreate ? ['steiger (official FSD linter, opt-in):', 'steiger.config.mjs: created', ' run-many -t fsd-check   (steiger'] : []),
   // --preset=solo: the CLI names the alias, and init runs as quick-start
   ...(preset === 'solo' ? ['solo is now an alias of quick-start'] : []),
   'init (preset: quick-start,',
@@ -796,14 +807,24 @@ if (withBoundaryProbe) {
 // 5''. steiger, the official FSD linter, as an opt-in target: the
 // generated config and the scaffolded slices must pass it — that is the whole point of
 // aligning the scaffold with canonical FSD. insignificant-slice (every fresh slice) is a
-// warning in our config, so the run exits 0.
+// warning in our config, so the run exits 0. Nx hides a passing task's log without
+// --output-style=static, and steiger colours its counts when CI is set, so the run asks for
+// both plainly; the counts are read from steiger's summary line (e2e-steiger.mjs). With --steiger,
+// create already set it up and installed it, so fsd-check runs on what create left.
 if (fsdApp !== null) {
-  const { output: steigerSetup } = run('steiger setup', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-fsd-lite', '--steiger']), { cwd: demoDir });
-  if (!steigerSetup.includes('steiger.config.mjs: created')) fail('steiger setup', 'the steiger config was not created', steigerSetup);
-  run('steiger install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
-  const { output: steigerOut } = run('fsd-check', pm, nxArgs(['run', `${fsdApp.project}:fsd-check`, '--skip-nx-cache']), { cwd: demoDir });
-  if (/Found \d+ error/.test(steigerOut)) fail('fsd-check', 'steiger reported errors on the scaffolded workspace', steigerOut);
-  console.log(`fsd-check: ${/Found (\d+) warnings?/.exec(steigerOut)?.[1] ?? 0} warnings`);
+  if (!steigerByCreate) {
+    const { output: steigerSetup } = run('steiger setup', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-fsd-lite', '--steiger']), { cwd: demoDir });
+    if (!steigerSetup.includes('steiger.config.mjs: created')) fail('steiger setup', 'the steiger config was not created', steigerSetup);
+    run('steiger install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
+  }
+  const fsdCheckArgs = nxArgs(['run', `${fsdApp.project}:fsd-check`, '--skip-nx-cache', '--output-style=static']);
+  const fsdCheck = spawnSync(pm, shellArgs(fsdCheckArgs), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER, shell: SHELL, env: { ...process.env, NO_COLOR: '1' } });
+  const steigerOut = `${fsdCheck.stdout ?? ''}${fsdCheck.stderr ?? ''}`;
+  const steiger = steigerReport(steigerOut);
+  console.log(`fsd-check: ${steiger === null ? "no steiger summary in the output" : `${steiger.errors} errors, ${steiger.warnings} warnings`}`);
+  if (steiger === null) fail('fsd-check', `${pm} ${fsdCheckArgs.join(' ')} → exit ${fsdCheck.status}, and its output has no steiger summary line`, steigerOut);
+  if (fsdCheck.status !== 0 || steiger.errors > 0) fail('fsd-check', `steiger reported ${steiger.errors} errors on the scaffolded workspace (exit ${fsdCheck.status})`, steigerOut);
+  stepLog.record('fsd-check');
 }
 
 // 6. doctor gate — the same gate the README documents for CI. yarn 1 prints a

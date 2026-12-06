@@ -285,37 +285,45 @@ async function askReviewProvider(ask: Ask, firstHost: CliAiHost): Promise<CliRev
   }
 }
 
-/** The frontends add-tailwind and add-storybook take. */
+/** The frontends add-tailwind, add-storybook and steiger take. */
 const TOOL_FRONTENDS: readonly CliFrontend[] = ['react-vite', 'next'];
 
 export interface ToolChoices {
   tailwind: boolean;
   storybook: boolean;
+  /** steiger, the official FSD linter, as the app's fsd-check target (init --steiger). */
+  steiger: boolean;
 }
 
 /**
- * Tailwind CSS v4 and Storybook for the app, asked after the review questions — with a terminal,
+ * Tailwind CSS v4, Storybook and steiger for the app, asked after the review questions — with a terminal,
  * only for a React (Vite) or Next.js app, and only what no flag already settled. Enter means no,
  * whatever the preset; without a terminal an unset one stays off.
  */
 export async function collectToolChoices(
-  input: { frontend: CliFrontend; tailwind: boolean | undefined; storybook: boolean | undefined; interactive: boolean },
+  input: { frontend: CliFrontend; tailwind: boolean | undefined; storybook: boolean | undefined; steiger: boolean | undefined; interactive: boolean },
   ask: Ask,
 ): Promise<ToolChoices> {
-  if (!TOOL_FRONTENDS.includes(input.frontend)) return { tailwind: false, storybook: false };
+  if (!TOOL_FRONTENDS.includes(input.frontend)) return { tailwind: false, storybook: false, steiger: false };
   const choose = async (flag: boolean | undefined, question: string): Promise<boolean> =>
     flag ?? (input.interactive ? parseYesNo(await ask(question)) : false);
   const tailwind = await choose(input.tailwind, 'Add Tailwind CSS v4? (y/N): ');
   const storybook = await choose(input.storybook, 'Add Storybook? (y/N): ');
-  return { tailwind, storybook };
+  const steiger = await choose(input.steiger, 'Add steiger, the official FSD linter (an fsd-check target)? (y/N): ');
+  return { tailwind, storybook, steiger };
 }
 
-/** `--tailwind` or `--storybook` with a frontend neither tool takes is refused rather than
+/** `--tailwind`, `--storybook` or `--steiger` with a frontend no such tool takes is refused rather than
  * dropped without a word. Undefined when there is nothing to refuse (no such flag, an app
  * frontend, or the frontend still to be asked). */
-export function toolFlagConflict(frontend: CliFrontend | undefined, tailwind: boolean | undefined, storybook: boolean | undefined): string | undefined {
+export function toolFlagConflict(
+  frontend: CliFrontend | undefined,
+  tailwind: boolean | undefined,
+  storybook: boolean | undefined,
+  steiger?: boolean,
+): string | undefined {
   if (frontend === undefined || TOOL_FRONTENDS.includes(frontend)) return undefined;
-  const flag = tailwind === true ? '--tailwind' : storybook === true ? '--storybook' : undefined;
+  const flag = tailwind === true ? '--tailwind' : storybook === true ? '--storybook' : steiger === true ? '--steiger' : undefined;
   if (flag === undefined) return undefined;
   return `${flag} needs a React (Vite) or Next.js frontend, and --frontend=${frontend} creates none: drop ${flag}.`;
 }

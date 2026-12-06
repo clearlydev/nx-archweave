@@ -408,6 +408,21 @@ describe('archweave/fsd-boundaries — policy: slice groups, shared public API, 
     }
   });
 
+  it("platformSuffixes and routerDirs from toolkit.config.json's fsd, with no option in the eslint config", () => {
+    const dir = appOnDisk([], { fsd: { platformSuffixes: ['ios'], routerDirs: ['pages'] } });
+    const bare = appOnDisk([]);
+    try {
+      expect(lintAt(dir, 'pages/home/ui/home.ts', "import { b } from '../../../features/b/index.ios';")).toEqual([]);
+      expect(lintAt(bare, 'pages/home/ui/home.ts', "import { b } from '../../../features/b/index.ios';")).toHaveLength(1);
+      // pages/ is read as the composition root, so it may re-export a page slice from _pages
+      expect(lintAt(dir, 'pages/index.tsx', "export { HomePage as default } from '../_pages/home';")).toEqual([]);
+      expect(lintAt(bare, 'pages/index.tsx', "export { HomePage as default } from '../_pages/home';")).toHaveLength(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+  });
+
   it("reads the policy from toolkit.config.json next to (or above) the config, presets first", () => {
     const dir = appOnDisk([], { fsd: { preset: 'practical' } });
     try {
