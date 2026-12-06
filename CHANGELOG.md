@@ -1,3 +1,13 @@
+## 0.9.0 (2026-12-06)
+
+### 🚀 Features
+
+- ask for steiger in create and init (--steiger) ([#78](https://github.com/clearlydev/nx-archweave/pull/78))
+
+### 🩹 Fixes
+
+- add ./generated in add-openapi and point shared-types guidance at the contract ([#79](https://github.com/clearlydev/nx-archweave/pull/79))
+
 ## 0.8.0 (2026-12-06)
 
 ### 🚀 Features
