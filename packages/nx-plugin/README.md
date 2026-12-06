@@ -93,7 +93,7 @@ In the option lists below:
 
 A preset-driven pipeline over the five `add-*` generators: `add-fsd-lite`, `add-agent-rules`, `add-github-templates`, `add-review` and `add-backend`. `--tailwind` runs `add-tailwind` for the app, and `--storybook` runs `add-storybook` once Nx's Storybook setup is there (otherwise the report lists its steps); left out, both run again for the projects they recorded. `init` never passes `--tailwind` to `add-storybook`. After the run, `init` does a best-effort validation (actionlint, `nx graph`).
 
-Options: `--preset`†, `--frontend`†, `--backend`, `--packageManager`, `--locale`, `--aiHosts`, `--reviewProvider`, `--fsd`, `--agentRules`, `--githubTemplates`, `--review`, `--tailwind`, `--storybook`, `--applyEslint`, `--allowDirty`, `--dryRun`
+Options: `--preset`†, `--frontend`†, `--backend`, `--packageManager`, `--locale`, `--aiHosts`, `--reviewProvider`, `--fsd`, `--agentRules`, `--githubTemplates`, `--review`, `--tailwind`, `--storybook`, `--steiger`, `--applyEslint`, `--allowDirty`, `--dryRun`
 
 ### `doctor`
 

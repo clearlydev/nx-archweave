@@ -196,7 +196,7 @@ npx nx g @clearlydev/nx-archweave:add-storybook --applyEslint
 
 ## 선택: steiger
 
-[steiger](https://github.com/feature-sliced/steiger)는 FSD 공식 린터예요. 슬라이스 제너레이터가 정식 FSD 모양으로 만들기 때문에, steiger의 권장 규칙을 그대로 적용할 수 있어요. `add-fsd-lite --steiger`로 켜면 다음 3가지가 추가돼요.
+[steiger](https://github.com/feature-sliced/steiger)는 FSD 공식 린터예요. 슬라이스 제너레이터가 정식 FSD 모양으로 만들기 때문에, steiger의 권장 규칙을 그대로 적용할 수 있어요. `add-fsd-lite --steiger`로 켜거나, `create-nx-archweave`에서 steiger 질문에 예라고 답하면(`--steiger`, `init --steiger`가 넘겨요) 다음 3가지가 추가돼요.
 
 - 앱의 `steiger.config.mjs` — recommended 규칙. 갓 만든 슬라이스는 참조가 없어서 `insignificant-slice`는 경고. Next.js에선 `_pages` 오타 규칙 끔
 - 앱의 `fsd-check` 타깃
@@ -207,6 +207,8 @@ steiger 검사는 `nx lint`에 포함되지 않아요. 따로 실행하세요.
 ```sh
 nx run <app>:fsd-check
 ```
+
+새 워크스페이스에서는 오류 0이에요. 새 슬라이스의 `insignificant-slice` 경고(아직 아무도 import하지 않음)는 예상된 것이에요.
 
 > [!IMPORTANT]
 > steiger는 **Node ≥ 22.18**이 필요해요.

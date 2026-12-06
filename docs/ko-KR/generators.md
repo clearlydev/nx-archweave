@@ -27,6 +27,7 @@
 - `--applyEslint`, `--allowDirty`, `--dryRun`
 - `--tailwind` — 프런트 앱(`--project`로 준 앱 모두)에 `add-tailwind`를 실행해요. 빼면 `tailwind.projects`에 기록된 앱에 다시 실행해서, 다시 실행해도 설정이 유지돼요. `--tailwind=false`는 건너뛰기만 하고 아무것도 지우지 않아요. 앱 기록은 `add-tailwind`가 해요.
 - `--storybook` — 프런트 앱(`--project`로 준 앱 모두)에 init의 `--applyEslint`를 넘겨 `add-storybook`을 실행해요. Nx의 Storybook 설정이 먼저 있어야 해요. `.storybook/`이 없으면 아무것도 쓰지 않고, Nx 설정 단계를 리포트의 손으로 할 일로 적어요(종료 코드 0, `--strict`면 실패). 빼면 `storybook.projects`에 기록된 프로젝트에 다시 실행하고, `--storybook=false`는 건너뛰어요. init은 `add-storybook`에 `--tailwind`를 넘기지 않아요(그 플래그는 라이브러리 Storybook용이에요). `--tailwind`도 주면 앱의 Storybook preview가 `tailwind.projects` 기록을 보고 앱의 Tailwind 스타일 파일을 import해요.
+- `--steiger` — 프런트 앱(`--project`로 준 앱 모두)의 `add-fsd-lite`에 `--steiger`를 넘겨요. steiger 설정, `fsd-check` 타깃, devDependencies가 들어가요. 빼거나 `--steiger=false`면 추가하지 않고, 이미 있는 설정도 지우지 않아요. 백엔드만 있는 워크스페이스에서는 FSD 섹션이 붙일 앱이 없다고 알려요.
 - `--project=web,admin` — FSD 섹션을 적용할 프런트 앱. 프런트가 둘 이상이면 필요해요. 앱마다 그 앱에서 찾은 프레임워크로 규칙을 적용하고(`--frontend`는 알아보지 못한 앱에만 쓰여요), `toolkit.config.json`의 `frontends`에 기록해요. 하나만 지정하면 `add-backend`가 연결할 프런트로도 쓰여요. 둘 이상이면 `--frontend`도 함께 주고 `--backend`는 빼세요. add-backend가 프런트를 고르지 못해 거부하면 init 실행이 중단돼요. 그 뒤에 `add-backend --frontendProject=<이름>`을 실행하세요.
 - `--strict` — init이 요청받은 것을 다 하지 못했을 때도 실패해요. 변경을 지키려고 건너뛴 파일이나 손으로 할 일이 남은 경우예요(둘 다 리포트 끝에 목록으로 나와요). CI용이에요. 거부나 섹션 중단은 이 옵션 없이도 0이 아닌 코드로 끝나고, 다른 섹션이 쓴 파일은 그대로 남아요. [`init`의 종료 코드](behavioral-contracts.md#init의-종료-코드)를 보세요.
 - `--frontend`가 없으면, 워크스페이스의 프런트 앱이 하나이고 알아볼 수 있는 프레임워크일 때 그 프레임워크를 써요.

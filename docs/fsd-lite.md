@@ -196,7 +196,7 @@ Keep the stories next to their components:
 
 ## Optional: steiger
 
-[steiger](https://github.com/feature-sliced/steiger) is the official FSD linter. The slice generators write canonical FSD, so steiger's recommended rules apply to them as is. Run `add-fsd-lite --steiger` to opt in. It adds three things:
+[steiger](https://github.com/feature-sliced/steiger) is the official FSD linter. The slice generators write canonical FSD, so steiger's recommended rules apply to them as is. Run `add-fsd-lite --steiger` to opt in, or answer yes to steiger in `create-nx-archweave` (`--steiger`; `init --steiger` passes it on). It adds three things:
 
 - the app's `steiger.config.mjs` with the recommended rules. It sets `insignificant-slice` to a warning, because a fresh slice has no references yet. On Next.js, it also turns off the `_pages` typo rule.
 - an `fsd-check` target on the app
@@ -207,6 +207,8 @@ The steiger check isn't part of `nx lint`, so run it on its own:
 ```sh
 nx run <app>:fsd-check
 ```
+
+On a new workspace it reports 0 errors; the `insignificant-slice` warnings on new slices (nothing imports them yet) are expected.
 
 > [!IMPORTANT]
 > steiger needs **Node ≥ 22.18**.
