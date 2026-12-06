@@ -27,6 +27,7 @@ describe('composeBackendWiring', () => {
     const subpath = files('subpath');
     expect(subpath['libs/shared-types/src/index.ts']).toBe("/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@org/shared-types/lib/api-types';\n");
     expect(Object.keys(JSON.parse(subpath['libs/shared-types/package.json']).exports)).toEqual(['.', './lib/*']);
+    expect(subpath['libs/shared-types/src/lib/api-types.ts']).toContain("// imports them from '@org/shared-types/generated', and the api keeps its own DTOs.");
     for (const relative of [files('relative'), files()]) {
       expect(relative['libs/shared-types/src/index.ts']).toBe("export * from './lib/api-types.js';\n");
       expect(Object.keys(JSON.parse(relative['libs/shared-types/package.json']).exports)).toEqual(['.']);

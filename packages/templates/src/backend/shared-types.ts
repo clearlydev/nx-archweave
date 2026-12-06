@@ -47,11 +47,17 @@ export function sharedTypesGeneratedExport(): { './generated': SharedTypesExport
   return { './generated': exportOf('./src/generated.ts') };
 }
 
-export function sharedTypesApiTypesContent(): string {
+/** The lib's first file. Its comment sends API types to add-openapi (generated from the api's
+ * contract) and keeps lib/ for the rest; the example stays for workspaces without add-openapi. */
+export function sharedTypesApiTypesContent(packageName: string): string {
   return [
-    '// Types shared between the frontend and the backend live here.',
-    '// Example: the api app returns this from GET /api/health, and the',
-    '// frontend consumes the same shape — one definition, no drift.',
+    '// Types the frontend and the backend share.',
+    "// API request and response types don't belong here once add-openapi is set up: it",
+    "// generates them from the api's OpenAPI document into src/generated.ts, the frontend",
+    `// imports them from '${packageName}/generated', and the api keeps its own DTOs.`,
+    "// lib/ is for shared types that aren't part of the API (enums, constants, domain values).",
+    '// Without add-openapi, an API shape written by hand goes here, like this one: the api',
+    '// returns it from GET /api/health and the frontend reads the same shape.',
     'export interface ApiHealthResponse {',
     "  status: 'ok';",
     '}',

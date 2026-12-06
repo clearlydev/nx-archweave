@@ -9,8 +9,22 @@ import {
 } from './shared-types.ts';
 
 describe('shared-types library content', () => {
-  it('ships a demonstrative ApiHealthResponse type', () => {
-    expect(sharedTypesApiTypesContent()).toContain('export interface ApiHealthResponse');
+  it('ships a demonstrative ApiHealthResponse type, under a comment that sends API types to add-openapi', () => {
+    expect(sharedTypesApiTypesContent('@org/shared-types')).toBe(
+      [
+        '// Types the frontend and the backend share.',
+        "// API request and response types don't belong here once add-openapi is set up: it",
+        "// generates them from the api's OpenAPI document into src/generated.ts, the frontend",
+        "// imports them from '@org/shared-types/generated', and the api keeps its own DTOs.",
+        "// lib/ is for shared types that aren't part of the API (enums, constants, domain values).",
+        '// Without add-openapi, an API shape written by hand goes here, like this one: the api',
+        '// returns it from GET /api/health and the frontend reads the same shape.',
+        'export interface ApiHealthResponse {',
+        "  status: 'ok';",
+        '}',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('barrel re-exports the api-types module with an ESM .js specifier', () => {

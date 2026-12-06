@@ -67,7 +67,7 @@ export function composeBackendWiring(input: {
     sharedTypesFiles: [
       { filePath: `${sharedTypesRoot}/package.json`, content: sharedTypesPackageJsonContent(sharedTypesPackageName, tagByRole.shared, entry) },
       { filePath: `${sharedTypesRoot}/src/index.ts`, content: entry === 'subpath' ? sharedTypesSubpathIndexContent(sharedTypesPackageName) : sharedTypesIndexContent() },
-      { filePath: `${sharedTypesRoot}/src/lib/api-types.ts`, content: sharedTypesApiTypesContent() },
+      { filePath: `${sharedTypesRoot}/src/lib/api-types.ts`, content: sharedTypesApiTypesContent(sharedTypesPackageName) },
     ],
     sharedTypesPackageName,
     sharedTypesRoot,
