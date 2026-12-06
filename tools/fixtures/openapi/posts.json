@@ -1,0 +1,27 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "posts", "version": "1.0" },
+  "servers": [{ "url": "https://internal.example" }],
+  "paths": {
+    "/api/posts": {
+      "get": {
+        "operationId": "Posts_list",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PostDto" } } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PostDto": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": { "id": { "type": "number" }, "title": { "type": "string" } }
+      }
+    }
+  }
+}

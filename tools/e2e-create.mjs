@@ -8,6 +8,7 @@
 //   node tools/e2e-create.mjs --pm=pnpm --frontend=next --backend=nest
 //   node tools/e2e-create.mjs --pm=npm --backend=nest   (react-vite × nest)
 //   node tools/e2e-create.mjs --pm=pnpm --frontend=none --backend=express   (backend-only)
+//   node tools/e2e-create.mjs --pm=pnpm --openapi-file   (add-openapi --input=file on react-vite × express)
 //   node tools/e2e-create.mjs --pm=bun
 //   node tools/e2e-create.mjs --pm=pnpm --review   (AI PR review on, without a secret)
 //   node tools/e2e-create.mjs --pm=pnpm --preset=solo   (the solo alias; default quick-start)
@@ -61,13 +62,14 @@ import { fileURLToPath } from 'node:url';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 import { checkBoundaryViolation, checkSharedTypesDependency, checkSharedTypesEntry, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
+import { checkOpenApiWiring, generatedDigest, installCommandFrom, plantOpenApiClient, wrapQueryProvider } from './e2e-openapi-probes.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv
   .slice(2)
-  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook' && a !== '--tools-by-hand');
+  .filter((a) => !a.startsWith('--pm=') && !a.startsWith('--frontend=') && !a.startsWith('--backend=') && !a.startsWith('--preset=') && a !== '--review' && a !== '--tailwind' && a !== '--storybook' && a !== '--tools-by-hand' && a !== '--openapi-file');
 if (extraArgs.length > 0) {
-  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook, --tools-by-hand)`);
+  console.error(`e2e-create: unknown arguments: ${extraArgs.join(' ')} (accepted: --pm=pnpm|npm|yarn|bun, --frontend=react-vite|next|none, --backend=express|nest|none, --preset=quick-start|solo, --review, --tailwind, --storybook, --tools-by-hand, --openapi-file)`);
   process.exit(2);
 }
 // --review turns AI PR review on, as a user would; no secret is set, so the workflow is only
@@ -81,6 +83,8 @@ const review = process.argv.includes('--review');
 const tailwind = process.argv.includes('--tailwind');
 const storybook = process.argv.includes('--storybook');
 const toolsByHand = process.argv.includes('--tools-by-hand');
+// add-openapi --input=file with tools/fixtures/openapi/posts.json (nightly and legs=all only)
+const openApiFile = process.argv.includes('--openapi-file');
 if (toolsByHand && !tailwind && !storybook) {
   console.error('e2e-create: --tools-by-hand needs --tailwind or --storybook');
   process.exit(2);
@@ -636,6 +640,39 @@ if (storybook && uiKit !== null) {
   expectUnchangedSecondRun('library add-storybook second run', libraryArgs, firstRun, /recorded .* under storybook\.(?:projects|tailwind)/);
 }
 
+// 5d. add-openapi (e2e-openapi-probes.mjs). Nest legs with a frontend app: the generator with its
+// defaults (--input=nest), the install its report prints, the app wrapped in QueryProvider and a
+// component using the generated client (the build, lint, typecheck and test below cover them),
+// generate-api, and a second run that changes nothing. Express legs: --input=nest is refused and
+// nothing is written. --openapi-file: the same flow with --input=file and the fixture document.
+// Not in an integrated layout: add-openapi refuses tsconfig paths.
+const openApiInput = openApiFile ? 'file' : backend === 'nest' ? 'nest' : null;
+const withOpenApi = fsdApp !== null && openApiInput !== null && !integratedLayout;
+const sharedTypesDir = join(demoDir, 'libs', 'shared-types');
+if (openApiFile && (fsdApp === null || !withBackend)) fail('add-openapi', '--openapi-file needs a frontend app and add-backend\'s shared-types');
+if (fsdApp !== null && backend === 'express' && !openApiFile && !integratedLayout) {
+  const gitView = () => ['status --porcelain', 'diff'].map((args) => spawnSync('git', args.split(' '), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER }).stdout).join('\n');
+  const before = gitView();
+  const { output } = run('add-openapi refusal', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-openapi']), { cwd: demoDir });
+  if (!output.includes('add-openapi refused — nothing was written.') || !output.includes('--input=url')) fail('add-openapi refusal', 'add-openapi on an express workspace did not refuse --input=nest with the url/file way out', output);
+  if (gitView() !== before) fail('add-openapi refusal', 'the refused run changed the workspace', output);
+}
+if (withOpenApi) {
+  const openApiArgs = ['g', '@clearlydev/nx-archweave:add-openapi', ...(openApiInput === 'file' ? ['--input=file', `--file=${join(repoRoot, 'tools', 'fixtures', 'openapi', 'posts.json')}`] : [])];
+  const { output: openApiReport } = run('add-openapi', pm, nxArgs(openApiArgs), { cwd: demoDir });
+  if (/add-openapi refused|WARNING:|NOT (?:changed|added)/.test(openApiReport)) fail('add-openapi', 'the report refused or left something to the user', openApiReport);
+  const install = installCommandFrom(openApiReport);
+  if (install === null) fail('add-openapi install', 'the report prints no install command', openApiReport);
+  run('add-openapi install', install[0], install.slice(1), { cwd: demoDir, env: { ...process.env, CI: 'true', YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
+  const wrapped = wrapQueryProvider({ webDir: fsdApp.dir, frontend });
+  if (wrapped !== null) fail('add-openapi provider', wrapped.error, wrapped.output);
+  plantOpenApiClient({ webDir: fsdApp.dir, frontend, input: openApiInput });
+  run('add-openapi generate', pm, nxArgs(['run', `${sharedTypesPackage}:generate-api`]), { cwd: demoDir });
+  const wiring = checkOpenApiWiring({ workspaceDir: demoDir, webDir: fsdApp.dir, apiDir, sharedTypesDir, frontend, input: openApiInput, project: web });
+  if (wiring !== null) fail('add-openapi wiring', wiring.error, wiring.output);
+  expectUnchangedSecondRun('add-openapi second run', openApiArgs, openApiReport, /toolkit\.config\.json: recorded/);
+}
+
 // exit 0 is the contract; the banner text is nx-version-dependent. typecheck and test catch a
 // generated project that builds but doesn't typecheck or pass its own tests (Nx's e2e projects
 // on TypeScript 6 were one).
@@ -711,6 +748,14 @@ if (skipTest.length === 0) {
   run('typecheck+test', pm, nxArgs(['run-many', '-t', 'test', ...skipTest]), { cwd: demoDir });
   stepLog.mergeLast(); // the two runs are one step
   console.log(`e2e-create: skipped ${fsdApp.project}:test on bun × next (a known Nx issue; see the comment above)`);
+}
+
+// 5d'. the CI check add-openapi's report gives: generate-api without the cache writes the same files.
+if (withOpenApi) {
+  const before = generatedDigest({ webDir: fsdApp.dir, sharedTypesDir });
+  run('add-openapi regenerate', pm, nxArgs(['run', `${sharedTypesPackage}:generate-api`, '--skip-nx-cache']), { cwd: demoDir });
+  const after = generatedDigest({ webDir: fsdApp.dir, sharedTypesDir });
+  if (before.files < 2 || before.digest !== after.digest) fail('add-openapi regenerate', `generate-api --skip-nx-cache changed the generated files (${before.files} → ${after.files})`);
 }
 
 // 5'. the FSD rule is live: a planted upward import (shared → entities) shows up in the
