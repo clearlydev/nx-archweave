@@ -60,6 +60,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { failureKind } from './e2e-failure-kind.mjs';
+import { steigerReport } from './e2e-steiger.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
 import { checkBoundaryViolation, checkSharedTypesDependency, checkSharedTypesEntry, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
 import { checkOpenApiWiring, generatedDigest, installCommandFrom, plantOpenApiClient, wrapQueryProvider } from './e2e-openapi-probes.mjs';
@@ -796,14 +797,21 @@ if (withBoundaryProbe) {
 // 5''. steiger, the official FSD linter, as an opt-in target: the
 // generated config and the scaffolded slices must pass it — that is the whole point of
 // aligning the scaffold with canonical FSD. insignificant-slice (every fresh slice) is a
-// warning in our config, so the run exits 0.
+// warning in our config, so the run exits 0. Nx hides a passing task's log without
+// --output-style=static, and steiger colours its counts when CI is set, so the run asks for
+// both plainly; the counts are read from steiger's summary line (e2e-steiger.mjs).
 if (fsdApp !== null) {
   const { output: steigerSetup } = run('steiger setup', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-fsd-lite', '--steiger']), { cwd: demoDir });
   if (!steigerSetup.includes('steiger.config.mjs: created')) fail('steiger setup', 'the steiger config was not created', steigerSetup);
   run('steiger install', pm, INSTALL_ARGS[pm], { cwd: demoDir, env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
-  const { output: steigerOut } = run('fsd-check', pm, nxArgs(['run', `${fsdApp.project}:fsd-check`, '--skip-nx-cache']), { cwd: demoDir });
-  if (/Found \d+ error/.test(steigerOut)) fail('fsd-check', 'steiger reported errors on the scaffolded workspace', steigerOut);
-  console.log(`fsd-check: ${/Found (\d+) warnings?/.exec(steigerOut)?.[1] ?? 0} warnings`);
+  const fsdCheckArgs = nxArgs(['run', `${fsdApp.project}:fsd-check`, '--skip-nx-cache', '--output-style=static']);
+  const fsdCheck = spawnSync(pm, shellArgs(fsdCheckArgs), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER, shell: SHELL, env: { ...process.env, NO_COLOR: '1' } });
+  const steigerOut = `${fsdCheck.stdout ?? ''}${fsdCheck.stderr ?? ''}`;
+  const steiger = steigerReport(steigerOut);
+  console.log(`fsd-check: ${steiger === null ? "no steiger summary in the output" : `${steiger.errors} errors, ${steiger.warnings} warnings`}`);
+  if (steiger === null) fail('fsd-check', `${pm} ${fsdCheckArgs.join(' ')} → exit ${fsdCheck.status}, and its output has no steiger summary line`, steigerOut);
+  if (fsdCheck.status !== 0 || steiger.errors > 0) fail('fsd-check', `steiger reported ${steiger.errors} errors on the scaffolded workspace (exit ${fsdCheck.status})`, steigerOut);
+  stepLog.record('fsd-check');
 }
 
 // 6. doctor gate — the same gate the README documents for CI. yarn 1 prints a
