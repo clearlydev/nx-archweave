@@ -399,7 +399,7 @@ describe('add-openapi — orval config and the shared-types entry', () => {
     expect(outcomes(report)).toMatchObject({ 'libs/shared-types/src/index.ts': 'applied', 'libs/shared-types/package.json': 'applied' });
     expect(read(tree, 'libs/shared-types/src/index.ts')).toContain("export * from '@a/shared-types/lib/api-types';");
     expect(read(tree, 'libs/shared-types/src/index.ts')).not.toContain('generated');
-    expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './generated', './lib/*']);
+    expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './lib/*', './generated']);
   });
 
   it('reports a hand-edited entry with the lines it needs, and leaves it', () => {
@@ -411,6 +411,52 @@ describe('add-openapi — orval config and the shared-types entry', () => {
     const step = report.steps.find((entry) => entry.file === 'libs/shared-types/src/index.ts');
     expect(step).toMatchObject({ outcome: 'not-wired' });
     expect(step?.lines?.join('\n')).toContain("export * from '@a/shared-types/lib/api-types';");
+    expect(step?.lines?.join('\n')).not.toContain('"./generated"');
+    // the generated file's entry doesn't depend on the index: it is added either way
+    expect(outcomes(report)['libs/shared-types/package.json']).toBe('applied');
+    expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './generated']);
+  });
+
+  const file = (path: string) => ({ types: path, import: path, default: path });
+  const SUBPATH_ENTRY =
+    "/* eslint-disable -- re-exports through package subpaths so Next.js (Turbopack) can resolve them; do not switch to relative imports */\nexport * from '@a/shared-types/lib/api-types';\n";
+  function subpathLib(tree: Tree, exports: unknown): Tree {
+    tree.write('libs/shared-types/package.json', json({ ...SHARED_TYPES_07, exports }));
+    tree.write('libs/shared-types/src/index.ts', SUBPATH_ENTRY);
+    return tree;
+  }
+
+  it("adds ./generated to the exports add-backend wrote (the entry and ./lib/*), after them", () => {
+    const tree = subpathLib(workspace(), { '.': file('./src/index.ts'), './lib/*': file('./src/lib/*.ts') });
+    const dry = subpathLib(workspace(), { '.': file('./src/index.ts'), './lib/*': file('./src/lib/*.ts') });
+    const before = contents(dry);
+    runAddOpenApi(dry, { dryRun: true });
+    expect(contents(dry)).toEqual(before);
+
+    const report = runAddOpenApi(tree, {});
+    expect(outcomes(report)).toMatchObject({ 'libs/shared-types/src/index.ts': 'already-applied', 'libs/shared-types/package.json': 'applied' });
+    expect(read(tree, 'libs/shared-types/src/index.ts')).toBe(SUBPATH_ENTRY);
+    const manifest = readJson(tree, 'libs/shared-types/package.json');
+    expect(manifest.exports).toEqual({ '.': file('./src/index.ts'), './lib/*': file('./src/lib/*.ts'), './generated': file('./src/generated.ts') });
+    expect(Object.keys(manifest.exports)).toEqual(['.', './lib/*', './generated']);
+    expect({ ...manifest, exports: undefined }).toEqual({ ...SHARED_TYPES_07, exports: undefined });
+  });
+
+  it('a 0.8 lib whose exports already have ./generated is left as it is', () => {
+    const tree = subpathLib(workspace(), { '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') });
+    const before = read(tree, 'libs/shared-types/package.json');
+    const report = runAddOpenApi(tree, {});
+    expect(outcomes(report)).toMatchObject({ 'libs/shared-types/src/index.ts': 'already-applied', 'libs/shared-types/package.json': 'already-applied' });
+    expect(read(tree, 'libs/shared-types/package.json')).toBe(before);
+  });
+
+  it('a lib with no exports map gets the ./generated entry reported, not written', () => {
+    const tree = subpathLib(workspace(), undefined);
+    const before = read(tree, 'libs/shared-types/package.json');
+    const report = runAddOpenApi(tree, {});
+    expect(read(tree, 'libs/shared-types/package.json')).toBe(before);
+    const step = report.steps.find((entry) => entry.file === 'libs/shared-types/package.json');
+    expect(step).toMatchObject({ outcome: 'not-wired' });
     expect(step?.lines?.join('\n')).toContain('"./generated"');
   });
 });

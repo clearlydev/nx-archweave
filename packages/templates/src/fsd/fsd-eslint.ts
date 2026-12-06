@@ -47,7 +47,7 @@ export function buildFsdEslintSnippet({ severity, locale, root, framework }: { s
 }
 
 const LAYER_GUIDE_EN: Record<string, string> = {
-  app: 'composition root: providers, routing, global styles (the framework entry point lives here)',
+  app: 'composition root: routing, global styles, app-wide setup — files named for what they do (query-provider.tsx, not providers/); the framework entry point lives here',
   pages: 'one slice per screen, composed from the layers below',
   features: 'one slice per user-facing capability (add-to-cart, sign-in)',
   entities: 'one slice per business object (user, product)',
@@ -55,7 +55,7 @@ const LAYER_GUIDE_EN: Record<string, string> = {
 };
 
 const LAYER_GUIDE_KO: Record<string, string> = {
-  app: '조합 루트: providers, 라우팅, 전역 스타일 (프레임워크 진입점이 여기 있음)',
+  app: '조합 루트: 라우팅, 전역 스타일, 앱 전체 설정 — 파일 이름은 하는 일로 (providers/가 아니라 query-provider.tsx). 프레임워크 진입점이 여기 있음',
   pages: '화면 하나당 슬라이스 하나 — 아래 레이어들을 조합',
   features: '사용자 기능 하나당 슬라이스 하나 (add-to-cart, sign-in)',
   entities: '비즈니스 객체 하나당 슬라이스 하나 (user, product)',

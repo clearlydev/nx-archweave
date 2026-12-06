@@ -32,20 +32,32 @@ export const SHARED_TYPES_ENTRY_COMMENT =
 
 export type SharedTypesEntry = 'subpath' | 'relative';
 
-/** package.json `exports`: the entry, plus — for the subpath entry — the generated file and every
- * lib file, so adding a lib file needs no change here. */
-export function sharedTypesExports(entry: SharedTypesEntry): Record<string, { types: string; import: string; default: string }> {
-  const file = (path: string) => ({ types: path, import: path, default: path });
-  return entry === 'subpath'
-    ? { '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') }
-    : { '.': file('./src/index.ts') };
+type SharedTypesExport = { types: string; import: string; default: string };
+const exportOf = (path: string): SharedTypesExport => ({ types: path, import: path, default: path });
+
+/** package.json `exports`: the entry, plus — for the subpath entry — every lib file, so adding a
+ * lib file needs no change here. */
+export function sharedTypesExports(entry: SharedTypesEntry): Record<string, SharedTypesExport> {
+  return entry === 'subpath' ? { '.': exportOf('./src/index.ts'), './lib/*': exportOf('./src/lib/*.ts') } : { '.': exportOf('./src/index.ts') };
 }
 
-export function sharedTypesApiTypesContent(): string {
+/** The exports entry for the file add-openapi's generate-api writes. add-openapi adds it: before
+ * that the file doesn't exist, and an entry for it would point at nothing. */
+export function sharedTypesGeneratedExport(): { './generated': SharedTypesExport } {
+  return { './generated': exportOf('./src/generated.ts') };
+}
+
+/** The lib's first file. Its comment sends API types to add-openapi (generated from the api's
+ * contract) and keeps lib/ for the rest; the example stays for workspaces without add-openapi. */
+export function sharedTypesApiTypesContent(packageName: string): string {
   return [
-    '// Types shared between the frontend and the backend live here.',
-    '// Example: the api app returns this from GET /api/health, and the',
-    '// frontend consumes the same shape — one definition, no drift.',
+    '// Types the frontend and the backend share.',
+    "// API request and response types don't belong here once add-openapi is set up: it",
+    "// generates them from the api's OpenAPI document into src/generated.ts, the frontend",
+    `// imports them from '${packageName}/generated', and the api keeps its own DTOs.`,
+    "// lib/ is for shared types that aren't part of the API (enums, constants, domain values).",
+    '// Without add-openapi, an API shape written by hand goes here, like this one: the api',
+    '// returns it from GET /api/health and the frontend reads the same shape.',
     'export interface ApiHealthResponse {',
     "  status: 'ok';",
     '}',

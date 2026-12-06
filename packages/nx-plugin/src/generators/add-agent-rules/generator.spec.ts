@@ -263,6 +263,17 @@ describe('runAddAgentRules — the Module Boundaries section follows the recorde
     expect(claude).not.toContain('scope:frontend');
   });
 
+  it('writes the same section whether or not add-openapi is recorded', () => {
+    const files = ['none', 'nest'].map((input) => {
+      const tree = createTreeWithEmptyWorkspace();
+      tree.write(CONFIG_PATH, JSON.stringify({ backend: 'nest', ...(input === 'nest' ? { openapi: { input, projects: ['web'] } } : {}) }));
+      runAddAgentRules(tree, {});
+      return tree.read('CLAUDE.md', 'utf-8') as string;
+    });
+    expect(files[0]).toContain('In a workspace that uses add-openapi, API request and response types are the exception');
+    expect(files[1]).toBe(files[0]);
+  });
+
   it('no backend recorded: no section, the output reads exactly as before', () => {
     const tree = createTreeWithEmptyWorkspace();
     tree.write(CONFIG_PATH, JSON.stringify({ frontend: 'react-vite', backend: 'none' }));

@@ -121,7 +121,7 @@ export function renderAddBackendBody(report: AddBackendReport): string {
           report.sharedTypesLayout === 'unreadable'
             ? `  ${entry}: relative re-export kept — tsconfig.base.json isn't plain JSON (comments or trailing commas?), so add-backend can't tell how the lib is linked`
             : `  ${entry}: relative re-export — tsconfig paths link the lib, and the package's own subpaths aren't in that alias, so importing a value into a Next.js app isn't supported here`,
-        converted: `  ${entry}: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./generated and ./lib/*`,
+        converted: `  ${entry}: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./lib/*`,
         present: `  ${entry}: re-exports without relative imports — left as is`,
         manual: report.sharedTypesEntryFix?.missing
           ? `  ${entry}: not found — create it with:`

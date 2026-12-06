@@ -28,6 +28,7 @@ import {
   appendOrvalEntry,
   orvalAppEntry,
   orvalConfigFile,
+  planGeneratedExport,
   planSharedTypesSubpathEntry,
   chainAppToGenerateApi,
   generateApiTarget,
@@ -271,21 +272,23 @@ function wireOrval(context: Context, app: { project: string; root: string; sourc
   return existing;
 }
 
-/** shared-types' entry re-exports its lib files through the package's own subpaths, and its
- * exports map has ./generated: the 0.7 template is rewritten, an edited entry is reported. */
+/** shared-types' entry re-exports its lib files through the package's own subpaths (the 0.7
+ * template is rewritten, an edited entry is reported), and its exports map gets ./generated, the
+ * file generate-api writes — add-backend leaves that entry out. */
 function wireSharedTypesEntry(context: Context): void {
   const { tree, write } = context;
   const indexPath = `${context.sharedTypesRoot}/src/index.ts`;
   const pkgPath = `${context.sharedTypesRoot}/package.json`;
-  const raw = tree.read(pkgPath, 'utf-8') ?? '{}';
-  const exports = (JSON.parse(raw) as { exports?: unknown }).exports;
+  let raw = tree.read(pkgPath, 'utf-8') ?? '{}';
+  let exports = (JSON.parse(raw) as { exports?: unknown }).exports;
   const plan = planSharedTypesSubpathEntry(tree.read(indexPath, 'utf-8'), exports, context.sharedTypesPackage);
+  let pkgChanged = false;
   if (plan.status === 'converted') {
-    if (write) {
-      tree.write(pkgPath, setJsonValue(raw, ['exports'], plan.exports));
-      tree.write(indexPath, plan.index);
-    }
-    context.steps.push({ file: indexPath, outcome: 'applied' }, { file: pkgPath, outcome: 'applied' });
+    raw = setJsonValue(raw, ['exports'], plan.exports);
+    exports = plan.exports;
+    pkgChanged = true;
+    if (write) tree.write(indexPath, plan.index);
+    context.steps.push({ file: indexPath, outcome: 'applied' });
   } else if (plan.status === 'present') {
     context.steps.push({ file: indexPath, outcome: 'already-applied' });
   } else {
@@ -294,6 +297,24 @@ function wireSharedTypesEntry(context: Context): void {
       outcome: 'not-wired',
       reason: `edited by hand, so it was left as it is. It should read as below${Object.keys(plan.exportsToAdd).length > 0 ? `, with these entries in ${pkgPath}'s exports` : ''}`,
       lines: [...plan.index.trimEnd().split('\n'), ...(Object.keys(plan.exportsToAdd).length > 0 ? JSON.stringify(plan.exportsToAdd, null, 2).split('\n') : [])],
+    });
+  }
+  const generated = planGeneratedExport(exports);
+  if (generated.status === 'add') {
+    raw = setJsonValue(raw, ['exports', './generated'], generated.entry['./generated']);
+    pkgChanged = true;
+  }
+  if (pkgChanged) {
+    if (write) tree.write(pkgPath, raw);
+    context.steps.push({ file: pkgPath, outcome: 'applied' });
+  } else if (generated.status === 'present') {
+    context.steps.push({ file: pkgPath, outcome: 'already-applied' });
+  } else {
+    context.steps.push({
+      file: pkgPath,
+      outcome: 'not-wired',
+      reason: `its "exports" isn't a map of subpaths, so the entry ${context.sharedTypesPackage}/generated resolves through wasn't added — make "exports" a map of subpaths ("." and the rest) with this entry in it`,
+      lines: JSON.stringify(generated.entry, null, 2).split('\n'),
     });
   }
 }

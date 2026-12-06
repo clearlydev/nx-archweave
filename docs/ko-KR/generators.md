@@ -135,7 +135,14 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 
 연결한 앱의 의존성에 shared-types 패키지도 넣어요(`workspace:*`, npm과 yarn 1은 `*`). 그래야 pnpm과 bun이 링크해요. 출력된 설치 명령을 실행하세요. `tsconfig.base.json` paths로 lib을 잇는 통합 레이아웃에서는 넣지 않아요. `package.json`이 없는 앱은 리포트에 이름과 넣을 줄을 보여줘요.
 
-shared-types의 진입 파일 `src/index.ts`는 패키지 자기 이름의 서브패스로 다시 내보내요(`export * from '@<scope>/shared-types/lib/api-types'`). `exports`에는 `./generated`와 `./lib/*`가 있어요. 그래서 Next.js 앱도 타입뿐 아니라 값을 import할 수 있어요. `src/lib/` 아래에 파일을 더하면 `src/index.ts`에 그 파일 줄을 하나 더하세요. 진입 파일 맨 위에는 `eslint-disable` 주석이 있어요. Nx의 모듈 경계 규칙은 패키지가 자기 이름으로 자기 파일을 import하면 오류로 보고 상대 import를 권하는데, 그게 바로 Turbopack이 찾지 못하는 경로예요. 그러니 주석을 지우지 말고 상대 import로 바꾸지 마세요. ESLint 설정이 `@nx/eslint-plugin`을 불러오지 않는 워크스페이스에서는 이 주석이 쓰이지 않는다는 경고가 나요. `--max-warnings=0`으로 lint를 돌리면 그 경고로 실패해요. `tsconfig.base.json` paths로 lib을 잇는 곳에서는 진입 파일이 상대 경로로 다시 내보내는 모양을 그대로 써요. 그 별칭에는 패키지 서브패스가 없기 때문이에요. 그래서 그곳에서는 Next.js 앱에서 값을 import하는 것을 지원하지 않아요. 0.7로 만든 워크스페이스에서 돌리면, 진입 파일과 package.json의 `exports`가 0.7 템플릿 그대로일 때만 add-backend가 다시 써요. `--dryRun`이면 아무것도 쓰지 않아요. 고친 진입 파일은 그대로 두고, 리포트에 고쳐야 할 진입 파일 전체와 더할 `exports` 항목을 보여 줘요. `init`도 add-backend를 부르니, 0.7 워크스페이스에서 `init`을 다시 돌려도 같은 규칙으로 똑같이 바뀌어요.
+shared-types의 진입 파일 `src/index.ts`는 패키지 자기 이름의 서브패스로 다시 내보내요(`export * from '@<scope>/shared-types/lib/api-types'`). `exports`에는 `.`와 `./lib/*`가 있어요. `./generated`는 `add-openapi`가 생성 타입을 설정할 때 더해요. 0.8에서 만든 라이브러리에 이미 있으면 그대로 둬요. 그래서 Next.js 앱도 타입뿐 아니라 값을 import할 수 있어요. `src/lib/` 아래에 파일을 더하면 `src/index.ts`에 그 파일 줄을 하나 더하세요. 진입 파일 맨 위에는 `eslint-disable` 주석이 있어요. Nx의 모듈 경계 규칙은 패키지가 자기 이름으로 자기 파일을 import하면 오류로 보고 상대 import를 권하는데, 그게 바로 Turbopack이 찾지 못하는 경로예요. 그러니 주석을 지우지 말고 상대 import로 바꾸지 마세요. ESLint 설정이 `@nx/eslint-plugin`을 불러오지 않는 워크스페이스에서는 이 주석이 쓰이지 않는다는 경고가 나요. `--max-warnings=0`으로 lint를 돌리면 그 경고로 실패해요. `tsconfig.base.json` paths로 lib을 잇는 곳에서는 진입 파일이 상대 경로로 다시 내보내는 모양을 그대로 써요. 그 별칭에는 패키지 서브패스가 없기 때문이에요. 그래서 그곳에서는 Next.js 앱에서 값을 import하는 것을 지원하지 않아요. 0.7로 만든 워크스페이스에서 돌리면, 진입 파일과 package.json의 `exports`가 0.7 템플릿 그대로일 때만 add-backend가 다시 써요. `--dryRun`이면 아무것도 쓰지 않아요. 고친 진입 파일은 그대로 두고, 리포트에 고쳐야 할 진입 파일 전체와 더할 `exports` 항목을 보여 줘요. `init`도 add-backend를 부르니, 0.7 워크스페이스에서 `init`을 다시 돌려도 같은 규칙으로 똑같이 바뀌어요.
+
+shared-types에 무엇을 두는지:
+
+- API 요청·응답 타입은 api의 계약에서 나와요. [`add-openapi`](#add-openapi)를 쓰면 api의 OpenAPI 문서로 `src/generated.ts`에 만들어지고, 프런트엔드는 `<pkg>/generated`에서 import해요. `src/lib/`에 손으로 옮겨 적지 마세요. api는 자기 DTO를 써요.
+- `src/lib/`에는 API가 아닌 공유 타입을 둬요. 양쪽이 함께 쓰는 enum, 상수, 도메인 값이에요.
+- add-openapi가 없으면 `src/lib/`에 API 모양을 손으로 쓰는 게(`src/lib/api-types.ts`의 `ApiHealthResponse` 예시처럼) 양쪽이 같은 모양을 쓰는 방법이에요.
+- lint 규칙이 이 구분을 강제하지는 않아요. 금지 규칙은 프런트엔드와 백엔드를 떼어 놓을 뿐이고, 어떤 프로젝트가 `src/lib/`나 `<pkg>/generated`를 import하는지는 add-openapi가 api에 넣는 규칙(아래) 말고는 막지 않아요.
 
 #### `add-tailwind`
 
@@ -217,7 +224,7 @@ OpenAPI 문서에서 [orval](https://orval.dev)로 TypeScript 타입을 shared-t
 | | |
 | --- | --- |
 | api(`nest`) | `src/openapi.ts`, `tsconfig.webpack.json`, `webpack.config.js`의 세 줄(`openapi` 진입, 그 tsconfig, Swagger 플러그인), `openapi` 타깃, ESLint 설정의 `<pkg>/generated` `no-restricted-imports` 규칙 |
-| shared-types | `generate-api`(`url`이면 `fetch-openapi`도), `src/generated.ts`(orval이 씀). 진입 파일은 패키지 서브패스로 다시 내보내고 `exports`에 `./generated`가 있어요(0.7 진입 파일은 바꾸고, 손으로 고친 것은 리포트) |
+| shared-types | `generate-api`(`url`이면 `fetch-openapi`도), `src/generated.ts`(orval이 씀). 진입 파일은 패키지 서브패스로 다시 내보내고(0.7 진입 파일은 바꾸고, 손으로 고친 것은 리포트) `exports`에 `./generated`를 더해요(`exports`가 서브패스 맵이 아니면 리포트) |
 | 워크스페이스 루트 | 앱마다 항목 하나인 `orval.config.mjs`(기존 설정이 객체 리터럴이면 덧붙임). package.json에 `orval`, `@tanstack/react-query`, `nest`면 `@nestjs/swagger` |
 | React (Vite) | `src/shared/api/fetcher.ts`(`apiFetch`, `ApiError`, `ErrorType`. `VITE_API_URL`, 없으면 페이지 자신의 출처), `src/shared/api/index.ts`, `src/app/query-provider.tsx`, `nest`면 Vite 설정 `server` 블록의 `/api` dev 프록시 |
 | Next.js | `src/shared/api/fetcher.ts`(서버는 `API_URL`, 브라우저는 페이지 자신의 출처), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts`, `app/query-provider.tsx` |
@@ -225,7 +232,8 @@ OpenAPI 문서에서 [orval](https://orval.dev)로 TypeScript 타입을 shared-t
 - 앱의 `build`와 `typecheck`는 `generate-api`를 기다려요(`dependsOn: ["...", "^generate-api"]`, Nx가 추론한 값은 그대로). Next.js 앱에는 `typecheck` 타깃을 만들지 않아요. 타입 검사는 `next build`가 해요.
 - Provider는 리포트대로 직접 감싸요. `main.tsx`에 `<QueryProvider><App /></QueryProvider>`, 또는 루트 layout에 `<QueryProvider>{children}</QueryProvider>`.
 - 생성 타입은 `<pkg>/generated`에서 import하세요. shared-types 진입 파일은 생성 타입을 다시 내보내지 않아요. `shared/api`의 클라이언트는 이미 그렇게 해요.
-- api에서는 api의 DTO를 직접 써요. `<pkg>/generated`는 api가 빌드된 뒤 api 자신의 문서로 만들어져서, api에서 쓰면 한 번 늦게 깨지거나 빌드가 막혀요. lint 규칙이 이걸 알려 줘요. 아직 없는 타입 때문에 막혔다면 그 사용을 잠깐 빼고 빌드한 뒤 다시 넣으세요.
+- api에서는 api의 DTO를 직접 써요. `<pkg>/generated`는 api가 빌드된 뒤 api 자신의 문서로 만들어져서, api에서 쓰면 한 번 늦게 깨지거나 빌드가 막혀요. 입력이 `nest`이면 api의 ESLint 설정에 들어가는 `no-restricted-imports` 규칙이 api 안의 `<pkg>/generated`를 알려 줘요. 아직 없는 타입 때문에 막혔다면 그 사용을 잠깐 빼고 빌드한 뒤 다시 넣으세요.
+- 이 규칙은 import 이름만 봐요. 파일을 상대 경로(`apps/api/src/app/`에서 `../../../../libs/shared-types/src/generated`)로 import하면 이 규칙은 지나가고, 대신 Nx의 `@nx/enforce-module-boundaries` 규칙이 오류로 알려 주고("Projects cannot be imported by a relative or absolute path") typecheck도 실패해요. 이 규칙은 Nx가 쓰는 루트 ESLint 설정에 있고, add-backend의 금지 규칙도 여기에 들어가요. ESLint 설정에 이 규칙이 없는 워크스페이스에서는 typecheck만 상대 경로를 잡고, api의 webpack 빌드는 통과해요. 패키지 안쪽 경로(`<pkg>/src/generated`)는 `exports`에 없어서 typecheck와 빌드가 실패해요.
 - API를 바꾼 뒤 다음 빌드에서 api 빌드, `openapi`, 앱 빌드가 한 번 더 돌 수 있어요. 그 뒤로는 캐시에서 와요. `dev`가 도는 동안의 DTO 변경은 반영되지 않으니 `generate-api`를 직접 돌리세요.
 - fetcher: 빈 본문은 `undefined`이고, Content-Type이 `application/json`이나 `+json`일 때만 JSON으로 읽어요(깨진 JSON이면 호출이 실패해요). 그 밖의 본문은 원문 문자열이에요. `FormData`, `Blob`, `URLSearchParams` 본문은 fetch가 정하는 Content-Type으로 보내고, 다른 본문은 호출이 정하지 않았으면 `application/json`을 붙여요.
 - 이미 있는 `fetcher.ts`, `shared/api/index.ts`, provider는 그대로 두고, 무엇을 export해야 하는지 리포트에 적어요. 앱의 `shared/api/generated`에 이미 파일이 있으면, 이전 add-openapi 실행이 만든 폴더가 아닌 한 거절해요. orval은 클라이언트를 만들 때마다 그 폴더를 비우기 때문이에요. add-openapi가 모르는 모양(webpack, Vite, ESLint, orval 설정)은 건드리지 않고 넣을 줄을 리포트로 줘요. 두 번째 실행은 아무것도 바꾸지 않아요.

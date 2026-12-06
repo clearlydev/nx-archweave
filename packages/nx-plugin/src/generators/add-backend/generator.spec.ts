@@ -969,7 +969,7 @@ describe('runAddBackend — the shared-types entry Next.js can import values fro
     const tree = linkTree();
     const report = runAddBackend(tree, { backend: 'nest' });
     expect(entryOf(tree)).toBe(SUBPATH_ENTRY);
-    expect(Object.keys(exportsOf(tree))).toEqual(['.', './generated', './lib/*']);
+    expect(Object.keys(exportsOf(tree))).toEqual(['.', './lib/*']);
     expect(report.sharedTypesEntry).toBe('subpath');
     expect(renderAddBackendReport(report, false)).toContain(
       "libs/shared-types/src/index.ts: re-exports through package subpaths, so Next.js apps can import its values — give each new lib file a line: export * from '@acme/shared-types/lib/<file>'",
@@ -1006,12 +1006,12 @@ describe('runAddBackend — the shared-types entry Next.js can import values fro
     expect(report.sharedTypesEntry).toBe('converted');
     expect(entryOf(tree)).toBe(SUBPATH_ENTRY);
     const manifest = JSON.parse(tree.read('libs/shared-types/package.json', 'utf-8')!);
-    expect(Object.keys(manifest.exports)).toEqual(['.', './generated', './lib/*']);
+    expect(Object.keys(manifest.exports)).toEqual(['.', './lib/*']);
     // the shared tag lands in the same file in the same run
     expect(manifest.nx.tags).toEqual(['scope:shared']);
     expect({ ...manifest, exports: undefined, nx: undefined }).toEqual({ ...JSON.parse(MANIFEST_07), exports: undefined, nx: undefined });
     expect(renderAddBackendReport(report, false)).toContain(
-      'libs/shared-types/src/index.ts: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./generated and ./lib/*',
+      'libs/shared-types/src/index.ts: rewritten to re-export through package subpaths (it was the 0.7 template) — package.json exports gained ./lib/*',
     );
 
     const files = [entryOf(tree), tree.read('libs/shared-types/package.json', 'utf-8')];
@@ -1036,10 +1036,25 @@ describe('runAddBackend — the shared-types entry Next.js can import values fro
         "      export * from '@acme/shared-types/lib/api-types';",
         "      export * from '@acme/shared-types/lib/extra';",
         '    and add to libs/shared-types/package.json "exports":',
-        '      "./generated": {"types":"./src/generated.ts","import":"./src/generated.ts","default":"./src/generated.ts"}',
         '      "./lib/*": {"types":"./src/lib/*.ts","import":"./src/lib/*.ts","default":"./src/lib/*.ts"}',
       ].join('\n'),
     );
+    expect(text).not.toContain('./generated');
+  });
+
+  // 0.8 wrote "./generated" into the exports with the lib; add-openapi adds it now. A rerun leaves
+  // the 0.8 entry where it is: package.json is the workspace's, and add-openapi finds it present.
+  it('leaves a 0.8 lib whose exports already have ./generated untouched when add-backend runs again', () => {
+    const tree = linkTree();
+    runAddBackend(tree, { backend: 'nest' });
+    const generated = { types: './src/generated.ts', import: './src/generated.ts', default: './src/generated.ts' };
+    const manifest = JSON.parse(tree.read('libs/shared-types/package.json', 'utf-8')!);
+    tree.write('libs/shared-types/package.json', `${JSON.stringify({ ...manifest, exports: { '.': manifest.exports['.'], './generated': generated, './lib/*': manifest.exports['./lib/*'] } }, null, 2)}\n`);
+    const before = [entryOf(tree), tree.read('libs/shared-types/package.json', 'utf-8')];
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect(report.sharedTypesEntry).toBe('present');
+    expect([entryOf(tree), tree.read('libs/shared-types/package.json', 'utf-8')]).toEqual(before);
+    expect(Object.keys(exportsOf(tree))).toEqual(['.', './generated', './lib/*']);
   });
 
   it('gives the entry to create when src/index.ts is missing, and leaves a project.json-only lib alone', () => {
