@@ -2,13 +2,13 @@
 
 [English](../generators.md) | 한국어
 
-제너레이터 18종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
+제너레이터 19종 전체와 각 옵션, 그리고 `init`이 구체적인 기본값으로 바꾸는 프리셋 2종(`quick-start`, `team`)을 정리했어요. `solo`는 `quick-start`의 별칭이에요.
 
 ## 제너레이터
 
-제너레이터 18종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
+제너레이터 19종을 역할별로 묶었어요. 묶음마다 짧은 표가 먼저 나오고, 이어서 제너레이터별 섹션에 옵션을 정리했어요.
 
-제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요. add-tailwind, add-storybook, add-fsd-lite, add-backend가 의존성을 바꾼 뒤 출력하는 설치 명령은 CI에서도 lockfile을 갱신할 수 있게 나와요. pnpm은 `pnpm install --no-frozen-lockfile`, yarn 2 이상은 `yarn install --no-immutable`이에요(둘 다 `CI=true`면 lockfile을 잠가요). npm, bun, yarn 1은 그대로예요.
+제너레이터가 출력하는 명령은 워크스페이스의 패키지 매니저 형태를 따라요(`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`). 매니저는 lockfile이나 `toolkit.config.json`에서 읽어요. 둘 다 없으면 nx 명령은 `npx nx`로, 설치 명령은 pnpm 형태로 출력하고 쓰는 매니저의 형태로 바꾸라는 안내를 붙여요. add-tailwind, add-storybook, add-fsd-lite, add-backend, add-openapi가 의존성을 바꾼 뒤 출력하는 설치 명령은 CI에서도 lockfile을 갱신할 수 있게 나와요. pnpm은 `pnpm install --no-frozen-lockfile`, yarn 2 이상은 `yarn install --no-immutable`이에요(둘 다 `CI=true`면 lockfile을 잠가요). npm, bun, yarn 1은 그대로예요.
 
 ### 설정과 진단
 
@@ -89,6 +89,7 @@
 | `add-backend` | 워크스페이스에 백엔드 앱 배선 |
 | `add-tailwind` | React(Vite)나 Next.js 앱에 Tailwind CSS v4 추가 |
 | `add-storybook` | 앱이나 라이브러리의 Nx Storybook 설정을 FSD에 맞게 마무리 |
+| `add-openapi` | OpenAPI 문서에서 타입과 React Query 클라이언트 생성 |
 
 #### `add-fsd-lite`
 
@@ -185,6 +186,67 @@ Nx 설정 뒤에 하는 일:
 - `--tailwind`: 라이브러리의 Storybook이 Vite 플러그인을 가져오는 곳에서 `react()` 뒤에 `tailwindcss()`(와 그 import) — `.storybook/main`의 `viteFinal` plugins(번들러 없는 라이브러리의 Nx 설정), 또는 `.storybook/main`이 `viteConfigPath`로 가리키는 라이브러리 자체 Vite 설정(Vite로 빌드하는 라이브러리의 Nx 설정. Tailwind를 import하는 건 `.storybook/tailwind.css`뿐이라 라이브러리 빌드는 달라지지 않아요), 둘 다 없으면 Storybook이 기본으로 불러오는 라이브러리의 `vite.config` 하나. `vite.config`가 없거나 여러 개면 넣을 줄을 리포트에 적어요 — `@import "tailwindcss";`와 `@source "../src";`가 든 `.storybook/tailwind.css`, preview 맨 앞의 `./tailwind.css` import, 루트 devDependencies의 `tailwindcss`와 `@tailwindcss/vite`, 그리고 `storybook.tailwind` 기록. `--tailwind` 없이 다시 실행해도 이 줄들은 그대로 두고, 빠진 줄이 있으면 다시 넣어요. 라이브러리 Storybook에서 Tailwind를 빼려면 손으로 지워요: `viteFinal`이나 Vite 설정의 `tailwindcss()`와 그 import, `.storybook/tailwind.css`, preview의 `import './tailwind.css';`, `storybook.tailwind`의 그 라이브러리.
 - `@vitejs/plugin-react`: Next.js 워크스페이스에서 Nx의 라이브러리 설정은 `.storybook/main`에서 이 패키지를 import하지만 추가하지는 않아요. 어느 package.json에도 없으면 add-storybook이 `^5.2.0`을 넣어요(6.x는 Vite 8이 필요하고, 거기서 Nx는 Vite 6을 설치해요).
 - 다른 Storybook framework의 라이브러리는 거절해요. `@storybook/nextjs`는 이미 있는 `.storybook/` 위에 Nx 설정을 다시 돌리면 아무것도 바뀌지 않아서 리포트에 바꾸는 순서를 적어요: `.storybook/`에서 직접 고친 내용 옮겨 두기, `<lib>/.storybook/`와 `<lib>/tsconfig.storybook.json` 지우기, `nx g @nx/storybook:configuration <lib> --uiFramework=@storybook/react-vite`, Nx가 `<lib>/tsconfig.json`의 references에 한 번 더 넣는 `./tsconfig.storybook.json` 지우기(지우기 전에는 typecheck가 실패해요), 스토리 타입을 `@storybook/react-vite`에서 가져오기, add-storybook 다시 실행.
+
+#### `add-openapi`
+
+OpenAPI 문서에서 [orval](https://orval.dev)로 TypeScript 타입을 shared-types lib에, React Query 클라이언트를 React (Vite)나 Next.js 앱 하나에 만들어요. 둘 다 Nx에 연결해서, 빌드가 문서를 따라가요.
+
+- `--project` — 생략하면 프런트엔드 앱 하나(`frontends`에 기록된 앱, 없으면 감지한 앱)
+- `--input=nest|url|file` — 문서를 어디서 가져올지(기본 `nest`)
+- `--file=<경로>` — `--input=file`일 때 복사할 OpenAPI JSON 문서
+- `--dryRun`
+
+`create-nx-archweave`에서 백엔드를 고른 뒤(또는 `add-backend` 뒤) 실행해요. 워크스페이스 패키지 레이아웃의 shared-types lib가 필요해요. 그다음 리포트가 출력하는 설치 명령을 실행하고 `nx run <shared-types>:generate-api`를 돌려요. Nest 12.6.3, Next.js 16.4.6, orval 8.51.0에서 확인했어요.
+
+문서를 가져오는 곳:
+
+- `nest` — `apps/api`의 Nest 앱이 서버를 띄우지 않고 문서를 써요. `src/openapi.ts`는 webpack이 Swagger CLI 플러그인과 함께 `main.ts` 옆에 빌드하고, 모듈만 훑어요. 그래서 연결을 열거나 비밀값을 읽는 provider는 만들어지지 않아요. `openapi.ts`는 `main.ts`와 같은 곳에서 `AppModule`을 import해요. `main.ts`가 다른 방식으로 import하면(이름을 바꾸거나 `import { AppModule } from '…'` 모양이 아니면) openapi.ts와 webpack 줄을 쓰지 않고, 둘 다 리포트로 줘요. `openapi` 타깃이 `libs/shared-types/openapi/api.json`을 쓰고, `generate-api`는 그 뒤에 돌아요. `main.ts`의 전역 prefix를 add-openapi가 읽지 못하면 prefix 없이 openapi.ts를 쓰고, 리포트 맨 앞에 경고를 내요. 그 설정을 `src/openapi.ts`에도 넣으세요. 넣지 않으면 문서 경로에 prefix가 빠져서 생성 클라이언트가 잘못된 경로를 부르고, dev 프록시의 `/api`와도 맞지 않아요.
+- `url` — 어떤 백엔드든 돼요. `fetch-openapi` 타깃이 `OPENAPI_URL`에서 문서를 받아(필요하면 `OPENAPI_AUTHORIZATION`을 Authorization 헤더로) 스냅샷을 써요. Nx는 이 타깃을 캐시하지 않고, URL은 어디에도 기록되지 않아요. 셸이나 CI 비밀값에 변수를 넣고 `nx run <shared-types>:fetch-openapi`, `nx run <shared-types>:generate-api` 순서로 돌린 뒤 스냅샷을 커밋하세요. 리다이렉트는 따라가지 않아요. 출력하는 메시지:
+  - `fetch-openapi: set OPENAPI_URL (and OPENAPI_AUTHORIZATION if the document needs it).`
+  - `fetch-openapi: could not reach OPENAPI_URL (<code>).` — 오류 코드만(`ECONNREFUSED`, `ENOTFOUND` 등) 출력하고 주소는 출력하지 않아요. 코드가 없으면 `fetch-openapi: could not reach OPENAPI_URL (no error code; check the host and port in OPENAPI_URL).`
+  - `fetch-openapi: OPENAPI_URL answered <status>.`
+  - `fetch-openapi: OPENAPI_URL did not answer with an OpenAPI 3.0 or 3.1 JSON document.`
+  - `fetch-openapi: wrote <snapshot> (<n> paths).`
+- `file` — 가진 문서를 써요. add-openapi가 한 번 스냅샷으로 복사하고, 원본 경로는 어디에도 기록하지 않아요. 갱신하려면 새 문서를 `libs/shared-types/openapi/api.json`에 덮어쓰고 `generate-api`를 다시 돌리세요.
+
+모든 입력은 OpenAPI 3.0·3.1 JSON만 받아요. YAML은 거절해요(YAML 파서를 의존성으로 더하지 않으려고요). JSON으로 바꿔서 쓰세요. Swagger 2.0도 거절해요. `servers`는 모든 수준에서 지워서, 클라이언트는 앱이 주는 출처로 불러요.
+
+쓰는 것:
+
+| | |
+| --- | --- |
+| api(`nest`) | `src/openapi.ts`, `tsconfig.webpack.json`, `webpack.config.js`의 세 줄(`openapi` 진입, 그 tsconfig, Swagger 플러그인), `openapi` 타깃, ESLint 설정의 `<pkg>/generated` `no-restricted-imports` 규칙 |
+| shared-types | `generate-api`(`url`이면 `fetch-openapi`도), `src/generated.ts`(orval이 씀). 진입 파일은 패키지 서브패스로 다시 내보내고 `exports`에 `./generated`가 있어요(0.7 진입 파일은 바꾸고, 손으로 고친 것은 리포트) |
+| 워크스페이스 루트 | 앱마다 항목 하나인 `orval.config.mjs`(기존 설정이 객체 리터럴이면 덧붙임). package.json에 `orval`, `@tanstack/react-query`, `nest`면 `@nestjs/swagger` |
+| React (Vite) | `src/shared/api/fetcher.ts`(`apiFetch`, `ApiError`, `ErrorType`. `VITE_API_URL`, 없으면 페이지 자신의 출처), `src/shared/api/index.ts`, `src/app/providers/query-provider.tsx`, `nest`면 Vite 설정 `server` 블록의 `/api` dev 프록시 |
+| Next.js | `src/shared/api/fetcher.ts`(서버는 `API_URL`, 브라우저는 페이지 자신의 출처), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts`, `app/providers.tsx` |
+
+- 앱의 `build`와 `typecheck`는 `generate-api`를 기다려요(`dependsOn: ["...", "^generate-api"]`, Nx가 추론한 값은 그대로). Next.js 앱에는 `typecheck` 타깃을 만들지 않아요. 타입 검사는 `next build`가 해요.
+- Provider는 리포트대로 직접 감싸요. `main.tsx`에 `<QueryProvider><App /></QueryProvider>`, 또는 루트 layout에 `<QueryProvider>{children}</QueryProvider>`.
+- 생성 타입은 `<pkg>/generated`에서 import하세요. shared-types 진입 파일은 생성 타입을 다시 내보내지 않아요. `shared/api`의 클라이언트는 이미 그렇게 해요.
+- api에서는 api의 DTO를 직접 써요. `<pkg>/generated`는 api가 빌드된 뒤 api 자신의 문서로 만들어져서, api에서 쓰면 한 번 늦게 깨지거나 빌드가 막혀요. lint 규칙이 이걸 알려 줘요. 아직 없는 타입 때문에 막혔다면 그 사용을 잠깐 빼고 빌드한 뒤 다시 넣으세요.
+- API를 바꾼 뒤 다음 빌드에서 api 빌드, `openapi`, 앱 빌드가 한 번 더 돌 수 있어요. 그 뒤로는 캐시에서 와요. `dev`가 도는 동안의 DTO 변경은 반영되지 않으니 `generate-api`를 직접 돌리세요.
+- fetcher: 빈 본문은 `undefined`이고, Content-Type이 `application/json`이나 `+json`일 때만 JSON으로 읽어요(깨진 JSON이면 호출이 실패해요). 그 밖의 본문은 원문 문자열이에요. `FormData`, `Blob`, `URLSearchParams` 본문은 fetch가 정하는 Content-Type으로 보내고, 다른 본문은 호출이 정하지 않았으면 `application/json`을 붙여요.
+- 이미 있는 `fetcher.ts`, `shared/api/index.ts`, provider는 그대로 두고, 무엇을 export해야 하는지 리포트에 적어요. 앱의 `shared/api/generated`에 이미 파일이 있으면, 이전 add-openapi 실행이 만든 폴더가 아닌 한 거절해요. orval은 클라이언트를 만들 때마다 그 폴더를 비우기 때문이에요. add-openapi가 모르는 모양(webpack, Vite, ESLint, orval 설정)은 건드리지 않고 넣을 줄을 리포트로 줘요. 두 번째 실행은 아무것도 바꾸지 않아요.
+- 앱과 입력 종류는 `toolkit.config.json`(`openapi.input`, `openapi.projects`)에 기록해요. 두 번째 앱도 같은 입력을 써요.
+
+dev와 운영의 주소:
+
+- React (Vite) + `nest`: dev 프록시가 `/api`를 `http://localhost:3000`으로 보내요. Nx Nest 템플릿(포트 3000, 전역 prefix `/api`)을 가정해요. `main.ts`에서 바꿨다면 그 줄을 고치세요. `url`·`file`이면 프록시를 쓰지 않아요. `server` 블록에 `proxy: { '/api': '<API 주소>' }`를 직접 넣거나, 빌드·serve 때 `VITE_API_URL`을 API 주소로 주세요. 그러면 브라우저가 API를 직접 불러서 API에 앱 출처의 CORS가 필요해요.
+- Next.js: 브라우저는 앱 자신의 출처로 `/api`를 부르고, Route Handler가 그 요청을 `API_URL`로 넘겨요. `API_URL`은 요청마다 읽어서, 주소가 바뀌면 다시 빌드하지 않고 재시작만 하면 돼요. CORS도 필요 없어요. `API_URL`의 경로는 무시하고 출처만 써요. 서버 쪽 fetcher도 같은 출처를 불러요. `API_URL`과 같은 출처의 절대 `Location`은 프록시가 넘기는 경로일 때만 앱의 같은 경로로 바꿔 써요(`/api`와 그 아래의 평범한 경로). 그래서 리다이렉트나 201에 API 주소가 드러나지 않아요. 그 밖의 `Location`은 API가 보낸 그대로 둬요. Next.js의 `basePath`는 지원하지 않아요. `/api`와 그 아래의 평범한 경로만, 늘 `API_URL`의 출처로 넘겨요. 인코딩된 `/`나 `\`가 든 경로 조각은 거절해요. 빈 조각과 `.`·`..` 조각도 거절해요. ID에 `%2F`를 쓰는 API는 프록시로 부를 수 없어요. 들어온 `x-forwarded-*`와 `forwarded` 헤더, 그리고 `x-real-ip`·`true-client-ip`·`cf-connecting-ip`·`x-client-ip`·`x-original-url`·`x-rewrite-url`은 버리고, `x-forwarded-host`와 `x-forwarded-proto`는 요청에서 다시 써요. API가 200~599 밖의 상태 코드로 답하면 502로 답해요. API의 reason phrase는 넘기지 않아요. 프록시는 `shared/api`와 따로 `shared/proxy`에 둬요. 클라이언트 코드에서 import하지 마세요. `app/api/[[...path]]`가 잡을 경로를 이미 잡는 라우트(`app/api/[...x]`, `app/api/route.ts`, `pages/api/[...x]`, `pages/api/index.ts`)는 덮어쓰지 않고, 거절하며 그 라우트를 알려 줘요. Nx의 `api/hello` 같은 `/api` 아래 다른 라우트는 계속 직접 답하고, 리포트에 그 목록이 나와요.
+- `/api` 프록시는 Next.js Route Handler라서, 브라우저의 API 호출은 모두 Next.js 서버를 한 번 거쳐요. 이로 인해 늘어나는 지연이나 서버 부하는 재지 않았어요.
+- 프록시는 `x-forwarded-for`를 보내지 않아요. Route Handler에서는 진짜 클라이언트 주소와 클라이언트가 지어낸 값을 구별할 수 없어서예요. Next.js 앞에 믿을 수 있는 프록시가 있고 그 프록시가 클라이언트 주소를 넣어 준다면, `shared/proxy/proxy.ts`의 그 줄을 고쳐 넘기면 돼요.
+
+의존성: `orval@^8.51.0`, `@tanstack/react-query@^5.108.4`, `nest`면 `@nestjs/swagger@^12.1.3`을 더해요. 아래쪽 버전은 확인한 버전이에요. 이미 그보다 낮은 버전이 설치돼 있으면 올리는 명령과 함께 리포트하고, 버전은 바꾸지 않아요. pnpm에서는 결정되지 않은 빌드 스크립트를 `pnpm-workspace.yaml`에 허용하지 않음으로 기록해요. `esbuild`(orval의 것, 바이너리는 `@esbuild/<platform>`에서 와요)와, `nest`면 `@scarf/scarf`(`@nestjs/swagger` 설치를 알리는 스크립트)예요. bun에서는 scarf 스크립트가 돌아요. 끄려면 package.json에 `"scarfSettings": { "enabled": false }`를 넣거나 `SCARF_ANALYTICS=false`를 주세요.
+
+CI에서 생성 파일이 커밋돼 있는지 확인하세요:
+
+```sh
+nx run <shared-types>:generate-api --skip-nx-cache
+git diff --exit-code
+```
+
+다음 경우에는 거절하고 아무것도 쓰지 않아요: Expo나 그 밖의 앱, `sharedTypes: false`, tsconfig paths로 shared-types를 잇는 워크스페이스, Nest 앱이 없는 `--input=nest`(`--input=url`이나 `--input=file`을 쓰세요), `--file`이 없거나 읽지 못하는 문서를 준 `--input=file`, 위와 같은 기존 라우트, `toolkit.config.json`에 기록된 것과 다른 입력.
 
 ### 슬라이스
 

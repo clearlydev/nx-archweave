@@ -42,7 +42,7 @@ npm install -D @clearlydev/nx-archweave
 
 | Package | What it is |
 | --- | --- |
-| [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | The Nx plugin, with 18 generators |
+| [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | The Nx plugin, with 19 generators |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | The CLI: one command from nothing to a configured workspace |
 
 **Requirements:** Nx 24, Node >= 22.18, plus one of npm, pnpm >= 10, yarn (classic or berry) or bun. Use the latest patch release of your Node line: the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) is 22.23.5, 24.22.3 or 26.13.1.
@@ -94,7 +94,7 @@ nx-archweave answers those five questions with opinionated, **preset-driven** ge
 ## Documentation
 
 - **[Getting started](docs/getting-started.md)** — installing, the create CLI's questions and flags, adding the plugin to an existing workspace
-- **[Generators and presets](docs/generators.md)** — all 18 generators and what each preset turns on
+- **[Generators and presets](docs/generators.md)** — all 19 generators and what each preset turns on
 - **[Automated PR review](docs/pr-review.md)** — setting it up, providers, when the check is green or red, troubleshooting
 - **[FSD Lite](docs/fsd-lite.md)** — the layer rules, the `archweave/fsd-boundaries` ESLint rule, Steiger
 - **[Enforced boundaries](docs/boundaries.md)** — frontend/backend/shared scope rules for full-stack workspaces

@@ -2,13 +2,13 @@
 
 English | [한국어](ko-KR/generators.md)
 
-This page covers all 18 generators and their options, plus the two presets (`quick-start` and `team`) that `init` turns into concrete defaults. `solo` is an alias of `quick-start`.
+This page covers all 19 generators and their options, plus the two presets (`quick-start` and `team`) that `init` turns into concrete defaults. `solo` is an alias of `quick-start`.
 
 ## Generators
 
-The 18 generators are grouped by what they do. Each group starts with a short table, then gives each generator its own section with its options.
+The 19 generators are grouped by what they do. Each group starts with a short table, then gives each generator its own section with its options.
 
-The commands the generators print use the workspace's package manager (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`), read from its lockfile or from `toolkit.config.json`. When neither says, nx commands are printed as `npx nx`, and install commands in pnpm's form with a note to use your package manager's. The install command add-tailwind, add-storybook, add-fsd-lite and add-backend print after changing dependencies lets the lockfile update even in CI: pnpm's is `pnpm install --no-frozen-lockfile` and yarn 2+'s is `yarn install --no-immutable` (both lock the file when `CI=true`); npm, bun and yarn 1 install as they are.
+The commands the generators print use the workspace's package manager (`pnpm nx`, `npm exec nx --`, `yarn nx`, `bun nx`), read from its lockfile or from `toolkit.config.json`. When neither says, nx commands are printed as `npx nx`, and install commands in pnpm's form with a note to use your package manager's. The install command add-tailwind, add-storybook, add-fsd-lite, add-backend and add-openapi print after changing dependencies lets the lockfile update even in CI: pnpm's is `pnpm install --no-frozen-lockfile` and yarn 2+'s is `yarn install --no-immutable` (both lock the file when `CI=true`); npm, bun and yarn 1 install as they are.
 
 ### Setup and diagnosis
 
@@ -89,6 +89,7 @@ It reads the workspace's projects from its Nx configuration, so a frontend at th
 | `add-backend` | Wires a backend app into the workspace |
 | `add-tailwind` | Adds Tailwind CSS v4 to a React (Vite) or Next.js app |
 | `add-storybook` | Finishes an app's or a library's Nx Storybook setup for FSD |
+| `add-openapi` | Generates types and a React Query client from an OpenAPI document |
 
 #### `add-fsd-lite`
 
@@ -185,6 +186,67 @@ A library (`--project=<lib>`) is taken when it is not a backend and its `.storyb
 - `--tailwind`: `tailwindcss()` after `react()` (with its import) where the library's Storybook takes Vite plugins from — `viteFinal`'s plugins in `.storybook/main` (Nx's setup for a library without a bundler), or the library's own Vite config that `.storybook/main` names as `viteConfigPath` (Nx's setup for a library built with Vite; the library's build is unaffected, since only `.storybook/tailwind.css` imports Tailwind), or else the library's one `vite.config`, which Storybook loads when `.storybook/main` names neither. With no `vite.config` or several, the report lists the lines to add — a `.storybook/tailwind.css` with `@import "tailwindcss";` and `@source "../src";`, the preview importing `./tailwind.css` first, `tailwindcss` and `@tailwindcss/vite` in the root devDependencies, and the library recorded in `storybook.tailwind`. A rerun without `--tailwind` keeps these lines and puts back any that are missing. To take Tailwind out of a library's Storybook, remove them by hand: `tailwindcss()` and its import (in `viteFinal` or the Vite config), `.storybook/tailwind.css`, the preview's `import './tailwind.css';`, and the library in `storybook.tailwind`.
 - `@vitejs/plugin-react`: Nx's library setup in a Next.js workspace imports it in `.storybook/main` without adding it; when no package.json declares it, add-storybook adds `^5.2.0` (6.x needs Vite 8, and Nx installs Vite 6 there).
 - A library on another Storybook framework is refused. For `@storybook/nextjs`, rerunning Nx's setup over an existing `.storybook/` changes nothing, so the report lists the switch: copy anything you changed in `.storybook/`, delete `<lib>/.storybook/` and `<lib>/tsconfig.storybook.json`, run `nx g @nx/storybook:configuration <lib> --uiFramework=@storybook/react-vite`, remove the second `./tsconfig.storybook.json` Nx adds to `<lib>/tsconfig.json`'s references (typecheck fails until you do), type the stories from `@storybook/react-vite`, and rerun add-storybook.
+
+#### `add-openapi`
+
+Generates TypeScript types into the shared-types lib and a React Query client into one React (Vite) or Next.js app from an OpenAPI document, with [orval](https://orval.dev), and chains both into Nx so a build follows the document.
+
+- `--project` — when you leave it out: the one frontend app (recorded in `frontends`, else detected)
+- `--input=nest|url|file` — where the document comes from (default `nest`)
+- `--file=<path>` — with `--input=file`: the OpenAPI JSON document to copy
+- `--dryRun`
+
+Run it after `create-nx-archweave` with a backend (or `add-backend`): it needs the shared-types lib in the workspace package layout. Then install what its report prints and run `nx run <shared-types>:generate-api`. Checked on Nest 12.6.3, Next.js 16.4.6 and orval 8.51.0.
+
+Where the document comes from:
+
+- `nest` — the Nest app in `apps/api` writes it without starting a server: `src/openapi.ts`, built next to `main.ts` by webpack with the Swagger CLI plugin, scans the modules only, so providers that open connections or read secrets are never built. `openapi.ts` imports `AppModule` the way `main.ts` does; when `main.ts` imports it some other way (renamed, or not as `import { AppModule } from '…'`), add-openapi writes neither openapi.ts nor the webpack lines, and the report gives both to add. Its `openapi` target writes `libs/shared-types/openapi/api.json`, and `generate-api` runs after it. If `main.ts` sets the global prefix in a way add-openapi can't read, openapi.ts is written without it and the report starts with a warning: repeat that setting in `src/openapi.ts`, or the document's paths lack the prefix, the generated client calls the wrong paths, and the dev proxy's `/api` no longer matches.
+- `url` — any backend: the `fetch-openapi` target fetches the document from `OPENAPI_URL` (with `OPENAPI_AUTHORIZATION` as the Authorization header when it needs one) and writes the snapshot; Nx never caches it, and nothing records the URL. Set the variables in your shell or CI secrets, then run `nx run <shared-types>:fetch-openapi` and `nx run <shared-types>:generate-api`, and commit the snapshot. Redirects are not followed. What it prints:
+  - `fetch-openapi: set OPENAPI_URL (and OPENAPI_AUTHORIZATION if the document needs it).`
+  - `fetch-openapi: could not reach OPENAPI_URL (<code>).` — the error code only (`ECONNREFUSED`, `ENOTFOUND`, …), never the address; with no code: `fetch-openapi: could not reach OPENAPI_URL (no error code; check the host and port in OPENAPI_URL).`
+  - `fetch-openapi: OPENAPI_URL answered <status>.`
+  - `fetch-openapi: OPENAPI_URL did not answer with an OpenAPI 3.0 or 3.1 JSON document.`
+  - `fetch-openapi: wrote <snapshot> (<n> paths).`
+- `file` — a document you have: add-openapi copies it into the snapshot once and records its path nowhere. To refresh it, copy the new document over `libs/shared-types/openapi/api.json` and run `generate-api` again.
+
+Every input takes OpenAPI 3.0 or 3.1 JSON. YAML is refused (add-openapi adds no YAML parser) — convert it to JSON first; Swagger 2.0 is refused. `servers` is dropped at every level, so the client calls whatever origin the app gives it.
+
+What it writes:
+
+| | |
+| --- | --- |
+| api (`nest`) | `src/openapi.ts`, `tsconfig.webpack.json`, three lines in `webpack.config.js` (the `openapi` entry, its tsconfig, the Swagger plugin), the `openapi` target, and a `no-restricted-imports` rule for `<pkg>/generated` in its ESLint config |
+| shared-types | `generate-api` (and `fetch-openapi` for `url`); `src/generated.ts` (written by orval); the entry re-exports through the package's subpaths and `exports` has `./generated` (a 0.7 entry is rewritten, an edited one is reported) |
+| workspace root | `orval.config.mjs` with one entry per app (appended to an existing config when it is an object literal); `orval`, `@tanstack/react-query` and, for `nest`, `@nestjs/swagger` in package.json |
+| React (Vite) | `src/shared/api/fetcher.ts` (`apiFetch`, `ApiError`, `ErrorType`; `VITE_API_URL`, else the page's own origin), `src/shared/api/index.ts`, `src/app/providers/query-provider.tsx`, and for `nest` the `/api` dev proxy in the Vite config's `server` block |
+| Next.js | `src/shared/api/fetcher.ts` (`API_URL` on the server, the page's own origin in the browser), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts` and `app/providers.tsx` |
+
+- The app's `build` and `typecheck` wait for `generate-api` (`dependsOn: ["...", "^generate-api"]`, keeping what Nx infers). A Next.js app gets no `typecheck` target; `next build` checks types.
+- Wrap the app in the provider yourself, as the report shows: `<QueryProvider><App /></QueryProvider>` in `main.tsx`, or `<QueryProvider>{children}</QueryProvider>` in the root layout.
+- Import generated types from `<pkg>/generated`; the shared-types entry doesn't re-export them. The client in `shared/api` already does.
+- The api keeps using its own DTOs: `<pkg>/generated` is built from the api's own document, after the api builds, so using it in the api breaks one run late or blocks the build. The lint rule says so. Stuck on a type that doesn't exist yet? Remove the use, build, then put it back.
+- After you change the API, the next build may run the api's build, its `openapi` and the app's build once more; after that they come from the cache. While `dev` runs, a DTO change isn't picked up: run `generate-api` yourself.
+- How the fetcher reads a response: An empty body is `undefined`; a body is parsed as JSON only when its Content-Type is `application/json` or `+json` (broken JSON fails the call), and any other body is its text. A `FormData`, `Blob` or `URLSearchParams` body is sent with the Content-Type fetch gives it; any other body gets `application/json` unless the call sets one.
+- An existing `fetcher.ts`, `shared/api/index.ts` or provider is kept, and the report says what it must export. If the app's `shared/api/generated` already holds files that add-openapi didn't write there, it refuses: orval empties that folder every time it generates the client. A shape add-openapi doesn't recognise (a webpack, Vite, ESLint or orval config) is left alone, and the report shows the lines to add. A second run changes nothing.
+- The app and the input are recorded in `toolkit.config.json` (`openapi.input`, `openapi.projects`); a second app takes the same input.
+
+Dev and production addresses:
+
+- React (Vite) with `nest`: the dev proxy sends `/api` to `http://localhost:3000`. It assumes Nx's Nest template (port 3000 and the global prefix `/api`); if `main.ts` changed either, change that line. With `url` or `file` no proxy is written: add `proxy: { '/api': '<API origin>' }` to the `server` block yourself, or set `VITE_API_URL` when you build or serve the app — the browser then calls the API directly, so the API needs CORS for the app's origin.
+- Next.js: the browser calls `/api` on the app's own origin, and the Route Handler passes it on to `API_URL`, read on every request, so a new address needs a restart, not a rebuild; no CORS is needed. A path in `API_URL` is ignored: only its origin is used. The server-side fetcher calls the same origin. An absolute `Location` on `API_URL`'s origin is rewritten to the same path on the app only when the proxy would forward that path (`/api` or plain segments under it), so a redirect or a 201 doesn't show the API's address; any other `Location` is left as the API sent it. Next.js's `basePath` isn't supported. Only `/api` and plain paths under it are forwarded, always to `API_URL`'s origin. Path segments holding an encoded `/` or `\` are refused, as are empty, `.` and `..` segments — an API that puts `%2F` in its IDs can't be reached through the proxy. Incoming `x-forwarded-*` and `forwarded` headers are dropped, as are `x-real-ip`, `true-client-ip`, `cf-connecting-ip`, `x-client-ip`, `x-original-url` and `x-rewrite-url`, and `x-forwarded-host` and `x-forwarded-proto` are set from the request. A status outside 200–599 from the API becomes a 502, and the API's reason phrase isn't passed on. The proxy sits in `shared/proxy`, apart from `shared/api`: don't import it from client code. A route that already catches what `app/api/[[...path]]` would (`app/api/[...x]`, `app/api/route.ts`, `pages/api/[...x]`, `pages/api/index.ts`) is not overwritten: add-openapi refuses and names it. Other routes under `/api`, like Nx's `api/hello`, keep answering themselves; the report lists them.
+- The `/api` proxy is a Next.js Route Handler, so every browser call to the API passes through the Next.js server first. We haven't measured how much latency or server load that adds.
+- The proxy doesn't send `x-forwarded-for`, because a Route Handler can't tell a real client address from one the client made up. If another proxy you trust sits in front of Next.js and sets the client address, you can change that line in `shared/proxy/proxy.ts` to pass it on.
+
+Dependencies: it adds `orval@^8.51.0`, `@tanstack/react-query@^5.108.4` and, for `nest`, `@nestjs/swagger@^12.1.3` — the lower bounds are the versions it was checked on. One already installed below them is reported with the command to raise it; add-openapi doesn't change versions. With pnpm, the build scripts nothing decided are recorded as not allowed in `pnpm-workspace.yaml`: `esbuild` (orval's; its binary comes from `@esbuild/<platform>`) and, for `nest`, `@scarf/scarf` (it reports the install of `@nestjs/swagger`). Under bun, scarf's script runs; to turn it off, set `"scarfSettings": { "enabled": false }` in package.json or `SCARF_ANALYTICS=false`.
+
+In CI, check that the generated files are committed:
+
+```sh
+nx run <shared-types>:generate-api --skip-nx-cache
+git diff --exit-code
+```
+
+It refuses, and writes nothing, for an Expo or other app, `sharedTypes: false`, a workspace that links shared-types through tsconfig paths, `--input=nest` without the Nest app (use `--input=url` or `--input=file`), `--input=file` without `--file` or with a document it doesn't read, an existing route as above, and an input other than the one `toolkit.config.json` records.
 
 ### Slices
 
