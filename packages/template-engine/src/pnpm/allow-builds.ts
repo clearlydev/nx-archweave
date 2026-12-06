@@ -65,9 +65,32 @@ export function allowPackageBuilds(
 
   // pnpm 11 reads only allowBuilds: a leftover pnpm 10 list is no place for the decision.
   const listIsRead = options.pnpmMajor === undefined || options.pnpmMajor < 11;
-  const result = edit(body.split(/\r?\n/), eol, unique, listIsRead);
+  const result = edit(body.split(/\r?\n/), eol, unique, listIsRead, 'allow');
   return result.status === 'updated' ? { ...result, text: `${bom}${result.text}` } : result;
 }
+
+/**
+ * Records `false` for each name pnpm has no decision for — a missing entry or pnpm's pending
+ * placeholder — so a later install doesn't stop on ERR_PNPM_IGNORED_BUILDS. A decided entry
+ * (true, false, any other value, or a version-specific entry for the name) is left as it is. Same
+ * placement as {@link allowPackageBuilds}; under pnpm 10's onlyBuiltDependencies list a name the
+ * list leaves out is already not built, so nothing is written there.
+ */
+export function denyUndecidedBuilds(
+  yamlText: string,
+  names: string[],
+  options: { pnpmMajor?: number } = {},
+): AllowPackageBuildsResult {
+  const bom = yamlText.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const body = yamlText.slice(bom.length);
+  const eol = body.includes('\r\n') ? '\r\n' : '\n';
+  const listIsRead = options.pnpmMajor === undefined || options.pnpmMajor < 11;
+  const result = edit(body.split(/\r?\n/), eol, [...new Set(names)], listIsRead, 'deny-undecided');
+  return result.status === 'updated' ? { ...result, text: `${bom}${result.text}` } : result;
+}
+
+/** allow: every name becomes true. deny-undecided: only names without a decision become false. */
+type EditMode = 'allow' | 'deny-undecided';
 
 /** The major version of the pnpm that last installed node_modules, from its
  * `node_modules/.modules.yaml` (pnpm 10 writes YAML, pnpm 11 JSON); undefined when
@@ -77,7 +100,7 @@ export function pnpmMajorFromModulesManifest(modulesYamlText: string): number | 
   return match ? Number(match[1]) : undefined;
 }
 
-function edit(original: string[], eol: string, names: string[], listIsRead: boolean): AllowPackageBuildsResult {
+function edit(original: string[], eol: string, names: string[], listIsRead: boolean, mode: EditMode): AllowPackageBuildsResult {
   const shape = checkDocumentShape(original);
   if (shape !== undefined) return { status: 'unrecognized', reason: shape };
 
@@ -85,26 +108,26 @@ function edit(original: string[], eol: string, names: string[], listIsRead: bool
   if (typeof lines === 'string') return { status: 'unrecognized', reason: lines };
   const allowBuilds = findBlock(lines, 'allowBuilds');
   if (typeof allowBuilds === 'string') return { status: 'unrecognized', reason: allowBuilds };
-  if (allowBuilds) return editAllowBuilds(lines, eol, allowBuilds, names);
-  if (!listIsRead) return appendAllowBuilds(original, eol, names);
+  if (allowBuilds) return editAllowBuilds(lines, eol, allowBuilds, names, mode);
+  if (!listIsRead) return appendAllowBuilds(original, eol, names, mode);
 
   const listLines = expandFlow(original, 'onlyBuiltDependencies');
   if (typeof listLines === 'string') return { status: 'unrecognized', reason: listLines };
   const onlyBuilt = findBlock(listLines, 'onlyBuiltDependencies');
   if (typeof onlyBuilt === 'string') return { status: 'unrecognized', reason: onlyBuilt };
-  if (onlyBuilt) return editOnlyBuilt(listLines, eol, onlyBuilt, names);
-  return appendAllowBuilds(original, eol, names);
+  if (onlyBuilt) return editOnlyBuilt(listLines, eol, onlyBuilt, names, mode);
+  return appendAllowBuilds(original, eol, names, mode);
 }
 
 /** No allowBuilds key (or only a list pnpm no longer reads): a new block at the end. */
-function appendAllowBuilds(original: string[], eol: string, names: string[]): AllowPackageBuildsResult {
+function appendAllowBuilds(original: string[], eol: string, names: string[], mode: EditMode): AllowPackageBuildsResult {
   const changes = names.map((name) => ({ name, previous: 'absent' as const }));
-  const entries = names.map((name) => `  ${yamlPackageKey(name)}: true`);
+  const entries = names.map((name) => `  ${yamlPackageKey(name)}: ${valueFor(mode)}`);
   const head = original[original.length - 1] === '' ? original.slice(0, -1) : original;
   return { status: 'updated', target: 'allowBuilds', changes, text: [...head, 'allowBuilds:', ...entries, ''].join(eol) };
 }
 
-function editAllowBuilds(lines: string[], eol: string, block: Block, names: string[]): AllowPackageBuildsResult {
+function editAllowBuilds(lines: string[], eol: string, block: Block, names: string[], mode: EditMode): AllowPackageBuildsResult {
   const entries: MapEntry[] = [];
   for (const index of block.entries) {
     // keys may hold colons (`foo@file:../foo`), so a key ends at the first ": " / end of line
@@ -116,6 +139,7 @@ function editAllowBuilds(lines: string[], eol: string, block: Block, names: stri
 
   for (const name of names) {
     if (entries.filter((entry) => entry.key === name).length > 1) return { status: 'unrecognized', reason: `allowBuilds lists ${name} more than once` };
+    if (mode === 'deny-undecided') continue;
     // pnpm 11 lets a deny of `name@version` win over an allow of `name`
     const versioned = entries.find((entry) => entry.key.startsWith(`${name}@`) && classify(entry.value) !== 'allowed');
     if (versioned) return { status: 'unrecognized', reason: `allowBuilds has a version-specific entry for ${name} (${versioned.key}) that is not true` };
@@ -125,21 +149,23 @@ function editAllowBuilds(lines: string[], eol: string, block: Block, names: stri
   const appended: string[] = [];
   const changes: BuildDecisionChange[] = names.map((name) => {
     const entry = entries.find((candidate) => candidate.key === name);
+    // a version-specific entry is a decision about the name: deny-undecided leaves it
+    if (!entry && mode === 'deny-undecided' && entries.some((candidate) => candidate.key.startsWith(`${name}@`))) return { name, previous: 'other' };
     if (!entry) {
-      appended.push(`${indent}${yamlPackageKey(name)}: true`);
+      appended.push(`${indent}${yamlPackageKey(name)}: ${valueFor(mode)}`);
       return { name, previous: 'absent' };
     }
     const previous = classify(entry.value);
-    if (previous !== 'allowed') next[entry.index] = `${entry.indent}${entry.rawKey}: true${entry.comment ? ` ${entry.comment}` : ''}`;
+    if (rewrites(mode, previous)) next[entry.index] = `${entry.indent}${entry.rawKey}: ${valueFor(mode)}${entry.comment ? ` ${entry.comment}` : ''}`;
     return { name, previous };
   });
 
-  if (changes.every((change) => change.previous === 'allowed')) return { status: 'unchanged', target: 'allowBuilds', changes };
+  if (!changes.some((change) => change.previous === 'absent' || rewrites(mode, change.previous))) return { status: 'unchanged', target: 'allowBuilds', changes };
   next.splice(insertionPoint(block), 0, ...appended);
   return { status: 'updated', target: 'allowBuilds', changes, text: next.join(eol) };
 }
 
-function editOnlyBuilt(lines: string[], eol: string, block: Block, names: string[]): AllowPackageBuildsResult {
+function editOnlyBuilt(lines: string[], eol: string, block: Block, names: string[], mode: EditMode): AllowPackageBuildsResult {
   const listed = new Set<string>();
   for (const index of block.entries) {
     const item = /^\s+-\s+(?:'([^']*)'|"([^"]*)"|([^\s#'"][^#]*?))\s*(?:#.*)?$/.exec(lines[index]);
@@ -153,7 +179,7 @@ function editOnlyBuilt(lines: string[], eol: string, block: Block, names: string
   const indent = block.entries.length > 0 ? leadingSpace(lines[block.entries[0]]) : '  ';
 
   const changes: BuildDecisionChange[] = names.map((name) => ({ name, previous: listed.has(name) ? 'allowed' : 'absent' }));
-  if (changes.every((change) => change.previous === 'allowed')) {
+  if (mode === 'deny-undecided' || changes.every((change) => change.previous === 'allowed')) {
     return { status: 'unchanged', target: 'onlyBuiltDependencies', changes };
   }
   const next = [...lines];
@@ -253,6 +279,14 @@ function insertionPoint(block: Block): number {
 function splitValue(raw: string): { value: string; comment: string } {
   const match = /^('[^']*'|"[^"]*"|[^#]*?)\s*(#.*)?$/.exec(raw.trim());
   return { value: match?.[1] ?? raw.trim(), comment: match?.[2] ?? '' };
+}
+
+const valueFor = (mode: EditMode): string => (mode === 'allow' ? 'true' : 'false');
+
+/** Whether an existing entry gets the mode's value: allow rewrites anything but true; deny-undecided
+ * only pnpm's pending placeholder. */
+function rewrites(mode: EditMode, previous: BuildDecisionState): boolean {
+  return mode === 'allow' ? previous !== 'allowed' : previous === 'pending';
 }
 
 /** pnpm acts on a YAML boolean only: a quoted 'true' is a string, so it is not an allow. */
