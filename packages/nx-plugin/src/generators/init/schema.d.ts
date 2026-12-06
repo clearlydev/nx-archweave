@@ -15,6 +15,8 @@ export interface InitGeneratorSchema {
   tailwind?: boolean;
   /** Run add-storybook for the frontend app(s); omitted: the projects storybook.projects records. */
   storybook?: boolean;
+  /** add-fsd-lite adds steiger as the frontend app's fsd-check target; omitted or false: not added (nothing removed). */
+  steiger?: boolean;
   dryRun?: boolean;
   allowDirty?: boolean;
   /** Internal: the dirty tree is the caller's own doing, so the report omits the earlier-changes note. Never affects the refusal. */

@@ -105,6 +105,30 @@ describe('runInit — --tailwind', () => {
   });
 });
 
+describe('runInit — --steiger', () => {
+  it('add-fsd-lite adds steiger as the fsd-check target, its config and its devDependencies', () => {
+    const tree = viteApps();
+    const report = runInit(tree, { preset: 'quick-start', frontend: 'react-vite', steiger: true }, CLEAN);
+    const [section] = sectionsOf(report, 'fsd');
+    expect(section).toMatchObject({ enabled: true, report: { kind: 'fsd', report: { steiger: { config: 'created', target: 'added', dependencies: 'added' } } } });
+    expect(tree.read('apps/web/steiger.config.mjs', 'utf-8')).toContain('fsd.configs.recommended');
+    expect(JSON.parse(tree.read('package.json', 'utf-8') ?? '{}').devDependencies).toMatchObject({ steiger: '^0.10.0', '@feature-sliced/steiger-plugin': '^0.8.0' });
+  });
+
+  it('without --steiger: no steiger config and no devDependencies', () => {
+    const tree = viteApps();
+    runInit(tree, { preset: 'quick-start', frontend: 'react-vite' }, CLEAN);
+    expect(tree.exists('apps/web/steiger.config.mjs')).toBe(false);
+    expect(JSON.parse(tree.read('package.json', 'utf-8') ?? '{}').devDependencies.steiger).toBeUndefined();
+  });
+
+  it('a backend-only workspace has no app for it: the FSD section says so instead of dropping the flag', () => {
+    const tree = createTreeWithEmptyWorkspace();
+    const report = runInit(tree, { preset: 'quick-start', frontend: 'none', backend: 'express', steiger: true }, CLEAN);
+    expect(sectionsOf(report, 'fsd')).toEqual([{ id: 'fsd', enabled: false, report: null, skippedBecause: 'backend-only workspace — no app for steiger' }]);
+  });
+});
+
 /** What `@nx/storybook:configuration` writes for a React (Vite) app (Nx 24.1.0), and the
  * storybook packages it installs at the root. */
 const NX_VITE_MAIN =
