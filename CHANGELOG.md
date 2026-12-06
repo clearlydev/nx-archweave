@@ -1,3 +1,13 @@
+## 0.8.0 (2026-12-06)
+
+### 🚀 Features
+
+- add the add-openapi generator for Nest with React (Vite) and Next.js ([#77](https://github.com/clearlydev/nx-archweave/pull/77))
+
+### 🩹 Fixes
+
+- resolve shared-types values in Next.js builds ([#76](https://github.com/clearlydev/nx-archweave/pull/76))
+
 ## 0.7.1 (2026-12-04)
 
 ### 🩹 Fixes
