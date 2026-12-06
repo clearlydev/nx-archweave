@@ -25,8 +25,8 @@ export function wrapQueryProvider({ webDir, frontend }) {
   const text = readFileSync(file, 'utf-8');
   const next =
     frontend === 'next'
-      ? text.replace(/^(import [^\n]*\n)/m, "$1import { QueryProvider } from './providers';\n").replace(/<body>\{children\}<\/body>/, '<body>\n        <QueryProvider>{children}</QueryProvider>\n      </body>')
-      : text.replace(/^(import App from [^\n]*\n)/m, "$1import { QueryProvider } from './app/providers/query-provider';\n").replace(/<App \/>/, '<QueryProvider>\n      <App />\n    </QueryProvider>');
+      ? text.replace(/^(import [^\n]*\n)/m, "$1import { QueryProvider } from './query-provider';\n").replace(/<body>\{children\}<\/body>/, '<body>\n        <QueryProvider>{children}</QueryProvider>\n      </body>')
+      : text.replace(/^(import App from [^\n]*\n)/m, "$1import { QueryProvider } from './app/query-provider';\n").replace(/<App \/>/, '<QueryProvider>\n      <App />\n    </QueryProvider>');
   if (next === text || !next.includes('<QueryProvider>')) return { error: `${relative(webDir, file)} isn't the shape the probe wraps`, output: text };
   writeFileSync(file, next);
   return null;
@@ -69,7 +69,7 @@ export function checkOpenApiWiring({ workspaceDir, webDir, apiDir, sharedTypesDi
     if (!existsSync(join(apiDir, 'src', 'openapi.ts'))) return { error: 'apps/api/src/openapi.ts is missing' };
     if (targetsOf(apiDir).openapi === undefined) return { error: "the api has no openapi target" };
   }
-  const client = frontend === 'next' ? ['src/shared/api/fetcher.ts', 'src/shared/api/index.ts', 'src/shared/proxy/proxy.ts', 'src/app/api/[[...path]]/route.ts', 'src/app/providers.tsx'] : ['src/shared/api/fetcher.ts', 'src/shared/api/index.ts', 'src/app/providers/query-provider.tsx'];
+  const client = frontend === 'next' ? ['src/shared/api/fetcher.ts', 'src/shared/api/index.ts', 'src/shared/proxy/proxy.ts', 'src/app/api/[[...path]]/route.ts', 'src/app/query-provider.tsx'] : ['src/shared/api/fetcher.ts', 'src/shared/api/index.ts', 'src/app/query-provider.tsx'];
   for (const file of client) if (!existsSync(join(webDir, file))) return { error: `${relative(workspaceDir, join(webDir, file))} is missing` };
   const record = readJson(join(workspaceDir, 'toolkit.config.json')).openapi;
   if (record?.input !== input || !record.projects?.includes(project)) return { error: 'toolkit.config.json does not record the app and the input', output: JSON.stringify(record) };
