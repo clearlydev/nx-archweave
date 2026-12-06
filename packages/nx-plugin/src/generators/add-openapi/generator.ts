@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { getProjects, visitNotIgnoredFiles, type Tree } from '@nx/devkit';
+import { parse as parseJsonc } from 'jsonc-parser';
 import {
   addApiLintRule,
   addViteApiProxy,
   nestAppModuleImport,
+  nestWebpackTsconfig,
   nextRouterBase,
   fetchOpenApiTarget,
   openApiCiLines,
@@ -193,6 +195,11 @@ function wireNestApp(context: Context, api: { project: string; root: string }): 
     appModule: appModule ?? "<AppModule's import, as main.ts has it>",
     globalPrefix: prefix.kind === 'prefix' ? prefix.prefix : '',
     snapshot: context.snapshot,
+    ...nestWebpackTsconfig({
+      apiRoot: api.root,
+      sharedTypesRoot: context.sharedTypesRoot,
+      appTsconfig: parseJsonc(tree.read(posix.join(api.root, 'tsconfig.app.json'), 'utf-8') ?? 'null', [], { allowTrailingComma: true }),
+    }),
   };
   const files = renderTemplateFiles(posix.join(FILES, 'nest'), api.root, substitutions);
   if (appModule === null) {

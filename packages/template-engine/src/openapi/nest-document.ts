@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+import { jsonArrayProperty } from '@nx-archweave/templates';
 import { maskComments } from '../backend/eslint-boundaries.ts';
 import type { EditResult } from '../tailwind/tailwind-edits.ts';
 
@@ -112,4 +114,47 @@ export function wireOpenApiWebpack(text: string, lines: OpenApiWebpackLines): Ed
   let result = text;
   for (const edit of edits) result = result.slice(0, edit.at) + edit.insert + result.slice(edit.at + edit.remove);
   return { status: 'applied', text: result };
+}
+
+/** What TypeScript reads when a tsconfig sets no include, or no exclude. */
+const TS_DEFAULT_INCLUDE = ['**/*'];
+const TS_DEFAULT_EXCLUDE = ['node_modules', 'bower_components', 'jspm_packages'];
+
+const stringList = (value: unknown): string[] | null => (Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : null);
+
+/**
+ * The `rootDir`, `include` and `exclude` of a Nest app's tsconfig.webpack.json, relative to the app.
+ * With the Swagger plugin, Nx's webpack build compiles the whole program, and TypeScript doesn't
+ * emit a file it reached through node_modules — which is how the api reaches shared-types, a
+ * workspace package — so the build fails on the first value the api imports from it. Listed in
+ * `include`, shared-types' sources are the api's own files and get emitted. Its generated.ts (which
+ * generate-api writes after this build, and the api never imports) and its tests stay out. An
+ * include and an exclude replace tsconfig.app.json's, so both are repeated first (TypeScript's
+ * defaults when it has none). `rootDir` is the workspace root, as Nx's build already sets it.
+ * `includeProperty` and `excludeProperty` are those two lines as Prettier prints them, the last
+ * properties of the file.
+ */
+export function nestWebpackTsconfig(options: { apiRoot: string; sharedTypesRoot: string; appTsconfig: unknown }): {
+  rootDir: string;
+  include: string[];
+  exclude: string[];
+  includeProperty: string;
+  excludeProperty: string;
+} {
+  const app = typeof options.appTsconfig === 'object' && options.appTsconfig !== null ? (options.appTsconfig as Record<string, unknown>) : {};
+  const sharedTypesSrc = posix.join(posix.relative(options.apiRoot, options.sharedTypesRoot) || '.', 'src');
+  const include = [...(stringList(app['include']) ?? TS_DEFAULT_INCLUDE), `${sharedTypesSrc}/**/*.ts`];
+  const exclude = [
+    ...(stringList(app['exclude']) ?? TS_DEFAULT_EXCLUDE),
+    `${sharedTypesSrc}/generated.ts`,
+    `${sharedTypesSrc}/**/*.spec.ts`,
+    `${sharedTypesSrc}/**/*.test.ts`,
+  ];
+  return {
+    rootDir: posix.relative(options.apiRoot, '.') || '.',
+    include,
+    exclude,
+    includeProperty: jsonArrayProperty('  ', 'include', include, true),
+    excludeProperty: jsonArrayProperty('  ', 'exclude', exclude, false),
+  };
 }

@@ -1,13 +1,20 @@
 {
   // webpack's build of this app. The Swagger plugin (transformers in webpack.config.js) compiles
   // the whole program and needs JavaScript output, so the declaration-only settings this app
-  // inherits are turned off here. The app's own tsconfig files stay as they are.
+  // inherits are turned off here. TypeScript emits nothing for a file it reaches through
+  // node_modules, so shared-types' sources are listed as this app's own (without generated.ts,
+  // which generate-api writes after this build, and without tests); rootDir is the workspace root
+  // to hold them. include and exclude replace tsconfig.app.json's, so its lists come first.
+  // The app's own tsconfig files stay as they are.
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
     "emitDeclarationOnly": false,
     "composite": false,
     "declaration": false,
     "declarationMap": false,
-    "tsBuildInfoFile": null
-  }
+    "tsBuildInfoFile": null,
+    "rootDir": "<%= rootDir %>"
+  },
+<%- includeProperty %>
+<%- excludeProperty %>
 }

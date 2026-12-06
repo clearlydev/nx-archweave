@@ -3,6 +3,7 @@ import type { Tree } from '@nx/devkit';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'jsonc-parser';
 import { runAddOpenApi } from './generator.ts';
 import { renderAddOpenApiReport } from './render.ts';
 
@@ -250,6 +251,36 @@ describe('add-openapi — nest input on React (Vite): the api', () => {
     expect(read(tree, 'apps/api/src/openapi.ts')).toContain("const SNAPSHOT = 'libs/shared-types/openapi/api.json';");
     expect(read(tree, 'apps/api/webpack.config.js')).toContain("      additionalEntryPoints: [\n        { entryName: 'openapi', entryPath: './src/openapi.ts' },\n      ],\n");
     expect(read(tree, 'apps/api/eslint.config.mjs')).toContain("name: '@a/shared-types/generated',");
+  });
+
+  it("tsconfig.webpack.json compiles shared-types' sources as the api's own, from where toolkit.config.json puts shared-types", () => {
+    const tree = workspace();
+    for (const path of ['project.json', 'package.json', 'src/index.ts', 'src/lib/api-types.ts']) {
+      tree.write(`packages/contracts/${path}`, read(tree, `libs/shared-types/${path}`) ?? '');
+      tree.delete(`libs/shared-types/${path}`);
+    }
+    tree.write('toolkit.config.json', json({ sharedTypes: { path: 'packages/contracts' } }));
+    tree.write(
+      'apps/api/tsconfig.app.json',
+      '{\n  // as Nx writes it\n  "extends": "../../tsconfig.base.json",\n  "compilerOptions": { "rootDir": "src" },\n  "include": ["src/**/*.ts"],\n  "exclude": ["dist", "src/**/*.spec.ts", "eslint.config.mjs"],\n}\n',
+    );
+    const report = runAddOpenApi(tree, {});
+    expect(report.refusal).toBeNull();
+    expect(parse(read(tree, 'apps/api/tsconfig.webpack.json') ?? '')).toMatchObject({
+      extends: './tsconfig.app.json',
+      compilerOptions: { rootDir: '../..' },
+      include: ['src/**/*.ts', '../../packages/contracts/src/**/*.ts'],
+      exclude: [
+        'dist',
+        'src/**/*.spec.ts',
+        'eslint.config.mjs',
+        '../../packages/contracts/src/generated.ts',
+        '../../packages/contracts/src/**/*.spec.ts',
+        '../../packages/contracts/src/**/*.test.ts',
+      ],
+    });
+    expect(read(tree, 'apps/api/tsconfig.webpack.json')).not.toContain('libs/shared-types');
+    expect(outcomes(runAddOpenApi(tree, {}))['apps/api/tsconfig.webpack.json']).toBe('already-applied');
   });
 
   it("main.ts's global prefix that can't be read: openapi.ts without it, and a warning that says what breaks", () => {

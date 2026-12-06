@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { nestAppModuleImport, nestGlobalPrefix, wireOpenApiWebpack } from './nest-document.ts';
+import { nestAppModuleImport, nestGlobalPrefix, nestWebpackTsconfig, wireOpenApiWebpack } from './nest-document.ts';
 
 /** Prettier's output for `content` with a new Nx workspace's .prettierrc (singleQuote). Run as its own
  * process: Prettier 3 loads its plugins with a dynamic import, which Jest's module system refuses. */
@@ -134,5 +134,46 @@ describe('wireOpenApiWebpack', () => {
   it('wireOpenApiWebpack keeps CRLF line endings', () => {
     const result = wireOpenApiWebpack(NX_WEBPACK.replace(/\n/g, '\r\n'), LINES);
     expect(result).toEqual({ status: 'applied', text: WIRED.replace(/\n/g, '\r\n') });
+  });
+});
+
+describe('nestWebpackTsconfig', () => {
+  const NX_APP = { include: ['src/**/*.ts'], exclude: ['out-tsc', 'dist', 'src/**/*.spec.ts', 'eslint.config.mjs'] };
+  const SHARED = '../../libs/shared-types/src';
+
+  it("keeps the app's include and exclude and adds shared-types' sources without generated.ts and tests", () => {
+    expect(nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot: 'libs/shared-types', appTsconfig: NX_APP })).toMatchObject({
+      rootDir: '../..',
+      include: ['src/**/*.ts', `${SHARED}/**/*.ts`],
+      exclude: ['out-tsc', 'dist', 'src/**/*.spec.ts', 'eslint.config.mjs', `${SHARED}/generated.ts`, `${SHARED}/**/*.spec.ts`, `${SHARED}/**/*.test.ts`],
+    });
+  });
+
+  it('reaches shared-types and the workspace root from wherever the api and shared-types are', () => {
+    expect(nestWebpackTsconfig({ apiRoot: 'services/backend/api', sharedTypesRoot: 'packages/contracts', appTsconfig: NX_APP })).toMatchObject({
+      rootDir: '../../..',
+      include: ['src/**/*.ts', '../../../packages/contracts/src/**/*.ts'],
+    });
+    expect(nestWebpackTsconfig({ apiRoot: '.', sharedTypesRoot: 'libs/shared-types', appTsconfig: NX_APP })).toMatchObject({
+      rootDir: '.',
+      include: ['src/**/*.ts', 'libs/shared-types/src/**/*.ts'],
+    });
+  });
+
+  it("falls back to TypeScript's own defaults when tsconfig.app.json has no include or exclude", () => {
+    for (const appTsconfig of [null, {}, { include: 'src', exclude: [1] }]) {
+      expect(nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot: 'libs/shared-types', appTsconfig })).toMatchObject({
+        include: ['**/*', `${SHARED}/**/*.ts`],
+        exclude: ['node_modules', 'bower_components', 'jspm_packages', `${SHARED}/generated.ts`, `${SHARED}/**/*.spec.ts`, `${SHARED}/**/*.test.ts`],
+      });
+    }
+  });
+
+  it('writes include and exclude as Prettier prints them, short or long', () => {
+    for (const [apiRoot, sharedTypesRoot] of [['apps/api', 'libs/shared-types'], ['apps/a-long-backend-folder/api', 'libs/a-long-shared-types-folder-name']]) {
+      const { includeProperty, excludeProperty } = nestWebpackTsconfig({ apiRoot, sharedTypesRoot, appTsconfig: NX_APP });
+      const file = `{\n  "extends": "./tsconfig.app.json",\n${includeProperty}\n${excludeProperty}\n}\n`;
+      expect(prettier('tsconfig.webpack.json', file)).toBe(file);
+    }
   });
 });

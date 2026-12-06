@@ -1,8 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { parse, type ParseError } from 'jsonc-parser';
+import { nestWebpackTsconfig } from '@nx-archweave/template-engine';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
 
 const NEST_FILES = `${generatorFilesDir('add-openapi', import.meta.url)}/nest`;
+
+/** tsconfig.app.json as Nx's Nest generator writes it (include and exclude are what matter here). */
+const NX_APP_TSCONFIG = { include: ['src/**/*.ts'], exclude: ['out-tsc', 'dist', 'src/**/*.test.ts', 'src/**/*.spec.ts', 'eslint.config.mjs'] };
+const webpackTsconfig = (sharedTypesRoot = 'libs/shared-types') => nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot, appTsconfig: NX_APP_TSCONFIG });
 
 function render(globalPrefix: string, appModule = './app/app.module'): Map<string, string> {
   const files = renderTemplateFiles(NEST_FILES, 'apps/api', {
@@ -11,6 +16,7 @@ function render(globalPrefix: string, appModule = './app/app.module'): Map<strin
     appModule,
     globalPrefix,
     snapshot: 'libs/shared-types/openapi/api.json',
+    ...webpackTsconfig(),
   });
   return new Map(files.map((file) => [file.filePath, file.content]));
 }
@@ -90,18 +96,26 @@ describe('add-openapi Nest files', () => {
       appModule: './app/app.module',
       globalPrefix: 'api/v1',
       snapshot: 'libs/a-long-shared-types-folder-name/openapi/api-to-60x.json',
+      ...webpackTsconfig('libs/a-long-shared-types-folder-name'),
     });
     expect(long.find((file) => file.filePath.endsWith('openapi.ts'))?.content).toContain("  app.setGlobalPrefix('api/v1');");
     for (const { filePath, content } of long) expect(prettier(filePath, content)).toBe(content);
   });
 
-  it('renders tsconfig.webpack.json extending tsconfig.app.json with a full emit', () => {
+  it("renders tsconfig.webpack.json extending tsconfig.app.json with a full emit, and shared-types' sources as its own", () => {
     const errors: ParseError[] = [];
     const config: unknown = parse(render('api').get('apps/api/tsconfig.webpack.json') ?? '', errors);
     expect(errors).toEqual([]);
     expect(config).toEqual({
       extends: './tsconfig.app.json',
-      compilerOptions: { emitDeclarationOnly: false, composite: false, declaration: false, declarationMap: false, tsBuildInfoFile: null },
+      compilerOptions: { emitDeclarationOnly: false, composite: false, declaration: false, declarationMap: false, tsBuildInfoFile: null, rootDir: '../..' },
+      include: ['src/**/*.ts', '../../libs/shared-types/src/**/*.ts'],
+      exclude: [
+        ...NX_APP_TSCONFIG.exclude,
+        '../../libs/shared-types/src/generated.ts',
+        '../../libs/shared-types/src/**/*.spec.ts',
+        '../../libs/shared-types/src/**/*.test.ts',
+      ],
     });
   });
 });
