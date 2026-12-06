@@ -235,7 +235,7 @@ describe('runAddFsdLite — --steiger', () => {
     expect(app.nx.targets['fsd-check']).toEqual({ command: 'steiger src', options: { cwd: '{projectRoot}' } });
     expect(app.nx.projectType).toBe('application'); // the rest of the nx field survives
     const root = JSON.parse(tree.read('package.json', 'utf-8') as string);
-    expect(root.devDependencies).toEqual({ nx: '23.1.0', steiger: '^0.7.0', '@feature-sliced/steiger-plugin': '^0.8.0' });
+    expect(root.devDependencies).toEqual({ nx: '23.1.0', steiger: '^0.10.0', '@feature-sliced/steiger-plugin': '^0.8.0' });
     expect(tree.read('package.json', 'utf-8')).toMatch(/^ {2}"devDependencies"/m);
   });
 

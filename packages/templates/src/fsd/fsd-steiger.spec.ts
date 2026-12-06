@@ -2,7 +2,8 @@ import { buildFsdCheckTarget, buildSteigerConfig, FSD_CHECK_TARGET, STEIGER_CONF
 
 describe('steiger assets', () => {
   it('pins the two measured packages and names the config file and target', () => {
-    expect(Object.keys(STEIGER_DEPENDENCIES).sort()).toEqual(['@feature-sliced/steiger-plugin', 'steiger']);
+    // steiger 0.10 (zod 4) replaces 0.7, whose zod 3 falls under GHSA-mrhx-c7xc-m3w5; the plugin stays on 0.8
+    expect(STEIGER_DEPENDENCIES).toEqual({ steiger: '^0.10.0', '@feature-sliced/steiger-plugin': '^0.8.0' });
     expect(STEIGER_CONFIG_FILE).toBe('steiger.config.mjs');
     expect(FSD_CHECK_TARGET).toBe('fsd-check');
     expect(buildFsdCheckTarget()).toEqual({ command: 'steiger src', options: { cwd: '{projectRoot}' } });
@@ -22,6 +23,12 @@ describe('steiger assets', () => {
 });
 
 describe('buildSteigerConfig — renamed layer directories', () => {
+  it('says the typo rule is off because steiger 0.10 still reads a renamed layer as a typo', () => {
+    expect(buildSteigerConfig({ renamedLayerDirs: ['_pages'], locale: 'en' })).toContain('steiger 0.10 still reads them as typos');
+    expect(buildSteigerConfig({ renamedLayerDirs: ['_pages'], locale: 'ko' })).toContain('steiger 0.10은 아직 오타로 봅니다');
+    expect(buildSteigerConfig({ renamedLayerDirs: ['_pages'], locale: 'en' })).not.toContain('steiger 0.7');
+  });
+
   it('any framework that renames a layer (Expo Router: _app) turns the typo rule off; none renamed keeps it', () => {
     expect(buildSteigerConfig({ renamedLayerDirs: ['_app'], locale: 'en' })).toContain("'fsd/typo-in-layer-name': 'off',");
     expect(buildSteigerConfig({ renamedLayerDirs: [], locale: 'ko' })).not.toContain('typo-in-layer-name');
