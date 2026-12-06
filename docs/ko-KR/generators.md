@@ -218,8 +218,8 @@ OpenAPI 문서에서 [orval](https://orval.dev)로 TypeScript 타입을 shared-t
 | api(`nest`) | `src/openapi.ts`, `tsconfig.webpack.json`, `webpack.config.js`의 세 줄(`openapi` 진입, 그 tsconfig, Swagger 플러그인), `openapi` 타깃, ESLint 설정의 `<pkg>/generated` `no-restricted-imports` 규칙 |
 | shared-types | `generate-api`(`url`이면 `fetch-openapi`도), `src/generated.ts`(orval이 씀). 진입 파일은 패키지 서브패스로 다시 내보내고 `exports`에 `./generated`가 있어요(0.7 진입 파일은 바꾸고, 손으로 고친 것은 리포트) |
 | 워크스페이스 루트 | 앱마다 항목 하나인 `orval.config.mjs`(기존 설정이 객체 리터럴이면 덧붙임). package.json에 `orval`, `@tanstack/react-query`, `nest`면 `@nestjs/swagger` |
-| React (Vite) | `src/shared/api/fetcher.ts`(`apiFetch`, `ApiError`, `ErrorType`. `VITE_API_URL`, 없으면 페이지 자신의 출처), `src/shared/api/index.ts`, `src/app/providers/query-provider.tsx`, `nest`면 Vite 설정 `server` 블록의 `/api` dev 프록시 |
-| Next.js | `src/shared/api/fetcher.ts`(서버는 `API_URL`, 브라우저는 페이지 자신의 출처), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts`, `app/providers.tsx` |
+| React (Vite) | `src/shared/api/fetcher.ts`(`apiFetch`, `ApiError`, `ErrorType`. `VITE_API_URL`, 없으면 페이지 자신의 출처), `src/shared/api/index.ts`, `src/app/query-provider.tsx`, `nest`면 Vite 설정 `server` 블록의 `/api` dev 프록시 |
+| Next.js | `src/shared/api/fetcher.ts`(서버는 `API_URL`, 브라우저는 페이지 자신의 출처), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts`, `app/query-provider.tsx` |
 
 - 앱의 `build`와 `typecheck`는 `generate-api`를 기다려요(`dependsOn: ["...", "^generate-api"]`, Nx가 추론한 값은 그대로). Next.js 앱에는 `typecheck` 타깃을 만들지 않아요. 타입 검사는 `next build`가 해요.
 - Provider는 리포트대로 직접 감싸요. `main.tsx`에 `<QueryProvider><App /></QueryProvider>`, 또는 루트 layout에 `<QueryProvider>{children}</QueryProvider>`.

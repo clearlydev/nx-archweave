@@ -70,6 +70,17 @@ describe('the add-openapi docs follow the code', () => {
     expect(ko).toContain('이미 파일이 있으면');
   });
 
+  it('put the query provider where steiger accepts it: src/app/query-provider.tsx for both frontends', () => {
+    const readme = read('packages/nx-plugin/README.md');
+    for (const text of [en, ko]) {
+      expect(text).toContain('`src/app/query-provider.tsx`');
+      expect(text).toContain('`app/query-provider.tsx`');
+      expect(text).not.toMatch(/providers\/query-provider|app\/providers\.tsx/);
+    }
+    expect(readme).not.toMatch(/and the providers\b/);
+    expect(readme).toContain('and the query provider in `app/query-provider.tsx`');
+  });
+
   it('are listed in the plugin README', () => {
     expect(read('packages/nx-plugin/README.md')).toContain('| `add-openapi` |');
   });

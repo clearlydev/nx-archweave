@@ -190,7 +190,7 @@ Options: `--project`, `--example`, `--tailwind`, `--applyEslint`, `--dryRun`
 Generates types into the shared-types lib and a React Query client into one React (Vite) or Next.js app from an OpenAPI 3.0/3.1 JSON document, with orval, and chains them into Nx (`api:build → api:openapi → shared-types:generate-api → the app's build`):
 
 - `--input=nest` (default): the Nest app writes the document without starting a server; `url`: a `fetch-openapi` target reads `OPENAPI_URL` (nothing records it); `file`: `--file=<path>` is copied once
-- React (Vite): the fetcher, the query provider and, with `nest`, the `/api` dev proxy; Next.js: the fetcher, a Route Handler proxy in `shared/proxy` that reads `API_URL` per request, and the providers
+- React (Vite): the fetcher, the query provider and, with `nest`, the `/api` dev proxy; Next.js: the fetcher, a Route Handler proxy in `shared/proxy` that reads `API_URL` per request, and the query provider in `app/query-provider.tsx`
 - the api keeps using its own DTOs (a lint rule for `<pkg>/generated`); the frontends import generated types from `<pkg>/generated`
 - `orval`, `@tanstack/react-query` and, for `nest`, `@nestjs/swagger` in package.json, with the install command to run; pnpm records `esbuild` and `@scarf/scarf` as not allowed builds
 
