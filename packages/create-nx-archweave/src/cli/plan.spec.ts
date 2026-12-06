@@ -262,7 +262,7 @@ describe('buildPlan', () => {
       for (const shape of SHAPES) {
         for (const review of [true, false, undefined]) {
           it(`${pm} × ${shape.frontend} × ${shape.backend} × review ${String(review)}: every command uses the workspace's nx, nx graph is last`, () => {
-            const plan = buildPlan({ ...baseInput, packageManager: pm, ...shape, review });
+            const plan = buildPlan({ ...baseInput, packageManager: pm, ...shape, review, steiger: true });
             const nx = PREFIX[pm];
             const steps = plan.nextSteps;
             const hasFrontend = shape.frontend !== 'none';
@@ -272,6 +272,7 @@ describe('buildPlan', () => {
             expect(steps[steps.length - 1]).toBe(`  ${nx} graph   (the project graph, in the browser)`);
             expect(steps).toContain(`  ${nx} run-many -t lint,test   (lint and unit tests for every project)`);
             expect(steps.includes(`  ${nx} run-many -t dev   (the web app's dev server)`)).toBe(hasFrontend);
+            expect(steps.includes(`  ${nx} run-many -t fsd-check   (steiger, the official FSD linter, on the web app)`)).toBe(hasFrontend);
             expect(steps.includes(`  ${nx} g @clearlydev/nx-archweave:feature --name=counter   (a first FSD slice in the web app)`)).toBe(hasFrontend);
             const serve = steps.filter((line) => line.includes(' serve '));
             expect(serve).toEqual(
