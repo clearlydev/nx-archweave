@@ -3,6 +3,7 @@ import {
   SHARED_TYPES_ENTRY_COMMENT,
   sharedTypesApiTypesContent,
   sharedTypesExports,
+  sharedTypesGeneratedExport,
   sharedTypesIndexContent,
   sharedTypesPackageJsonContent,
   sharedTypesSubpathIndexContent,
@@ -116,6 +117,20 @@ export function planSharedTypesSubpathEntry(index: string | null, exports: unkno
   const present = typeof exports === 'object' && exports !== null ? (exports as Record<string, unknown>) : {};
   const exportsToAdd = Object.fromEntries(Object.entries(needed).filter(([key]) => present[key] === undefined));
   return { status: 'manual', missing: index === null, index: next, exportsToAdd };
+}
+
+export type GeneratedExportUpdate = { status: 'present' } | { status: 'add' | 'manual'; entry: ReturnType<typeof sharedTypesGeneratedExport> };
+
+/** Whether shared-types' package.json needs the `./generated` exports entry, which add-openapi
+ * adds. An existing one is kept whatever it maps to. It is added only to a map of subpaths: with no
+ * map, a string, or conditions at the top, a new subpath key would change or break how the package
+ * resolves, so the entry is reported instead. */
+export function planGeneratedExport(exports: unknown): GeneratedExportUpdate {
+  const entry = sharedTypesGeneratedExport();
+  if (typeof exports !== 'object' || exports === null || Array.isArray(exports)) return { status: 'manual', entry };
+  const keys = Object.keys(exports);
+  if (keys.includes('./generated')) return { status: 'present' };
+  return keys.every((key) => key.startsWith('.')) ? { status: 'add', entry } : { status: 'manual', entry };
 }
 
 /** Whether the entry imports the package by its own name — what @nx/enforce-module-boundaries

@@ -3,6 +3,7 @@ import {
   addSharedTypesWorkspaceGlob,
   composeBackendWiring,
   entryImportsItself,
+  planGeneratedExport,
   planSharedTypesSubpathEntry,
   sharedTypesLayout,
 } from './compose-backend-wiring.ts';
@@ -224,6 +225,29 @@ describe('planSharedTypesSubpathEntry', () => {
       index: `${C}\nexport * from '@org/shared-types/lib/api-types';\n`,
       exportsToAdd: D3_EXPORTS,
     });
+  });
+});
+
+describe('planGeneratedExport', () => {
+  const file = (path: string) => ({ types: path, import: path, default: path });
+  const GENERATED = { './generated': file('./src/generated.ts') };
+
+  it('adds ./generated to a subpath exports map that lacks it', () => {
+    expect(planGeneratedExport({ '.': file('./src/index.ts'), './lib/*': file('./src/lib/*.ts') })).toEqual({ status: 'add', entry: GENERATED });
+  });
+
+  // a 0.8 add-backend wrote it already; whatever it maps to is the workspace's
+  it('leaves an existing ./generated entry as it is, whatever it maps to', () => {
+    expect(planGeneratedExport({ '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') })).toEqual({ status: 'present' });
+    expect(planGeneratedExport({ '.': './src/index.ts', './generated': './dist/generated.js' })).toEqual({ status: 'present' });
+  });
+
+  // no exports, a string, or conditions at the top: adding a subpath key would change or break how
+  // the package resolves, so the entry is only reported
+  it('reports the entry when exports is missing, a string, or a conditions object', () => {
+    for (const exports of [undefined, null, './src/index.ts', ['./src/index.ts'], { types: './src/index.ts', default: './src/index.ts' }]) {
+      expect(planGeneratedExport(exports)).toEqual({ status: 'manual', entry: GENERATED });
+    }
   });
 });
 

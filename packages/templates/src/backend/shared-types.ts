@@ -32,13 +32,21 @@ export const SHARED_TYPES_ENTRY_COMMENT =
 
 export type SharedTypesEntry = 'subpath' | 'relative';
 
+type SharedTypesExport = { types: string; import: string; default: string };
+const exportOf = (path: string): SharedTypesExport => ({ types: path, import: path, default: path });
+
 /** package.json `exports`: the entry, plus — for the subpath entry — the generated file and every
  * lib file, so adding a lib file needs no change here. */
-export function sharedTypesExports(entry: SharedTypesEntry): Record<string, { types: string; import: string; default: string }> {
-  const file = (path: string) => ({ types: path, import: path, default: path });
+export function sharedTypesExports(entry: SharedTypesEntry): Record<string, SharedTypesExport> {
   return entry === 'subpath'
-    ? { '.': file('./src/index.ts'), './generated': file('./src/generated.ts'), './lib/*': file('./src/lib/*.ts') }
-    : { '.': file('./src/index.ts') };
+    ? { '.': exportOf('./src/index.ts'), ...sharedTypesGeneratedExport(), './lib/*': exportOf('./src/lib/*.ts') }
+    : { '.': exportOf('./src/index.ts') };
+}
+
+/** The exports entry for the file add-openapi's generate-api writes. add-openapi adds it where a
+ * lib's exports lack it. */
+export function sharedTypesGeneratedExport(): { './generated': SharedTypesExport } {
+  return { './generated': exportOf('./src/generated.ts') };
 }
 
 export function sharedTypesApiTypesContent(): string {

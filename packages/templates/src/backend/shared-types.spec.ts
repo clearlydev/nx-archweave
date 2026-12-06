@@ -2,6 +2,7 @@ import {
   SHARED_TYPES_ENTRY_COMMENT,
   sharedTypesApiTypesContent,
   sharedTypesExports,
+  sharedTypesGeneratedExport,
   sharedTypesIndexContent,
   sharedTypesPackageJsonContent,
   sharedTypesSubpathIndexContent,
@@ -48,5 +49,10 @@ describe('shared-types library content', () => {
     expect(sharedTypesExports('relative')).toEqual({ '.': file('./src/index.ts') });
     expect(JSON.parse(sharedTypesPackageJsonContent('@org/shared-types', 'scope:shared', 'subpath')).exports).toEqual(sharedTypesExports('subpath'));
     expect(JSON.parse(sharedTypesPackageJsonContent('@org/shared-types')).exports).toEqual(sharedTypesExports('relative'));
+  });
+
+  it("the generated file's exports entry on its own, for add-openapi", () => {
+    const file = (path: string) => ({ types: path, import: path, default: path });
+    expect(sharedTypesGeneratedExport()).toEqual({ './generated': file('./src/generated.ts') });
   });
 });

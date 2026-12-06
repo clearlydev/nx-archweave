@@ -217,7 +217,7 @@ What it writes:
 | | |
 | --- | --- |
 | api (`nest`) | `src/openapi.ts`, `tsconfig.webpack.json`, three lines in `webpack.config.js` (the `openapi` entry, its tsconfig, the Swagger plugin), the `openapi` target, and a `no-restricted-imports` rule for `<pkg>/generated` in its ESLint config |
-| shared-types | `generate-api` (and `fetch-openapi` for `url`); `src/generated.ts` (written by orval); the entry re-exports through the package's subpaths and `exports` has `./generated` (a 0.7 entry is rewritten, an edited one is reported) |
+| shared-types | `generate-api` (and `fetch-openapi` for `url`); `src/generated.ts` (written by orval); the entry re-exports through the package's subpaths (a 0.7 entry is rewritten, an edited one is reported) and `exports` gets `./generated` (an `exports` that isn't a map of subpaths is reported) |
 | workspace root | `orval.config.mjs` with one entry per app (appended to an existing config when it is an object literal); `orval`, `@tanstack/react-query` and, for `nest`, `@nestjs/swagger` in package.json |
 | React (Vite) | `src/shared/api/fetcher.ts` (`apiFetch`, `ApiError`, `ErrorType`; `VITE_API_URL`, else the page's own origin), `src/shared/api/index.ts`, `src/app/query-provider.tsx`, and for `nest` the `/api` dev proxy in the Vite config's `server` block |
 | Next.js | `src/shared/api/fetcher.ts` (`API_URL` on the server, the page's own origin in the browser), `src/shared/api/index.ts`, `src/shared/proxy/`, `app/api/[[...path]]/route.ts` and `app/query-provider.tsx` |
