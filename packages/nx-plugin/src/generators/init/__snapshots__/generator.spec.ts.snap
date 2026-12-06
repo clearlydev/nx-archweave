@@ -5,7 +5,7 @@ exports[`runInit — backend section backend omitted equals backend 'none' — t
 
 ## add-fsd-lite
 FSD layers (in web, apps/web/src):
-  apps/web/src/app       composition root: providers, routing, global styles (the framework entry point lives here)
+  apps/web/src/app       composition root: routing, global styles, app-wide setup — files named for what they do (query-provider.tsx, not providers/); the framework entry point lives here
   apps/web/src/pages     one slice per screen, composed from the layers below
   apps/web/src/features  one slice per user-facing capability (add-to-cart, sign-in)
   apps/web/src/entities  one slice per business object (user, product)

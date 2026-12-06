@@ -41,6 +41,17 @@ describe('buildFsdLayerGuide', () => {
     expect(guide).not.toContain('index.ts: created');
   });
 
+  // steiger's segments-by-purpose rejects app/providers.tsx and app/providers/ (measured on 0.10.0)
+  it('describes the app layer without suggesting a providers segment', () => {
+    const input = { layers: ['app'], directories: ['app'], sourceRoot: 'src' };
+    expect(buildFsdLayerGuide({ ...input, locale: 'en' })).toContain(
+      '  src/app  composition root: routing, global styles, app-wide setup — files named for what they do (query-provider.tsx, not providers/); the framework entry point lives here\n',
+    );
+    expect(buildFsdLayerGuide({ ...input, locale: 'ko' })).toContain(
+      '  src/app  조합 루트: 라우팅, 전역 스타일, 앱 전체 설정 — 파일 이름은 하는 일로 (providers/가 아니라 query-provider.tsx). 프레임워크 진입점이 여기 있음\n',
+    );
+  });
+
   it('is localised', () => {
     const input = { layers: ['shared'], directories: ['shared'], sourceRoot: 'src' } as const;
     expect(buildFsdLayerGuide({ ...input, layers: ['shared'], directories: ['shared'], locale: 'ko' })).toContain('세그먼트');
