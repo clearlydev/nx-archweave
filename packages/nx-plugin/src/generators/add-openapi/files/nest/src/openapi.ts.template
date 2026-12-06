@@ -1,0 +1,90 @@
+/**
+ * Writes this app's OpenAPI document without starting a server: `nx run <%- project %>:openapi`.
+ * Nest only scans the modules (preview), so providers that open connections or read secrets are
+ * never built. Repeat here any route setting main.ts makes (the global prefix, versioning), or the
+ * document's paths won't match the server's. Checked on Nest 12.6.3.
+ */
+import { NestFactory } from '@nestjs/core';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { AppModule } from '<%- appModule %>';
+
+const TITLE = '<%- title %>';
+const SNAPSHOT = '<%- snapshot %>';
+
+/** `<resource>_<method>`: PostsController.list is Posts_list, which orval names postsList and usePostsList. */
+const operationIdFactory = (controller: string, method: string): string =>
+  `${controller.replace(/Controller$/, '')}_${method}`;
+
+const operationIdOf = (operation: unknown): string | undefined => {
+  const id = (operation as { operationId?: unknown } | null)?.operationId;
+  return typeof id === 'string' ? id : undefined;
+};
+
+/** Two controllers with the same name in different modules give their routes the same operationId. */
+function sharedOperationIds(document: OpenAPIObject): string[] {
+  const routes = new Map<string, string[]>();
+  for (const [path, item] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(item)) {
+      const id = operationIdOf(operation);
+      if (id === undefined) continue;
+      const route = `${method.toUpperCase()} ${path}`;
+      routes.set(id, [...(routes.get(id) ?? []), route]);
+    }
+  }
+  return [...routes]
+    .filter(([, list]) => list.length > 1)
+    .map(([id, list]) => {
+      const split = id.indexOf('_');
+      return `operationId ${id} is used by more than one route (${id.slice(0, split)}Controller.${id.slice(split + 1)}): ${list.join(', ')}`;
+    });
+}
+
+/** `servers` would tie the generated client to one address; each app picks its own at run time. */
+function dropServers(document: OpenAPIObject): void {
+  delete (document as { servers?: unknown }).servers;
+  for (const item of Object.values(document.paths)) {
+    delete (item as { servers?: unknown }).servers;
+    for (const operation of Object.values(item)) {
+      if (typeof operation !== 'object' || operation === null) continue;
+      delete (operation as { servers?: unknown }).servers;
+    }
+  }
+}
+
+async function writeDocument(out: string): Promise<void> {
+  const app = await NestFactory.create(AppModule, {
+    preview: true,
+    logger: false,
+    abortOnError: false,
+  });
+<%_ if (globalPrefix) { _%>
+  app.setGlobalPrefix('<%- globalPrefix %>');
+<%_ } _%>
+  const config = new DocumentBuilder()
+    .setTitle(TITLE)
+    .setVersion('1.0')
+    .build();
+  const document = SwaggerModule.createDocument(app, config, {
+    operationIdFactory,
+  });
+  await app.close();
+  const shared = sharedOperationIds(document);
+  if (shared.length > 0) {
+    throw new Error(`${shared.join('; ')}. Rename one controller or method.`);
+  }
+  dropServers(document);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify(document, null, 2) + '\n');
+}
+
+writeDocument(process.argv[2] ?? SNAPSHOT).catch((error: unknown) => {
+  const reason = error instanceof Error ? error.message : String(error);
+  console.error(`openapi: could not build the document — ${reason}`);
+  process.exit(1);
+});

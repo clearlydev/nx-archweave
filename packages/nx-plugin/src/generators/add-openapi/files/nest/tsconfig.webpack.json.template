@@ -1,0 +1,13 @@
+{
+  // webpack's build of this app. The Swagger plugin (transformers in webpack.config.js) compiles
+  // the whole program and needs JavaScript output, so the declaration-only settings this app
+  // inherits are turned off here. The app's own tsconfig files stay as they are.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": false,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "tsBuildInfoFile": null
+  }
+}
