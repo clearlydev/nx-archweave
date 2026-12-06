@@ -1,0 +1,36 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`add-openapi — reruns, a second app, dry runs reports the nest run on React (Vite) 1`] = `
+"OpenAPI client for @a/web (React + Vite), --input=nest:
+  apps/api/src/openapi.ts: created
+  apps/api/tsconfig.webpack.json: created
+  apps/api/webpack.config.js: updated
+  apps/api/eslint.config.mjs: updated
+  libs/shared-types/src/index.ts: updated
+  libs/shared-types/package.json: updated
+  apps/web/src/app/providers/query-provider.tsx: created
+  apps/web/src/shared/api/fetcher.ts: created
+  apps/web/src/shared/api/index.ts: created
+  apps/web/vite.config.mts: updated
+  orval.config.mjs: created
+Nx targets:
+  @a/api:openapi: added
+  @a/shared-types:generate-api: added
+  @a/web:build: added
+  @a/web:typecheck: added
+Dependencies: added to package.json dependencies: @tanstack/react-query@^5.108.4, @nestjs/swagger@^12.1.3
+Dependencies: added to package.json devDependencies: orval@^8.51.0
+  Install them: pnpm install --no-frozen-lockfile
+pnpm-workspace.yaml: build scripts recorded as not allowed: esbuild, @scarf/scarf
+toolkit.config.json: recorded @a/web under openapi.projects (input nest)
+Next:
+  Generate the types and the client: pnpm nx run @a/shared-types:generate-api (it builds @a/api and writes its document first).
+  @a/api keeps using its own DTOs: @a/shared-types/generated is built from @a/api's document, after it builds.
+  In CI, check that the generated files are committed:
+    nx run @a/shared-types:generate-api --skip-nx-cache
+    git diff --exit-code
+  The /api dev proxy in apps/web/vite.config.mts assumes Nx's Nest template: port 3000 and the global prefix /api. If main.ts changed either, change that line.
+  Wrap the app in QueryProvider, in apps/web/src/main.tsx:
+    import { QueryProvider } from './app/providers/query-provider';
+    <QueryProvider><App /></QueryProvider>"
+`;

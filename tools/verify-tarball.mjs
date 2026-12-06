@@ -265,9 +265,24 @@ try {
       "vite.write('libs/ui/.storybook/preview.ts', '');",
       "runAddStorybook(vite, { project: 'ui', tailwind: true });",
       "console.log(JSON.stringify({ css: vite.read('libs/ui/.storybook/tailwind.css', 'utf-8') }));",
+      // add-openapi's five template folders: Next.js with the Nest input, React + Vite with the URL input
+      "const { runAddOpenApi } = await import(`${dir}/add-openapi/generator.js`);",
+      "const openApiWorkspace = (framework) => { const t = createTreeWithEmptyWorkspace(); t.write('package.json', JSON.stringify(framework)); t.write('tsconfig.base.json', '{}'); t.write('libs/shared-types/package.json', JSON.stringify({ name: '@ws/shared-types' })); return t; };",
+      "const nest = openApiWorkspace({ dependencies: { next: '~16.4.6', react: '19.2.0' } });",
+      "nest.write('apps/web/project.json', JSON.stringify({ name: 'web', projectType: 'application', sourceRoot: 'apps/web' }));",
+      "nest.write('apps/web/next.config.js', 'module.exports = {};\\n');",
+      "nest.write('apps/web/src/app/page.tsx', 'export default function Page() { return null; }\\n');",
+      "nest.write('apps/api/project.json', JSON.stringify({ name: 'api', projectType: 'application', sourceRoot: 'apps/api/src' }));",
+      "nest.write('apps/api/src/main.ts', \"import { NestFactory } from '@nestjs/core';\\nimport { AppModule } from './app/app.module';\\n\");",
+      'runAddOpenApi(nest, {});',
+      "const url = openApiWorkspace({ dependencies: { react: '19.2.0' }, devDependencies: { vite: '^8.0.0' } });",
+      "url.write('apps/web/project.json', JSON.stringify({ name: 'web', projectType: 'application', sourceRoot: 'apps/web/src' }));",
+      "url.write('apps/web/vite.config.mts', \"import react from '@vitejs/plugin-react';\\nexport default { plugins: [react()] };\\n\");",
+      "runAddOpenApi(url, { input: 'url' });",
+      "console.log(JSON.stringify({ openapi: nest.read('apps/api/src/openapi.ts', 'utf-8'), route: nest.read('apps/web/src/app/api/[[...path]]/route.ts', 'utf-8'), proxy: nest.read('apps/web/src/shared/proxy/proxy.ts', 'utf-8'), fetch: url.read('tools/fetch-openapi.mjs', 'utf-8'), fetcher: url.read('apps/web/src/shared/api/fetcher.ts', 'utf-8') }));",
     ].join('\n'),
   );
-  const [writtenLine, tailwindLine, storybookLine, libraryLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-4);
+  const [writtenLine, tailwindLine, storybookLine, libraryLine, openApiLine] = run('node', [render], { cwd: installDir }).trim().split('\n').slice(-5);
   const written = JSON.parse(writtenLine);
   const expected = [
     '.github/CODEOWNERS',
@@ -300,6 +315,18 @@ try {
   const library = JSON.parse(libraryLine);
   if (library.css !== '@import "tailwindcss";\n@source "../src";\n') throw new Error(`add-storybook's library stylesheet template rendered ${JSON.stringify(library.css)}`);
   log("  OK  add-storybook rendered its library stylesheet template");
+  const openApi = JSON.parse(openApiLine);
+  const openApiExpected = {
+    openapi: "const SNAPSHOT = 'libs/shared-types/openapi/api.json';",
+    route: "import { proxyToApi } from '../../../shared/proxy';",
+    proxy: 'export async function proxyToApi(request: Request): Promise<Response> {',
+    fetch: "const SNAPSHOT = 'libs/shared-types/openapi/api.json';",
+    fetcher: 'const API_URL = import.meta.env.VITE_API_URL;',
+  };
+  for (const [file, text] of Object.entries(openApiExpected)) {
+    if (!openApi[file]?.includes(text)) throw new Error(`add-openapi's ${file} template rendered ${JSON.stringify(openApi[file])}`);
+  }
+  log('  OK  add-openapi rendered its Nest, URL, React (Vite) and Next.js templates');
 
   log('all generator factories imported successfully from the installed tarball');
 } catch (error) {
