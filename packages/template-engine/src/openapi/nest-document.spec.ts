@@ -160,6 +160,22 @@ describe('nestWebpackTsconfig', () => {
     });
   });
 
+  it("with no exclude in tsconfig.app.json, leaves out its outDir and declarationDir as TypeScript's default does", () => {
+    const appTsconfig = { include: ['src/**/*.ts'], compilerOptions: { outDir: 'dist', declarationDir: 'types' } };
+    expect(nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot: 'libs/shared-types', appTsconfig }).exclude).toEqual([
+      'node_modules',
+      'bower_components',
+      'jspm_packages',
+      'dist',
+      'types',
+      `${SHARED}/generated.ts`,
+      `${SHARED}/**/*.spec.ts`,
+      `${SHARED}/**/*.test.ts`,
+    ]);
+    // an exclude of its own already says what to leave out
+    expect(nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot: 'libs/shared-types', appTsconfig: { ...appTsconfig, exclude: ['x'] } }).exclude[0]).toBe('x');
+  });
+
   it("falls back to TypeScript's own defaults when tsconfig.app.json has no include or exclude", () => {
     for (const appTsconfig of [null, {}, { include: 'src', exclude: [1] }]) {
       expect(nestWebpackTsconfig({ apiRoot: 'apps/api', sharedTypesRoot: 'libs/shared-types', appTsconfig })).toMatchObject({

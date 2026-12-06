@@ -116,7 +116,8 @@ export function wireOpenApiWebpack(text: string, lines: OpenApiWebpackLines): Ed
   return { status: 'applied', text: result };
 }
 
-/** What TypeScript reads when a tsconfig sets no include, or no exclude. */
+/** What TypeScript reads when a tsconfig sets no include, or no exclude (with the outDir and
+ * declarationDir that tsconfig sets). */
 const TS_DEFAULT_INCLUDE = ['**/*'];
 const TS_DEFAULT_EXCLUDE = ['node_modules', 'bower_components', 'jspm_packages'];
 
@@ -130,7 +131,7 @@ const stringList = (value: unknown): string[] | null => (Array.isArray(value) &&
  * `include`, shared-types' sources are the api's own files and get emitted. Its generated.ts (which
  * generate-api writes after this build, and the api never imports) and its tests stay out. An
  * include and an exclude replace tsconfig.app.json's, so both are repeated first (TypeScript's
- * defaults when it has none). `rootDir` is the workspace root, as Nx's build already sets it.
+ * defaults when it has none, its outDir and declarationDir included). `rootDir` is the workspace root, as Nx's build already sets it.
  * `includeProperty` and `excludeProperty` are those two lines as Prettier prints them, the last
  * properties of the file.
  */
@@ -144,8 +145,10 @@ export function nestWebpackTsconfig(options: { apiRoot: string; sharedTypesRoot:
   const app = typeof options.appTsconfig === 'object' && options.appTsconfig !== null ? (options.appTsconfig as Record<string, unknown>) : {};
   const sharedTypesSrc = posix.join(posix.relative(options.apiRoot, options.sharedTypesRoot) || '.', 'src');
   const include = [...(stringList(app['include']) ?? TS_DEFAULT_INCLUDE), `${sharedTypesSrc}/**/*.ts`];
+  const compilerOptions = typeof app['compilerOptions'] === 'object' && app['compilerOptions'] !== null ? (app['compilerOptions'] as Record<string, unknown>) : {};
+  const outputDirs = [compilerOptions['outDir'], compilerOptions['declarationDir']].filter((dir): dir is string => typeof dir === 'string' && dir !== '');
   const exclude = [
-    ...(stringList(app['exclude']) ?? TS_DEFAULT_EXCLUDE),
+    ...(stringList(app['exclude']) ?? [...TS_DEFAULT_EXCLUDE, ...outputDirs]),
     `${sharedTypesSrc}/generated.ts`,
     `${sharedTypesSrc}/**/*.spec.ts`,
     `${sharedTypesSrc}/**/*.test.ts`,

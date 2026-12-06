@@ -99,6 +99,9 @@ describe('add-openapi Nest files', () => {
       ...webpackTsconfig('libs/a-long-shared-types-folder-name'),
     });
     expect(long.find((file) => file.filePath.endsWith('openapi.ts'))?.content).toContain("  app.setGlobalPrefix('api/v1');");
+    // both shapes of an array reach the Prettier check: include on one line here, below its key in the long case
+    expect(render('api').get('apps/api/tsconfig.webpack.json')).toContain('  "include": ["src/**/*.ts", "../../libs/shared-types/src/**/*.ts"],\n');
+    expect(long.find((file) => file.filePath.endsWith('tsconfig.webpack.json'))?.content).toContain('  "include": [\n    "src/**/*.ts",\n');
     for (const { filePath, content } of long) expect(prettier(filePath, content)).toBe(content);
   });
 
