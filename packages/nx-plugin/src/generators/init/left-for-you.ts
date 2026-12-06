@@ -40,6 +40,7 @@ export function leftForYou(report: InitReport): LeftForYou {
           if (steiger.dependencies === 'unrecognized') {
             manual.push('package.json: could not be parsed — add steiger and @feature-sliced/steiger-plugin to devDependencies yourself');
           }
+          if (steiger.outdated !== undefined) manual.push(steiger.outdated);
         }
         break;
       }

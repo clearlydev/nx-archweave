@@ -7,6 +7,12 @@ export const STEIGER_DEPENDENCIES: Readonly<Record<string, string>> = {
   '@feature-sliced/steiger-plugin': '^0.8.0',
 };
 
+/** The report line for a steiger already there below the range above. add-fsd-lite doesn't change
+ * versions. */
+export function outdatedSteigerLine(found: string, raiseCommand: string): string {
+  return `steiger ${found} is older than add-fsd-lite --steiger sets up (${STEIGER_DEPENDENCIES['steiger']}): steiger 0.7 pulls in zod 3.25.x, which the advisory GHSA-mrhx-c7xc-m3w5 (high) covers, and 0.10 is the version add-fsd-lite was checked on. Nothing was changed; raise it with: ${raiseCommand}`;
+}
+
 /** Where the config goes: the frontend app's root (steiger looks it up from its cwd). */
 export const STEIGER_CONFIG_FILE = 'steiger.config.mjs';
 

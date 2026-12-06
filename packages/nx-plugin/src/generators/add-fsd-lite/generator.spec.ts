@@ -239,6 +239,32 @@ describe('runAddFsdLite — --steiger', () => {
     expect(tree.read('package.json', 'utf-8')).toMatch(/^ {2}"devDependencies"/m);
   });
 
+  it('an older steiger already there is reported with the command that raises it, never changed', () => {
+    const tree = workspace();
+    tree.write('package.json', JSON.stringify({ name: 'ws', private: true, devDependencies: { nx: '23.1.0', steiger: '^0.7.0', '@feature-sliced/steiger-plugin': '^0.8.0' } }, null, 2) + '\n');
+    const before = tree.read('package.json', 'utf-8');
+    const declared = runAddFsdLite(tree, { frontend: 'react-vite', steiger: true });
+    expect(declared.steiger?.dependencies).toBe('present');
+    expect(declared.steiger?.outdated).toMatch(/^steiger \^0\.7\.0 is older than add-fsd-lite --steiger sets up \(\^0\.10\.0\): .*zod 3\.25\.x.*GHSA-mrhx-c7xc-m3w5/);
+    expect(declared.steiger?.outdated).toMatch(/raise it with: pnpm add -D -w steiger@\^0\.10\.0$/);
+    expect(tree.read('package.json', 'utf-8')).toBe(before);
+    expect(renderAddFsdLiteReport(declared)).toContain(`  ${declared.steiger?.outdated}`);
+    // the installed version counts first, and the command follows the package manager
+    tree.write('node_modules/steiger/package.json', JSON.stringify({ name: 'steiger', version: '0.7.1' }));
+    tree.delete('pnpm-lock.yaml');
+    tree.write('package-lock.json', '{}');
+    expect(runAddFsdLite(tree, { frontend: 'react-vite', steiger: true }).steiger?.outdated).toMatch(/^steiger 0\.7\.1 is older.*raise it with: npm install -D steiger@\^0\.10\.0$/);
+  });
+
+  it('a steiger at or above ^0.10.0, or one added just now, is not reported', () => {
+    const tree = workspace();
+    expect(runAddFsdLite(tree, { frontend: 'react-vite', steiger: true }).steiger?.outdated).toBeUndefined();
+    tree.write('package.json', JSON.stringify({ name: 'ws', private: true, devDependencies: { steiger: '^0.11.0' } }, null, 2) + '\n');
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', steiger: true });
+    expect(report.steiger?.dependencies).toBe('added');
+    expect(report.steiger?.outdated).toBeUndefined();
+  });
+
   it('without a known package manager: the run command uses npx nx, the install command stays pnpm (with a note)', () => {
     const tree = workspace();
     tree.delete('pnpm-lock.yaml');

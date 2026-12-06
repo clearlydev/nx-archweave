@@ -22,6 +22,8 @@ export interface SteigerOutcome {
   /** True when the package manager is unknown: installCommand is pnpm's, runCommand uses npx nx. */
   installAssumed?: true;
   runCommand: string;
+  /** The report line for a steiger already there below the range add-fsd-lite sets up (left as it is). */
+  outdated?: string;
 }
 
 export interface AddFsdLiteReport {
@@ -126,6 +128,7 @@ export function renderAddFsdLiteReport(report: AddFsdLiteReport): string {
           ? '  devDependencies: already present'
           : '  devDependencies: NOT added — the root package.json could not be parsed',
     );
+    if (st.outdated !== undefined) lines.push(`  ${st.outdated}`);
     lines.push(`  run it with: ${st.runCommand}  (steiger needs Node >= 22.18)`);
   }
 

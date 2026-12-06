@@ -1,4 +1,4 @@
-import { buildFsdCheckTarget, buildSteigerConfig, FSD_CHECK_TARGET, STEIGER_CONFIG_FILE, STEIGER_DEPENDENCIES } from './fsd-steiger.ts';
+import { buildFsdCheckTarget, buildSteigerConfig, FSD_CHECK_TARGET, outdatedSteigerLine, STEIGER_CONFIG_FILE, STEIGER_DEPENDENCIES } from './fsd-steiger.ts';
 
 describe('steiger assets', () => {
   it('pins the two measured packages and names the config file and target', () => {
@@ -32,5 +32,13 @@ describe('buildSteigerConfig — renamed layer directories', () => {
   it('any framework that renames a layer (Expo Router: _app) turns the typo rule off; none renamed keeps it', () => {
     expect(buildSteigerConfig({ renamedLayerDirs: ['_app'], locale: 'en' })).toContain("'fsd/typo-in-layer-name': 'off',");
     expect(buildSteigerConfig({ renamedLayerDirs: [], locale: 'ko' })).not.toContain('typo-in-layer-name');
+  });
+});
+
+describe('outdatedSteigerLine', () => {
+  it('names the version found, the range add-fsd-lite sets up, why, and the command that raises it', () => {
+    expect(outdatedSteigerLine('0.7.0', 'pnpm add -D -w steiger@^0.10.0')).toBe(
+      'steiger 0.7.0 is older than add-fsd-lite --steiger sets up (^0.10.0): steiger 0.7 pulls in zod 3.25.x, which the advisory GHSA-mrhx-c7xc-m3w5 (high) covers, and 0.10 is the version add-fsd-lite was checked on. Nothing was changed; raise it with: pnpm add -D -w steiger@^0.10.0',
+    );
   });
 });

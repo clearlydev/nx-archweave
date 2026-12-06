@@ -1,5 +1,6 @@
 import type { ToolkitPackageManager } from '@nx-archweave/shared';
 import { type AllowPackageBuildsResult, denyUndecidedBuilds } from '../pnpm/allow-builds.ts';
+import { belowLowerBound } from '../environment/lower-bound.ts';
 import type { OpenApiInput } from './nx-targets.ts';
 
 /** What add-openapi needs to know about a dependency (the templates' list). */
@@ -44,9 +45,7 @@ export function belowOpenApiMinimum(
 ): { name: string; found: string }[] {
   return forInput(input, dependencies).flatMap((dependency) => {
     const spec = found[dependency.name];
-    const have = spec === undefined ? undefined : lowestVersion(spec);
-    const need = lowestVersion(dependency.range);
-    return spec !== undefined && have !== undefined && need !== undefined && compare(have, need) < 0 ? [{ name: dependency.name, found: spec }] : [];
+    return spec !== undefined && belowLowerBound(spec, dependency.range) ? [{ name: dependency.name, found: spec }] : [];
   });
 }
 
@@ -62,15 +61,4 @@ export function openApiBuildDecisions(
 ): AllowPackageBuildsResult | { status: 'not-pnpm' } {
   if (pm !== 'pnpm') return { status: 'not-pnpm' };
   return denyUndecidedBuilds(workspaceYaml, forInput(input, dependencies).flatMap((dependency) => [...dependency.buildScripts]), options);
-}
-
-/** The first version in a version or range (`8.20.0`, `^5.90.0`, `>=5 <6` → [5, 0, 0]). */
-function lowestVersion(spec: string): number[] | undefined {
-  const match = /(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(spec);
-  return match ? [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)] : undefined;
-}
-
-function compare(a: number[], b: number[]): number {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
-  return 0;
 }

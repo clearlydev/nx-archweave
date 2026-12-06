@@ -226,6 +226,12 @@ describe('leftForYou — needs a manual step', () => {
     expect(manual).toHaveLength(2);
   });
 
+  it('an older steiger add-fsd-lite left as it is, with the command that raises it', () => {
+    const outdated = 'steiger 0.7.0 is older than add-fsd-lite --steiger sets up (^0.10.0): … raise it with: pnpm add -D -w steiger@^0.10.0';
+    const { manual } = leftForYou({ ...BASE, sections: [fsd({ steiger: steiger({ dependencies: 'present', outdated }) })] });
+    expect(manual).toEqual([outdated]);
+  });
+
   it('a toolkit.config.json init could not record into is not listed: it fails the run', () => {
     const { manual } = leftForYou({ ...BASE, sections: [], config: { action: 'unrecognized', fields: ['fsd.enforcement'], notRecorded: [] } });
     expect(manual).toEqual([]);
