@@ -137,6 +137,13 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 
 shared-types의 진입 파일 `src/index.ts`는 패키지 자기 이름의 서브패스로 다시 내보내요(`export * from '@<scope>/shared-types/lib/api-types'`). `exports`에는 `.`와 `./lib/*`가 있어요. `./generated`는 `add-openapi`가 생성 타입을 설정할 때 더해요. 0.8에서 만든 라이브러리에 이미 있으면 그대로 둬요. 그래서 Next.js 앱도 타입뿐 아니라 값을 import할 수 있어요. `src/lib/` 아래에 파일을 더하면 `src/index.ts`에 그 파일 줄을 하나 더하세요. 진입 파일 맨 위에는 `eslint-disable` 주석이 있어요. Nx의 모듈 경계 규칙은 패키지가 자기 이름으로 자기 파일을 import하면 오류로 보고 상대 import를 권하는데, 그게 바로 Turbopack이 찾지 못하는 경로예요. 그러니 주석을 지우지 말고 상대 import로 바꾸지 마세요. ESLint 설정이 `@nx/eslint-plugin`을 불러오지 않는 워크스페이스에서는 이 주석이 쓰이지 않는다는 경고가 나요. `--max-warnings=0`으로 lint를 돌리면 그 경고로 실패해요. `tsconfig.base.json` paths로 lib을 잇는 곳에서는 진입 파일이 상대 경로로 다시 내보내는 모양을 그대로 써요. 그 별칭에는 패키지 서브패스가 없기 때문이에요. 그래서 그곳에서는 Next.js 앱에서 값을 import하는 것을 지원하지 않아요. 0.7로 만든 워크스페이스에서 돌리면, 진입 파일과 package.json의 `exports`가 0.7 템플릿 그대로일 때만 add-backend가 다시 써요. `--dryRun`이면 아무것도 쓰지 않아요. 고친 진입 파일은 그대로 두고, 리포트에 고쳐야 할 진입 파일 전체와 더할 `exports` 항목을 보여 줘요. `init`도 add-backend를 부르니, 0.7 워크스페이스에서 `init`을 다시 돌려도 같은 규칙으로 똑같이 바뀌어요.
 
+shared-types에 무엇을 두는지:
+
+- API 요청·응답 타입은 api의 계약에서 나와요. [`add-openapi`](#add-openapi)를 쓰면 api의 OpenAPI 문서로 `src/generated.ts`에 만들어지고, 프런트엔드는 `<pkg>/generated`에서 import해요. `src/lib/`에 손으로 옮겨 적지 마세요. api는 자기 DTO를 써요.
+- `src/lib/`에는 API가 아닌 공유 타입을 둬요. 양쪽이 함께 쓰는 enum, 상수, 도메인 값이에요.
+- add-openapi가 없으면 `src/lib/`에 API 모양을 손으로 쓰는 게(`src/lib/api-types.ts`의 `ApiHealthResponse` 예시처럼) 양쪽이 같은 모양을 쓰는 방법이에요.
+- lint 규칙이 이 구분을 강제하지는 않아요. 금지 규칙은 프런트엔드와 백엔드를 떼어 놓을 뿐이고, 어떤 프로젝트가 `src/lib/`나 `<pkg>/generated`를 import하는지는 add-openapi가 api에 넣는 규칙(아래) 말고는 막지 않아요.
+
 #### `add-tailwind`
 
 React(Vite)나 Next.js 앱 하나에 Tailwind CSS v4를 붙여요.

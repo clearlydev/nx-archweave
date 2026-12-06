@@ -137,6 +137,13 @@ It also adds the shared-types package to the dependencies of the apps it wires (
 
 The shared-types entry, `src/index.ts`, re-exports through the package's own subpaths (`export * from '@<scope>/shared-types/lib/api-types'`), and its `exports` list `.` and `./lib/*`. `add-openapi` adds `./generated` when it sets up the generated types; a lib from 0.8 that already has it keeps it. So a Next.js app can import values from it, not only types. When you add a file under `src/lib/`, add one line for it to `src/index.ts`. The entry opens with an `eslint-disable` comment: Nx's module-boundaries rule reports a package importing itself by name and suggests a relative import, which is exactly what Turbopack can't resolve, so keep the comment and don't switch to relative imports. In a workspace whose ESLint config doesn't load `@nx/eslint-plugin`, ESLint reports that comment as unused — a warning, which fails a lint run with `--max-warnings=0`. Where `tsconfig.base.json` paths link the lib, the entry keeps the relative re-export, because the package's subpaths aren't in that alias, so importing a value into a Next.js app isn't supported there. On a workspace made with 0.7, add-backend rewrites the entry if the entry and its package.json `exports` are still the 0.7 template; `--dryRun` writes nothing. It leaves an edited entry as it is, and the report gives the whole entry as it should read and the `exports` entries to add. `init` runs add-backend, so re-running `init` on a 0.7 workspace does the same, under the same rule.
 
+What goes in shared-types:
+
+- API request and response types come from the api's contract. With [`add-openapi`](#add-openapi), they are generated from the api's OpenAPI document into `src/generated.ts`, and the frontend imports them from `<pkg>/generated`; don't write them into `src/lib/` by hand. The api keeps its own DTOs.
+- `src/lib/` is for shared types that aren't part of the API: enums, constants, domain values both sides use.
+- Without add-openapi, a hand-written API shape in `src/lib/` (like the `ApiHealthResponse` example in `src/lib/api-types.ts`) is how both sides share it.
+- The lint rules don't enforce this split. The deny rules keep the frontend and the backend apart; nothing limits which project imports `src/lib/` or `<pkg>/generated`, apart from the api rule add-openapi adds (below).
+
 #### `add-tailwind`
 
 Adds Tailwind CSS v4 to one React (Vite) or Next.js app.
