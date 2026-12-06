@@ -8,7 +8,7 @@ exports[`add-openapi — reruns, a second app, dry runs reports the nest run on 
   apps/api/eslint.config.mjs: updated
   libs/shared-types/src/index.ts: updated
   libs/shared-types/package.json: updated
-  apps/web/src/app/providers/query-provider.tsx: created
+  apps/web/src/app/query-provider.tsx: created
   apps/web/src/shared/api/fetcher.ts: created
   apps/web/src/shared/api/index.ts: created
   apps/web/vite.config.mts: updated
@@ -31,6 +31,6 @@ Next:
     git diff --exit-code
   The /api dev proxy in apps/web/vite.config.mts assumes Nx's Nest template: port 3000 and the global prefix /api. If main.ts changed either, change that line.
   Wrap the app in QueryProvider, in apps/web/src/main.tsx:
-    import { QueryProvider } from './app/providers/query-provider';
+    import { QueryProvider } from './app/query-provider';
     <QueryProvider><App /></QueryProvider>"
 `;

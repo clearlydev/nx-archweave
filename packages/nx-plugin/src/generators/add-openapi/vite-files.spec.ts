@@ -88,7 +88,7 @@ const fetcherCases = (load: () => ReturnType<typeof loadFetcher>) => {
 describe('add-openapi React (Vite) files', () => {
   it('renders the fetcher, the query provider and shared/api/index.ts', () => {
     expect([...rendered.keys()]).toEqual([
-      'apps/web/src/app/providers/query-provider.tsx',
+      'apps/web/src/app/query-provider.tsx',
       'apps/web/src/shared/api/fetcher.ts',
       'apps/web/src/shared/api/index.ts',
     ]);
@@ -105,7 +105,7 @@ describe('add-openapi React (Vite) files', () => {
   });
 
   it('renders the query provider', () => {
-    const provider = file('src/app/providers/query-provider.tsx');
+    const provider = file('src/app/query-provider.tsx');
     expect(provider).toContain("import { QueryClient, QueryClientProvider } from '@tanstack/react-query';");
     expect(provider).toContain('export function QueryProvider({ children }: { children: ReactNode })');
     // one client per mounted provider, not one per render

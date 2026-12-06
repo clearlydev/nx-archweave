@@ -422,12 +422,12 @@ describe('add-openapi — the app', () => {
     expect(outcomes(report)).toMatchObject({
       'apps/web/src/shared/api/fetcher.ts': 'created',
       'apps/web/src/shared/api/index.ts': 'created',
-      'apps/web/src/app/providers/query-provider.tsx': 'created',
+      'apps/web/src/app/query-provider.tsx': 'created',
       'apps/web/vite.config.mts': 'applied',
     });
     expect(read(tree, 'apps/web/vite.config.mts')).toContain("    proxy: { '/api': 'http://localhost:3000' },\n");
     expect(report.nextSteps.join('\n')).toContain("assumes Nx's Nest template: port 3000 and the global prefix /api");
-    expect(report.nextSteps.join('\n')).toContain("import { QueryProvider } from './app/providers/query-provider';");
+    expect(report.nextSteps.join('\n')).toContain("import { QueryProvider } from './app/query-provider';");
   });
 
   it('leaves an existing shared/api/index.ts and reports it', () => {
@@ -440,7 +440,7 @@ describe('add-openapi — the app', () => {
     expect(renderAddOpenApiReport(report)).toContain("export * from './fetcher'");
   });
 
-  it('Next.js: shared/api, shared/proxy, and the route and providers in src/app, the route importing @/shared/proxy', () => {
+  it('Next.js: shared/api, shared/proxy, and the route and query-provider.tsx in src/app, the route importing @/shared/proxy', () => {
     const tree = workspace('next');
     const report = runAddOpenApi(tree, {});
     expect(outcomes(report)).toMatchObject({
@@ -449,12 +449,12 @@ describe('add-openapi — the app', () => {
       'apps/web/src/shared/proxy/index.ts': 'created',
       'apps/web/src/shared/proxy/proxy.ts': 'created',
       'apps/web/src/app/api/[[...path]]/route.ts': 'created',
-      'apps/web/src/app/providers.tsx': 'created',
+      'apps/web/src/app/query-provider.tsx': 'created',
     });
     expect(read(tree, 'apps/web/src/app/api/[[...path]]/route.ts')).toContain("import { proxyToApi } from '@/shared/proxy';");
     const next = report.nextSteps.join('\n');
     expect(next).toContain('apps/web/src/app/api/hello/route.ts');
-    expect(next).toContain("import { QueryProvider } from './providers';");
+    expect(next).toContain("import { QueryProvider } from './query-provider';");
     expect(next).not.toContain('dev proxy');
   });
 
@@ -689,7 +689,7 @@ describe('add-openapi — after the review', () => {
     runAddOpenApi(tree, {});
     expect(tree.exists('apps/web/shared/proxy/proxy.ts')).toBe(true);
     expect(read(tree, 'apps/web/app/api/[[...path]]/route.ts')).toContain("import { proxyToApi } from '../../../shared/proxy';");
-    expect(tree.exists('apps/web/app/providers.tsx')).toBe(true);
+    expect(tree.exists('apps/web/app/query-provider.tsx')).toBe(true);
   });
 
   it('a Next.js app at the workspace root: routes are read and the route goes in src/app', () => {
@@ -709,7 +709,7 @@ describe('add-openapi — after the review', () => {
     expect(runAddOpenApi(blocked, { input: 'url' }).refusal).toEqual({ reason: 'existing-api-route', routes: ['src/app/api/[...x]/route.ts'] });
   });
 
-  it("an app root that holds an api folder: the route and providers go in that app's src/app", () => {
+  it("an app root that holds an api folder: the route and query-provider.tsx go in that app's src/app", () => {
     const tree = workspace('none', 'none');
     tree.write('package.json', json({ name: '@a/source', private: true, dependencies: { next: '~16.4.6', react: '19.2.0' } }));
     tree.write('apps/api/web/project.json', json({ name: '@a/web', projectType: 'application', sourceRoot: 'apps/api/web' }));
@@ -717,6 +717,6 @@ describe('add-openapi — after the review', () => {
     tree.write('apps/api/web/src/app/layout.tsx', LAYOUT);
     runAddOpenApi(tree, { input: 'url' });
     expect(tree.exists('apps/api/web/src/app/api/[[...path]]/route.ts')).toBe(true);
-    expect(tree.exists('apps/api/web/src/app/providers.tsx')).toBe(true);
+    expect(tree.exists('apps/api/web/src/app/query-provider.tsx')).toBe(true);
   });
 });

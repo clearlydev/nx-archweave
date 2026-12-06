@@ -96,7 +96,7 @@ describe('add-openapi Next.js files', () => {
       'apps/web/src/shared/proxy/index.ts',
       'apps/web/src/shared/proxy/proxy.ts',
     ]);
-    expect([...appFiles('@/shared/proxy').keys()]).toEqual(['apps/web/src/app/api/[[...path]]/route.ts', 'apps/web/src/app/providers.tsx']);
+    expect([...appFiles('@/shared/proxy').keys()]).toEqual(['apps/web/src/app/api/[[...path]]/route.ts', 'apps/web/src/app/query-provider.tsx']);
   });
 
   it('renders app/api/[[...path]]/route.ts calling the proxy', () => {
@@ -120,11 +120,11 @@ describe('add-openapi Next.js files', () => {
     expect(fetcher).toContain('return { data, status: response.status, headers: response.headers } as T;');
   });
 
-  it('renders providers.tsx as a client component', () => {
-    const providers = appFiles('@/shared/proxy').get('apps/web/src/app/providers.tsx') ?? '';
-    expect(providers.startsWith("'use client';\n")).toBe(true);
-    expect(providers).toContain('export function QueryProvider({ children }: { children: ReactNode })');
-    expect(providers).toContain('const [client] = useState(makeQueryClient);');
+  it('renders query-provider.tsx as a client component', () => {
+    const provider = appFiles('@/shared/proxy').get('apps/web/src/app/query-provider.tsx') ?? '';
+    expect(provider.startsWith("'use client';\n")).toBe(true);
+    expect(provider).toContain('export function QueryProvider({ children }: { children: ReactNode })');
+    expect(provider).toContain('const [client] = useState(makeQueryClient);');
   });
 
   it('renders shared/api/index.ts with fixed lines', () => {

@@ -306,8 +306,7 @@ const KEPT: [string, string][] = [
   ['shared/api/index.ts', "it should re-export './fetcher' and './generated' (export * from './fetcher'; export * from './generated';)"],
   ['shared/proxy/index.ts', "it should re-export './proxy' (export * from './proxy';), which the /api route imports"],
   ['shared/proxy/proxy.ts', 'the /api route calls its proxyToApi(request)'],
-  ['app/providers/query-provider.tsx', 'the generated hooks need a QueryClientProvider above them'],
-  ['app/providers.tsx', 'the generated hooks need a QueryClientProvider above them'],
+  ['app/query-provider.tsx', 'the generated hooks need a QueryClientProvider above them'],
 ];
 const keptReason = (path: string): string | undefined => KEPT.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1];
 
@@ -334,7 +333,7 @@ function readTsconfigPaths(tree: Tree, root: string): { paths?: unknown; baseUrl
 }
 
 /** The client side: React (Vite) gets the fetcher, the provider and, with the Nest input, the dev
- * proxy; Next.js gets the fetcher, shared/proxy, and the Route Handler and providers in its router. */
+ * proxy; Next.js gets the fetcher, shared/proxy, and the Route Handler and query provider in its router. */
 function wireApp(context: Context, app: { root: string; sourceRoot: string; framework: 'react-vite' | 'next' }, input: OpenApiInputKind): void {
   const { tree, write } = context;
   if (app.framework === 'react-vite') {
@@ -349,7 +348,7 @@ function wireApp(context: Context, app: { root: string; sourceRoot: string; fram
     }
     context.nextSteps.push(
       `Wrap the app in QueryProvider, in ${posix.join(app.sourceRoot, 'main.tsx')}:`,
-      "  import { QueryProvider } from './app/providers/query-provider';",
+      "  import { QueryProvider } from './app/query-provider';",
       '  <QueryProvider><App /></QueryProvider>',
     );
     return;
@@ -368,7 +367,7 @@ function wireApp(context: Context, app: { root: string; sourceRoot: string; fram
   }
   context.nextSteps.push(
     `Wrap the root layout's children in QueryProvider, in ${routerDir}/layout.tsx:`,
-    "  import { QueryProvider } from './providers';",
+    "  import { QueryProvider } from './query-provider';",
     '  <QueryProvider>{children}</QueryProvider>',
   );
 }
