@@ -138,7 +138,7 @@ Pull requests that end green without a review (no secret, a fork, Dependabot, a 
 
 Set the repository variable `ARCHWEAVE_REVIEW_DISABLED` to `true` (**Settings → Secrets and variables → Actions → Variables**, or `gh variable set ARCHWEAVE_REVIEW_DISABLED --body true`). From the next run, the AI review doesn't start, and `review` ends green with the notice `AI review did not run for this commit (the ARCHWEAVE_REVIEW_DISABLED repository variable is set to true)`. Nothing else changes: the secret, the workflow file and the branch ruleset stay as they are. Delete the variable, or set it to anything but `true`, to switch review back on. A workflow generated before 0.4.2 doesn't read the variable; regenerate it (see [Workflow version](#workflow-version)).
 
-To remove review entirely, delete the workflow file and the secret.
+To remove review entirely, first take `review` out of the branch ruleset's required checks: a required check that no workflow reports keeps every pull request waiting. Then delete the workflow file and the secret. The `review` job runs the plugin's `archweave-review-verdict`, so remove review before you remove `@clearlydev/nx-archweave` (see [Removing nx-archweave](getting-started.md#removing-nx-archweave)).
 
 ### Workflow version
 

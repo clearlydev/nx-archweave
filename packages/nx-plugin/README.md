@@ -129,9 +129,9 @@ Writes nx-archweave's rules as one marked block in the file each AI host reads:
 - `CLAUDE.md` for Claude Code
 - `AGENTS.md` for Codex, Cursor and Gemini CLI
 
-The generator never touches the text around the block.
+The generator never touches the text around the block, so keep your team's own rules there. A block you edited by hand is kept (the report shows the difference) until `--overwriteBlock` replaces it.
 
-Options: `--hosts`, `--teamRules`, `--locale`, `--dryRun`
+Options: `--hosts`, `--teamRules`, `--overwriteBlock`, `--locale`, `--dryRun`
 
 ### `add-github-templates`
 

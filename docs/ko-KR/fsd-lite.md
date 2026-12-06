@@ -106,6 +106,8 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
   "sharedPublicApi": "segment",  // segment | component | file
   "testFiles": false,            // false | 글롭 목록 (소스 루트 기준)
   "segments": [],                // 슬라이스가 아니라 세그먼트로 볼 폴더 이름 추가
+  "platformSuffixes": [],        // index.<접미사>.<확장자>도 공개 API (React Native)
+  "routerDirs": [],              // 프레임워크 라우터가 쓰는 폴더, app 레이어로 읽음
   "unitTestRunner": "auto"       // auto | jest | vitest | none — 슬라이스 제너레이터용
 }
 ```
@@ -119,6 +121,9 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
 - **슬라이스 그룹** — 슬라이스를 묶기만 하는 폴더(`features/mypage/order`, `features/mypage/claims`)예요. 폴더에 자기 파일이 없고(그래서 `index.ts`도 없고), 하위 폴더 중 세그먼트 이름(`ui`, `model`, `api`, `lib`, `config`, 그리고 `segments`)이 없고, `index.ts`를 가진 하위 폴더가 하나 이상이면 그룹으로 봐요. 같은 그룹 안의 슬라이스끼리도 import하지 않고, 그룹 폴더 자체는 import 대상이 아니에요. `include`로 강제하고 `exclude`로 빼거나(둘 다 `<레이어 폴더>/<이름>`), `false`로 그룹을 끌 수 있어요. nx-archweave가 만든 슬라이스는 항상 `index.ts`가 있어서 그룹으로 오인되지 않아요.
 - **`sharedPublicApi`** — `segment`: `shared/ui`를 import하고 안쪽 파일에는 닿지 않아요. `component`: 컴포넌트마다 자기 공개 API(`shared/ui/button`)를 가져요. 번들을 작게 하려고 FSD가 권하는 방식이에요. `file`: `shared` 안의 파일은 직접 import해도 돼요. 다만 `shared`가 위 레이어를 import하는 건 여전히 안 돼요.
 - **`testFiles`** — 테스트 파일은 다른 슬라이스의 내부 파일을 import해도 돼요. 위 레이어 import는 테스트에서도 보고돼요.
+- **`platformSuffixes`** — `["ios"]`이면 `index.ios.tsx`(모든 `index.<접미사>.<확장자>`)도 슬라이스의 공개 API예요. 두 프리셋 모두 빈 목록이에요. Expo 앱에는 `add-fsd-lite`가 `fsdBoundaries({...})`에 `["ios", "android", "native", "web"]`을 넘겨요.
+- **`routerDirs`** — 프레임워크 라우터가 쓰는 폴더예요. 규칙은 이 폴더를 조립 지점(app 레이어)으로 읽어서, 아래 레이어를 무엇이든 다시 내보낼 수 있어요. 두 프리셋 모두 빈 목록이에요. Next.js 앱에는 `add-fsd-lite`가 `["pages"]`를 넘겨요. Pages Router의 `pages/`가 `_pages/`의 페이지 슬라이스를 다시 내보내요.
+- Expo나 Next.js 앱에서는 이 값이 `eslint.config.mjs`의 옵션이라 파일보다 우선해요. 바꾸려면 그쪽을 고치세요.
 - **캐시** — 그룹 판정은 앱 폴더를 읽고, ESLint가 계속 떠 있는 동안(에디터)에도 변화를 반영해요. 다만 `eslint --cache`(lint-staged, 일부 에디터)는 파일 단위로 결과를 저장해서, 다른 폴더에 생긴 그룹은 그 캐시를 지운 뒤에야 반영될 수 있어요. `nx lint`는 이 파일 단위 캐시를 쓰지 않아요. `nx lint` 자체의 작업 캐시는 아래 절을 보세요.
 
 ### 기존 앱에 도입하기
@@ -200,7 +205,7 @@ npx nx g @clearlydev/nx-archweave:add-storybook --applyEslint
 
 - 앱의 `steiger.config.mjs` — recommended 규칙. 갓 만든 슬라이스는 참조가 없어서 `insignificant-slice`는 경고. Next.js에선 `_pages` 오타 규칙 끔
 - 앱의 `fsd-check` 타깃
-- 루트 `package.json`의 devDependencies 2개 — 설치는 출력된 명령을 직접 실행
+- 루트 `package.json`의 devDependencies 2개 — 설치는 출력된 명령을 직접 실행. 이미 `^0.10.0`보다 낮은 steiger가 있으면 바꾸지 않아요. 리포트가 이유(steiger 0.7이 끌어오는 zod 3.25.x가 권고 GHSA-mrhx-c7xc-m3w5 대상)와 올리는 명령을 보여 줘요.
 
 steiger 검사는 `nx lint`에 포함되지 않아요. 따로 실행하세요.
 

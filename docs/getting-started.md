@@ -121,6 +121,7 @@ With no tool picked, the CLI passes `--aiAgents=none`. Otherwise Nx would add fi
 - nx-archweave puts its rules into `CLAUDE.md` and/or `AGENTS.md` as one marked block (`<!-- nx-archweave:agent-rules start hash=… -->` … `end -->`).
 - The start marker records a hash of the block. If you edit the block (for example, fill in a TODO), a rerun keeps your version and shows what it would have written. Pass `--overwriteBlock` to replace it.
 - nx-archweave never touches Nx's block or anything you write around the nx-archweave block.
+- Write your team's own rules outside the block, above or below its markers. A later run (after an upgrade, say) updates the block and leaves that text alone. An edit inside the block stops those updates: the block stays as you left it until `--overwriteBlock` replaces it, your edit included.
 - If a file still has the block but none of your picked hosts reads that file, the block stays until you remove it.
 
 To change the hosts later, run `add-agent-rules`. It records the new hosts in `toolkit.config.json`.
@@ -496,3 +497,22 @@ If the app already follows its own FSD conventions (slice groups like `features/
 
 > [!IMPORTANT]
 > `init` needs a clean git working tree, so a partial run can be undone exactly. On a dirty tree it lists the uncommitted files and exits non-zero. Right after the plugin install, when only `package.json` and the lockfile changed, it also prints the command that commits them. When a section aborts, init exits non-zero and the report lists what the run wrote: a `git restore -- <files>` line for the files it modified, and the files it created, which you delete yourself (`git clean -n` lists them first). Pass `--allowDirty` to skip the clean-tree check. The report then warns you that restoring a modified file also reverts the changes you had made to it before.
+
+## Removing nx-archweave
+
+What nx-archweave generates is ordinary code and configuration: slices, `shared-types`, boundary tags and deny rules, templates. After setup, two places still load the package:
+
+- each frontend app's `eslint.config.mjs` imports `fsdBoundaries` from `@clearlydev/nx-archweave/eslint`, so lint fails once the package is gone.
+- the AI review workflow's `review` job runs the package's `archweave-review-verdict`. Without it, the job reports `The verdict tool is not installed in this workspace` and the check fails.
+
+So take those two out first, then the package:
+
+1. **The FSD rule.** In each app's `eslint.config.mjs`, delete the `fsdBoundaries` import and its `...fsdBoundaries({...})` entry. The boundary deny rules `add-backend` wrote are Nx's own `@nx/enforce-module-boundaries` and can stay.
+2. **AI review**, if you set it up. First take `review` out of the branch ruleset's required checks: a required check that no workflow reports keeps every pull request waiting. Then delete the workflow file (`.github/workflows/<provider>-code-review.yml`), its secret, and the `ARCHWEAVE_REVIEW_DISABLED` variable if you set one. See [Automated PR review](pr-review.md#switching-review-off).
+3. **The package.** Run `pnpm remove -w @clearlydev/nx-archweave` (or your package manager's remove command) and install. Drop a CI step that runs `doctor`, if you added one.
+4. **Optional: `toolkit.config.json`.** Nothing reads it without the package. Delete it, and the `{workspaceRoot}/toolkit.config.json` entry in `nx.json`'s `targetDefaults.lint.inputs`.
+5. **Optional: agent rules.** Delete the block from `<!-- nx-archweave:agent-rules start … -->` to `end -->` in `CLAUDE.md` / `AGENTS.md`. The text around it is yours.
+
+In this order, lint, build, typecheck and (with steiger) `fsd-check` keep passing after every step. That was checked on a React (Vite) × Nest workspace with steiger; the review step is written from the workflow's code.
+
+steiger (`--steiger`) doesn't depend on nx-archweave: `steiger.config.mjs` imports only `steiger` and `@feature-sliced/steiger-plugin`, so `fsd-check` keeps working and can stay. To remove it too, delete the app's `steiger.config.mjs`, its `fsd-check` target and the two devDependencies. The `nx-archweave:` comment in the config is only a comment.
