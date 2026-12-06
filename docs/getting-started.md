@@ -182,8 +182,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 - For `--frontend=next`, step 1 is `--preset=next --appName=web --e2eTestRunner=none`, which already holds the app, so steps 2 and 3 don't run.
 - `--tailwind` adds `--tailwind=true` to step 5: `init` runs `add-tailwind`.
+- `--steiger` adds `--steiger=true` to step 5: `init` passes it to `add-fsd-lite`.
 - `--storybook` adds three steps after `init`: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <app> --uiFramework=@storybook/react-vite` (Next.js: `@storybook/nextjs`) `--no-interactive`, and `nx g @clearlydev/nx-archweave:add-storybook --project=<app> --example --applyEslint`.
-- An install follows each of these two options, right after `init` for `--tailwind` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): both add dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
+- An install follows each of these three options, right after `init` for `--tailwind` and `--steiger` and right after `add-storybook` for `--storybook` (`pnpm install --no-frozen-lockfile` with pnpm, `install` with the others): each adds dependencies to `package.json` without installing them, and the next `pnpm nx` would otherwise install them itself, which fails in CI.
 - With `--backend`, the same install also runs right after `init`: add-backend, inside `init`, adds the shared-types dependency to the apps it wires.
 - pnpm adds a last step. It records the dependency build scripts pnpm skipped (see [pnpm 11](#pnpm-11)).
 - bun adds a last step too. It lists the install scripts bun blocked, with `bun pm untrusted`.
@@ -361,6 +362,7 @@ If you run `add-backend` by hand on such a workspace, you get the same result.
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor` (beta; not offered in the questions) |
 | `--tailwind` / `--no-tailwind` | — (React + Vite or Next.js) |
 | `--storybook` / `--no-storybook` | — (React + Vite or Next.js) |
+| `--steiger` / `--no-steiger` | — (React + Vite or Next.js) |
 | `--plugin-source` | Package spec, path, or tarball |
 | `--allow-nested` | Create the workspace even inside a git repository or a folder with a `package.json`. Without it the CLI stops there and points you to `nx init` for an existing repository |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -420,6 +422,12 @@ AI review needs a provider API key and a repository secret, so it is off unless 
 
 - Storybook for the app. After `init`, the CLI runs Nx's own setup (`nx add @nx/storybook`, then `@nx/storybook:configuration` with `@storybook/react-vite` or `@storybook/nextjs`), then `add-storybook` with an example story in `shared/ui` and the ESLint lines, and installs what they added.
 - With `--tailwind` too, the Storybook preview imports the app's Tailwind stylesheet.
+- Only for `react-vite` and `next`, asked y/N like `--tailwind`.
+
+#### `--steiger` / `--no-steiger`
+
+- steiger, the official FSD linter, as the app's `fsd-check` target: `init` passes `--steiger` to `add-fsd-lite`, which writes `steiger.config.mjs`, the target and two devDependencies, and the CLI installs them. See [Optional: steiger](fsd-lite.md#optional-steiger).
+- The printed next steps then include `nx run-many -t fsd-check`. On a new workspace it reports 0 errors; the `insignificant-slice` warnings on new slices (nothing imports them yet) are expected.
 - Only for `react-vite` and `next`, asked y/N like `--tailwind`.
 
 #### `--plugin-source`

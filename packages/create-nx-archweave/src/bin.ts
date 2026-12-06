@@ -98,8 +98,8 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error(earlyConflict);
     return 1;
   }
-  // --tailwind / --storybook with --frontend=none fail before any question too.
-  const earlyToolConflict = toolFlagConflict(args.frontend, args.tailwind, args.storybook);
+  // --tailwind / --storybook / --steiger with --frontend=none fail before any question too.
+  const earlyToolConflict = toolFlagConflict(args.frontend, args.tailwind, args.storybook, args.steiger);
   if (earlyToolConflict !== undefined) {
     console.error(earlyToolConflict);
     return 1;
@@ -135,13 +135,13 @@ async function main(argv: readonly string[]): Promise<number> {
       console.error(conflict);
       return 1;
     }
-    // The frontend may have been answered none after --tailwind or --storybook was passed.
-    const toolConflict = toolFlagConflict(inputs.frontend, args.tailwind, args.storybook);
+    // The frontend may have been answered none after --tailwind, --storybook or --steiger was passed.
+    const toolConflict = toolFlagConflict(inputs.frontend, args.tailwind, args.storybook, args.steiger);
     if (toolConflict !== undefined) {
       console.error(toolConflict);
       return 1;
     }
-    tools = await collectToolChoices({ frontend: inputs.frontend, tailwind: args.tailwind, storybook: args.storybook, interactive }, ask);
+    tools = await collectToolChoices({ frontend: inputs.frontend, tailwind: args.tailwind, storybook: args.storybook, steiger: args.steiger, interactive }, ask);
     // Non-interactive runs take the launching manager instead of asking (CI and agents use
     // this path).
     pm = await choosePackageManager(
@@ -188,6 +188,7 @@ async function main(argv: readonly string[]): Promise<number> {
     ...(inputs.reviewProvider === undefined ? {} : { reviewProvider: inputs.reviewProvider }),
     tailwind: tools.tailwind,
     storybook: tools.storybook,
+    steiger: tools.steiger,
     pluginSource: args.pluginSource,
     packageManager: pm.packageManager,
   });

@@ -29,6 +29,8 @@ export interface CreatePlanInput {
   tailwind?: boolean;
   /** Storybook for the app: Nx's own setup after init, then add-storybook. */
   storybook?: boolean;
+  /** steiger, the official FSD linter, as the app's fsd-check target: init --steiger. */
+  steiger?: boolean;
   /** Overrides the plugin package/version installed in step 2 — local dev / E2E use this
    * to point at a tarball or local path instead of the published package. */
   pluginSource?: string;
@@ -56,6 +58,7 @@ export interface PlanStep {
     | 'configure-storybook'
     | 'run-add-storybook'
     | 'install-tailwind-dependencies'
+    | 'install-steiger-dependencies'
     | 'install-storybook-dependencies'
     | 'settle-build-approvals'
     | 'list-blocked-scripts'
@@ -196,6 +199,7 @@ function buildNextSteps(input: CreatePlanInput): string[] {
     '',
     'Check:',
     `  ${nx} run-many -t lint,test   (lint and unit tests for every project)`,
+    ...(hasFrontend && input.steiger === true ? [`  ${nx} run-many -t fsd-check   (steiger, the official FSD linter, on the web app)`] : []),
     '',
     'Start developing:',
     // Nx's web apps run with `dev`; the api apps (express, nest) have `serve` and no `dev`.
@@ -282,7 +286,9 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
   const hasApp = input.frontend !== 'none';
   const tailwind = hasApp && input.tailwind === true;
   const storybook = hasApp && input.storybook === true;
+  const steiger = hasApp && input.steiger === true;
   if (tailwind) initArgs.push('--tailwind=true');
+  if (steiger) initArgs.push('--steiger=true');
   // Decision (i): the CLI just created this workspace, so init writes the ESLint rules for
   // real instead of printing snippets — the scope constraints (backend axis) and the FSD
   // layer rule alike.
@@ -348,6 +354,7 @@ export function buildPlan(input: CreatePlanInput): CreatePlan {
     // under CI=true. add-backend, inside init, adds shared-types to the apps it wires.
     ...(input.backend !== 'none' ? [installDependenciesStep('install-backend-dependencies', 'add-backend', input.name, pm)] : []),
     ...(tailwind ? [installDependenciesStep('install-tailwind-dependencies', 'add-tailwind', input.name, pm)] : []),
+    ...(steiger ? [installDependenciesStep('install-steiger-dependencies', 'add-fsd-lite', input.name, pm)] : []),
     ...(storybook && input.frontend !== 'none' ? storybookSteps(input.frontend, input.name, pm) : []),
     ...(storybook ? [installDependenciesStep('install-storybook-dependencies', 'add-storybook', input.name, pm)] : []),
     ...(pm === 'pnpm' ? [settleBuildApprovalsStep(input.name)] : []),
@@ -672,8 +679,8 @@ function storybookSteps(frontend: 'react-vite' | 'next', workspaceName: string, 
  * yarn classic and bun install as is, yarn berry under YARN_PLAN_ENV). The generators' printed
  * install commands and this step do the same per manager. */
 function installDependenciesStep(
-  id: 'install-backend-dependencies' | 'install-tailwind-dependencies' | 'install-storybook-dependencies',
-  generator: 'add-backend' | 'add-tailwind' | 'add-storybook',
+  id: 'install-backend-dependencies' | 'install-tailwind-dependencies' | 'install-steiger-dependencies' | 'install-storybook-dependencies',
+  generator: 'add-backend' | 'add-tailwind' | 'add-fsd-lite' | 'add-storybook',
   workspaceName: string,
   pm: CliPackageManager,
 ): PlanStep {

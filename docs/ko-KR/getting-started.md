@@ -182,8 +182,9 @@ pnpm nx g @clearlydev/nx-archweave:init …
 
 - `--frontend=next`면 1단계가 `--preset=next --appName=web --e2eTestRunner=none`이 되고, 앱이 이미 들어 있어서 2·3단계는 실행하지 않아요.
 - `--tailwind`를 주면 5단계에 `--tailwind=true`가 붙어요. `init`이 `add-tailwind`를 실행해요.
+- `--steiger`를 주면 5단계에 `--steiger=true`가 붙어요. `init`이 이걸 `add-fsd-lite`에 넘겨요.
 - `--storybook`을 주면 `init` 뒤에 세 단계가 붙어요: `nx add @nx/storybook`, `nx g @nx/storybook:configuration <앱> --uiFramework=@storybook/react-vite`(Next.js는 `@storybook/nextjs`) `--no-interactive`, `nx g @clearlydev/nx-archweave:add-storybook --project=<앱> --example --applyEslint`.
-- `--tailwind`와 `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 두 생성기 모두 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
+- `--tailwind`, `--steiger`, `--storybook`에는 각각 바로 뒤에 설치 단계가 붙어요. `--tailwind`와 `--steiger`는 `init` 바로 뒤, `--storybook`은 `add-storybook` 바로 뒤예요(pnpm은 `pnpm install --no-frozen-lockfile`, 나머지는 `install`). 어느 생성기든 `package.json`에 의존성을 더하기만 하고 설치하지 않아서, 그대로 두면 다음 `pnpm nx`가 스스로 설치하려다 CI에서 실패하거든요.
 - `--backend`를 주면 같은 설치가 `init` 바로 뒤에도 돌아요. `init` 안의 add-backend가 연결한 앱에 shared-types 의존성을 넣기 때문이에요.
 - pnpm은 마지막 단계가 하나 더 붙어요. pnpm이 건너뛴 의존성 빌드 스크립트를 기록하는 단계예요([pnpm 11](#pnpm-11) 참고).
 - bun도 마지막 단계가 하나 더 붙어요. bun이 막은 설치 스크립트를 `bun pm untrusted`로 보여 주는 단계예요.
@@ -361,6 +362,7 @@ api에는 Nx 24.0 기준으로 기존 앱에 e2e 프로젝트를 추가하는 �
 | `--review-provider` | `claude` \| `gemini` \| `gpt` \| `cursor`(beta, 질문에는 없음) |
 | `--tailwind` / `--no-tailwind` | —(React + Vite 또는 Next.js) |
 | `--storybook` / `--no-storybook` | —(React + Vite 또는 Next.js) |
+| `--steiger` / `--no-steiger` | —(React + Vite 또는 Next.js) |
 | `--plugin-source` | 패키지 스펙·경로·tarball |
 | `--allow-nested` | git 저장소나 `package.json`이 있는 폴더 안에서도 워크스페이스를 만들어요. 없으면 CLI가 거기서 멈추고, 기존 저장소에는 `nx init`을 쓰라고 안내해요 |
 | `--ai-hosts` | `claude-code`, `codex`, `cursor`, `gemini-cli` |
@@ -420,6 +422,12 @@ AI 리뷰는 프로바이더 API 키와 저장소 secret 등록이 필요해서,
 
 - 앱에 Storybook을 붙여요. `init` 뒤에 Nx의 공식 설정(`nx add @nx/storybook`, 그다음 `@storybook/react-vite`나 `@storybook/nextjs`로 `@nx/storybook:configuration`)을 실행하고, `add-storybook`으로 `shared/ui`의 예시 스토리와 ESLint 줄을 넣은 뒤, 더해진 의존성을 설치해요.
 - `--tailwind`도 주면 Storybook preview가 앱의 Tailwind 스타일 파일을 import해요.
+- `react-vite`와 `next`에서만 쓰고, `--tailwind`처럼 y/N으로 물어요.
+
+#### `--steiger` / `--no-steiger`
+
+- FSD 공식 린터 steiger를 앱의 `fsd-check` 타깃으로 붙여요. `init`이 `--steiger`를 `add-fsd-lite`에 넘기고, `add-fsd-lite`가 `steiger.config.mjs`, 타깃, devDependencies 2개를 쓴 뒤 CLI가 설치해요. [선택: steiger](fsd-lite.md#선택-steiger)를 보세요.
+- 그러면 마지막에 출력하는 다음 단계에 `nx run-many -t fsd-check`가 들어가요. 새 워크스페이스에서는 오류 0이에요. 새 슬라이스의 `insignificant-slice` 경고(아직 아무도 import하지 않음)는 예상된 것이에요.
 - `react-vite`와 `next`에서만 쓰고, `--tailwind`처럼 y/N으로 물어요.
 
 #### `--plugin-source`
