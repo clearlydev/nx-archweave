@@ -399,7 +399,7 @@ describe('add-openapi — orval config and the shared-types entry', () => {
     expect(outcomes(report)).toMatchObject({ 'libs/shared-types/src/index.ts': 'applied', 'libs/shared-types/package.json': 'applied' });
     expect(read(tree, 'libs/shared-types/src/index.ts')).toContain("export * from '@a/shared-types/lib/api-types';");
     expect(read(tree, 'libs/shared-types/src/index.ts')).not.toContain('generated');
-    expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './generated', './lib/*']);
+    expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './lib/*', './generated']);
   });
 
   it('reports a hand-edited entry with the lines it needs, and leaves it', () => {
@@ -411,7 +411,7 @@ describe('add-openapi — orval config and the shared-types entry', () => {
     const step = report.steps.find((entry) => entry.file === 'libs/shared-types/src/index.ts');
     expect(step).toMatchObject({ outcome: 'not-wired' });
     expect(step?.lines?.join('\n')).toContain("export * from '@a/shared-types/lib/api-types';");
-    expect(step?.lines?.join('\n')).toContain('"./generated"');
+    expect(step?.lines?.join('\n')).not.toContain('"./generated"');
     // the generated file's entry doesn't depend on the index: it is added either way
     expect(outcomes(report)['libs/shared-types/package.json']).toBe('applied');
     expect(Object.keys(readJson(tree, 'libs/shared-types/package.json').exports)).toEqual(['.', './generated']);

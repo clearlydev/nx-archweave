@@ -39,11 +39,10 @@ describe('shared-types library content', () => {
     expect(entry).not.toMatch(/['"]\.{1,2}\//);
   });
 
-  it('subpath exports name the generated file and every lib file; relative exports keep the 0.7 entry only', () => {
+  it('subpath exports name the entry and every lib file; relative exports keep the 0.7 entry only', () => {
     const file = (path: string) => ({ types: path, import: path, default: path });
     expect(sharedTypesExports('subpath')).toEqual({
       '.': file('./src/index.ts'),
-      './generated': file('./src/generated.ts'),
       './lib/*': file('./src/lib/*.ts'),
     });
     expect(sharedTypesExports('relative')).toEqual({ '.': file('./src/index.ts') });
@@ -51,7 +50,8 @@ describe('shared-types library content', () => {
     expect(JSON.parse(sharedTypesPackageJsonContent('@org/shared-types')).exports).toEqual(sharedTypesExports('relative'));
   });
 
-  it("the generated file's exports entry on its own, for add-openapi", () => {
+  // add-backend leaves it out: src/generated.ts exists only once add-openapi's generate-api has run.
+  it("the generated file's exports entry is a separate one, for add-openapi", () => {
     const file = (path: string) => ({ types: path, import: path, default: path });
     expect(sharedTypesGeneratedExport()).toEqual({ './generated': file('./src/generated.ts') });
   });

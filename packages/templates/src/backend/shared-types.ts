@@ -35,16 +35,14 @@ export type SharedTypesEntry = 'subpath' | 'relative';
 type SharedTypesExport = { types: string; import: string; default: string };
 const exportOf = (path: string): SharedTypesExport => ({ types: path, import: path, default: path });
 
-/** package.json `exports`: the entry, plus — for the subpath entry — the generated file and every
- * lib file, so adding a lib file needs no change here. */
+/** package.json `exports`: the entry, plus — for the subpath entry — every lib file, so adding a
+ * lib file needs no change here. */
 export function sharedTypesExports(entry: SharedTypesEntry): Record<string, SharedTypesExport> {
-  return entry === 'subpath'
-    ? { '.': exportOf('./src/index.ts'), ...sharedTypesGeneratedExport(), './lib/*': exportOf('./src/lib/*.ts') }
-    : { '.': exportOf('./src/index.ts') };
+  return entry === 'subpath' ? { '.': exportOf('./src/index.ts'), './lib/*': exportOf('./src/lib/*.ts') } : { '.': exportOf('./src/index.ts') };
 }
 
-/** The exports entry for the file add-openapi's generate-api writes. add-openapi adds it where a
- * lib's exports lack it. */
+/** The exports entry for the file add-openapi's generate-api writes. add-openapi adds it: before
+ * that the file doesn't exist, and an entry for it would point at nothing. */
 export function sharedTypesGeneratedExport(): { './generated': SharedTypesExport } {
   return { './generated': exportOf('./src/generated.ts') };
 }

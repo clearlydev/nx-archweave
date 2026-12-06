@@ -99,14 +99,13 @@ export function planSharedTypesSubpathEntry(index: string | null, exports: unkno
   if (index === sharedTypesIndexContent() && isDeepStrictEqual(exports, sharedTypesExports('relative'))) {
     return { status: 'converted', index: sharedTypesSubpathIndexContent(packageName), exports: sharedTypesExports('subpath') };
   }
-  const subpathExports = sharedTypesExports('subpath');
-  const needed: Record<string, ExportsEntry> = { './generated': subpathExports['./generated'], './lib/*': subpathExports['./lib/*'] };
+  const needed: Record<string, ExportsEntry> = { './lib/*': sharedTypesExports('subpath')['./lib/*'] };
   let next: string;
   if (index === null || index === sharedTypesIndexContent()) {
     next = sharedTypesSubpathIndexContent(packageName);
   } else {
     const rewritten = index.replace(RELATIVE_REEXPORT, (_match, lead: string, quote: string, path: string) => {
-      if (!path.startsWith('lib/') && path !== 'generated') {
+      if (!path.startsWith('lib/')) {
         const file = `./src/${path}.ts`;
         needed[`./${path}`] = { types: file, import: file, default: file };
       }
