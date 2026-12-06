@@ -16,6 +16,7 @@ import { sharedGenerator } from './shared/generator.ts';
 import { allowBuildsGenerator } from './allow-builds/generator.ts';
 import { addStorybookGenerator } from './add-storybook/generator.ts';
 import { addTailwindGenerator } from './add-tailwind/generator.ts';
+import { addOpenApiGenerator } from './add-openapi/generator.ts';
 
 /**
  * `nx g` deletes a generator's `dryRun` / `dry-run` option before the generator runs
@@ -40,6 +41,12 @@ const withStorybookApp = (tree: Tree) => {
   tree.write('package.json', JSON.stringify({ name: 'ws', devDependencies: { react: '19.0.0', storybook: '^10.6.2' } }));
   tree.write('.storybook/main.ts', "export default { stories: ['../src/app/**/*.stories.tsx'] };\n");
 };
+// add-openapi also needs the shared-types lib in the workspace package layout (no tsconfig paths)
+const withOpenApiApp = (tree: Tree) => {
+  withViteApp(tree);
+  tree.write('tsconfig.base.json', JSON.stringify({ compilerOptions: {} }));
+  tree.write('libs/shared-types/package.json', JSON.stringify({ name: '@ws/shared-types' }));
+};
 const withLayer = (layer: string) => (tree: Tree) => {
   withApp(tree);
   tree.write(`src/${layer}/index.ts`, 'export {};\n');
@@ -60,6 +67,7 @@ const ENTRIES: [string, (tree: Tree) => Promise<unknown>, RegExp, (tree: Tree) =
   ['add-agent-rules', (tree) => addAgentRulesGenerator(tree, {}), /add-agent-rules dry-run/, noop],
   ['add-tailwind', (tree) => addTailwindGenerator(tree, {}), /add-tailwind dry-run/, withViteApp],
   ['add-storybook', (tree) => addStorybookGenerator(tree, {}), /add-storybook dry-run/, withStorybookApp],
+  ['add-openapi', (tree) => addOpenApiGenerator(tree, { input: 'url' }), /add-openapi dry-run/, withOpenApiApp],
   ['add-github-templates', (tree) => addGithubTemplatesGenerator(tree, {}), /add-github-templates dry-run/, noop],
   ['add-review', (tree) => addReviewGenerator(tree, {}), /add-review dry-run/, noop],
   ['add-backend', (tree) => addBackendGenerator(tree, { backend: 'express' }), /add-backend \(express\) — dry run/, noop],

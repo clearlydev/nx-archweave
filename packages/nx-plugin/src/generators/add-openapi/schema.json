@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "cli": "nx",
+  "id": "AddOpenApi",
+  "title": "Generate shared-types types and a React Query client for a React (Vite) or Next.js app from an OpenAPI document",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The frontend app that gets the client. Omitted: the workspace's one frontend app (or the one toolkit.config.json's frontends records); with more than one, the run is refused with the candidates listed"
+    },
+    "input": {
+      "type": "string",
+      "enum": ["nest", "url", "file"],
+      "default": "nest",
+      "description": "Where the OpenAPI document comes from: the Nest app in apps/api (built without starting a server), a URL fetched by the fetch-openapi target (set OPENAPI_URL when you run it; nothing records the URL), or a JSON file copied once (--file)"
+    },
+    "file": {
+      "type": "string",
+      "description": "--input=file: the OpenAPI 3.0 or 3.1 JSON document to copy into the snapshot. The path is used for the copy only and recorded nowhere"
+    },
+    "dryRun": {
+      "type": "boolean",
+      "default": false,
+      "description": "Print the report without writing anything"
+    }
+  }
+}

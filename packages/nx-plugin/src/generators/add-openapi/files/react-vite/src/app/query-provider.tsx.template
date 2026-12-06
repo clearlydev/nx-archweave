@@ -1,0 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+
+const makeQueryClient = () =>
+  new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+
+/** Wrap the app in this once (main.tsx) so the generated hooks have a QueryClient. */
+export function QueryProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(makeQueryClient);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}

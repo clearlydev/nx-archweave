@@ -1,4 +1,4 @@
-import { allowPackageBuilds, isPlainPackageName, missingFromLockfile, pnpmMajorFromModulesManifest } from './allow-builds.ts';
+import { allowPackageBuilds, denyUndecidedBuilds, isPlainPackageName, missingFromLockfile, pnpmMajorFromModulesManifest } from './allow-builds.ts';
 
 const CLI_WORKSPACE = [
   'packages:',
@@ -344,5 +344,59 @@ describe('missingFromLockfile', () => {
 
   it('does not take a name for a longer one that starts with it', () => {
     expect(missingFromLockfile(LOCK, ['shar'])).toEqual(['shar']);
+  });
+});
+
+describe('denyUndecidedBuilds', () => {
+  it('records false for a pending placeholder in place (keeping a comment) and appends a missing name', () => {
+    const text = ['allowBuilds:', "  esbuild: 'set this to true or false' # pnpm", '  nx: true', ''].join('\n');
+    expect(denyUndecidedBuilds(text, ['esbuild', '@scarf/scarf'])).toEqual({
+      status: 'updated',
+      target: 'allowBuilds',
+      changes: [
+        { name: 'esbuild', previous: 'pending' },
+        { name: '@scarf/scarf', previous: 'absent' },
+      ],
+      text: ['allowBuilds:', '  esbuild: false # pnpm', '  nx: true', "  '@scarf/scarf': false", ''].join('\n'),
+    });
+  });
+
+  it('leaves a decided name alone: true, false, any other value, or a version-specific entry', () => {
+    const text = ['allowBuilds:', '  esbuild: true', "  sharp: 'yes'", '  nx: false', "  '@scarf/scarf@1.4.0': true", ''].join('\n');
+    expect(denyUndecidedBuilds(text, ['esbuild', 'sharp', 'nx', '@scarf/scarf'])).toEqual({
+      status: 'unchanged',
+      target: 'allowBuilds',
+      changes: [
+        { name: 'esbuild', previous: 'allowed' },
+        { name: 'sharp', previous: 'other' },
+        { name: 'nx', previous: 'denied' },
+        { name: '@scarf/scarf', previous: 'other' },
+      ],
+    });
+  });
+
+  it('adds an allowBuilds block when neither key is there', () => {
+    expect(denyUndecidedBuilds("packages:\n  - 'apps/*'\n", ['esbuild'])).toMatchObject({
+      status: 'updated',
+      text: "packages:\n  - 'apps/*'\nallowBuilds:\n  esbuild: false\n",
+    });
+  });
+
+  it('under pnpm 10 a name the onlyBuiltDependencies list leaves out is already not built; pnpm 11 gets an allowBuilds block', () => {
+    const text = 'onlyBuiltDependencies:\n  - nx\n';
+    expect(denyUndecidedBuilds(text, ['esbuild'], { pnpmMajor: 10 })).toEqual({
+      status: 'unchanged',
+      target: 'onlyBuiltDependencies',
+      changes: [{ name: 'esbuild', previous: 'absent' }],
+    });
+    expect(denyUndecidedBuilds(text, ['esbuild'], { pnpmMajor: 11 })).toMatchObject({
+      status: 'updated',
+      target: 'allowBuilds',
+      text: 'onlyBuiltDependencies:\n  - nx\nallowBuilds:\n  esbuild: false\n',
+    });
+  });
+
+  it('never writes a shape it does not recognise', () => {
+    expect(denyUndecidedBuilds('---\nallowBuilds:\n  nx: true\n', ['esbuild']).status).toBe('unrecognized');
   });
 });

@@ -289,6 +289,17 @@ pnpm nx g @nx/<backend>:application apps/api --frontendProject=<detected app> --
 
 Both frontends put the app in `apps/web` and have no api. That's why both official steps run, whichever backend you pick. If an `apps/api` is somehow there already, the CLI stops and points you at `add-backend`.
 
+### A typed API client
+
+With a backend, `add-openapi` turns the API's OpenAPI document into types in shared-types and a React Query client in the web app:
+
+```sh
+pnpm nx g @clearlydev/nx-archweave:add-openapi            # the Nest app's document
+pnpm nx g @clearlydev/nx-archweave:add-openapi --input=url # any backend: fetch-openapi reads OPENAPI_URL
+```
+
+Then run the install its report prints, wrap the app in the provider it names, and run `pnpm nx run <shared-types>:generate-api`. From then on the app's build regenerates the client when the document changes. The details are in [add-openapi](generators.md#add-openapi).
+
 ### Adding e2e tests
 
 The CLI creates no e2e project on any path, because Nx's Playwright setup downloads browsers to your machine, outside the workspace. When you want browser tests, add them with Nx's own generator, as [Nx's Playwright guide](https://nx.dev/docs/technologies/test-tools/playwright/introduction) shows:

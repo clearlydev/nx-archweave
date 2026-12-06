@@ -106,6 +106,16 @@
         "dependsOn": [
           "^generate-pins"
         ]
+      },
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/docs/*.md",
+          "{workspaceRoot}/docs/ko-KR/*.md",
+          "{workspaceRoot}/README.md",
+          "{workspaceRoot}/README.ko-KR.md",
+          "{workspaceRoot}/AGENTS.md"
+        ]
       }
     }
   },

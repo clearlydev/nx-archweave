@@ -84,6 +84,12 @@ export interface ToolkitStorybookConfig extends ToolkitProjectListConfig {
   tailwind?: string[];
 }
 
+/** add-openapi's record: where the workspace's one OpenAPI document comes from (never the URL or
+ * the file's path) and the apps that got a client. */
+export interface ToolkitOpenApiConfig extends ToolkitProjectListConfig {
+  input: 'nest' | 'url' | 'file';
+}
+
 /** The default for `conflictPolicy.default`. */
 export const DEFAULT_CONFLICT_POLICY: ConflictResolution = 'merge-proposal';
 
@@ -105,4 +111,6 @@ export interface ToolkitConfigBase {
   tailwind?: ToolkitProjectListConfig;
   /** Written by add-storybook; absent until it runs. */
   storybook?: ToolkitStorybookConfig;
+  /** Written by add-openapi; absent until it runs. */
+  openapi?: ToolkitOpenApiConfig;
 }

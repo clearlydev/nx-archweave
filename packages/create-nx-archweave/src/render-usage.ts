@@ -14,6 +14,7 @@ const AVAILABLE_GENERATORS = [
   'add-github-templates',
   'add-tailwind',
   'add-storybook',
+  'add-openapi',
   'add-fsd-lite',
   'page',
   'widget',

@@ -1,0 +1,64 @@
+// Fetches the OpenAPI document from OPENAPI_URL (with the Authorization header in
+// OPENAPI_AUTHORIZATION when the document needs one), drops `servers`, and writes the snapshot that
+// generate-api reads. It never prints the address or the header: a failure names only what went
+// wrong. Nx never caches the target that runs it.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const SNAPSHOT = '<%- snapshot %>';
+const NO_CODE = 'no error code; check the host and port in OPENAPI_URL';
+
+const fail = (message) => {
+  console.error(`fetch-openapi: ${message}`);
+  process.exit(1);
+};
+const isObject = (value) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isOpenApi3 = (value) =>
+  isObject(value) &&
+  typeof value.openapi === 'string' &&
+  /^3\.[01](?:\.|$)/.test(value.openapi);
+
+const out = process.argv[2] ?? SNAPSHOT;
+const url = process.env.OPENAPI_URL;
+const authorization = process.env.OPENAPI_AUTHORIZATION;
+if (!url) {
+  fail('set OPENAPI_URL (and OPENAPI_AUTHORIZATION if the document needs it).');
+}
+const headers = authorization ? { authorization } : {};
+
+let response;
+try {
+  // a redirect comes back as its own status, so the header never goes to another address
+  response = await fetch(url, { headers, redirect: 'manual' });
+} catch (error) {
+  // only the code: the error's message names the host and port
+  const code = error?.cause?.code ?? error?.code;
+  fail(`could not reach OPENAPI_URL (${code ?? NO_CODE}).`);
+}
+if (!response.ok) fail(`OPENAPI_URL answered ${response.status}.`);
+
+let document;
+try {
+  document = JSON.parse(await response.text());
+} catch {
+  document = undefined;
+}
+if (!isOpenApi3(document)) {
+  fail('OPENAPI_URL did not answer with an OpenAPI 3.0 or 3.1 JSON document.');
+}
+
+// `servers` would tie the generated client to one address; each app picks its own at run time.
+const paths = isObject(document.paths) ? document.paths : {};
+delete document.servers;
+for (const item of Object.values(paths)) {
+  if (!isObject(item)) continue;
+  delete item.servers;
+  for (const operation of Object.values(item)) {
+    if (isObject(operation)) delete operation.servers;
+  }
+}
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(document, null, 2) + '\n');
+const count = Object.keys(paths).length;
+console.log(`fetch-openapi: wrote ${out} (${count} paths).`);

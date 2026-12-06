@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { OPENAPI_DEPENDENCIES, openApiCiLines } from '@nx-archweave/template-engine';
+import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
+
+const ROOT = join(__dirname, '../../../../..');
+const read = (path: string) => readFileSync(join(ROOT, path), 'utf-8');
+const en = read('docs/generators.md');
+const ko = read('docs/ko-KR/generators.md');
+
+describe('the add-openapi docs follow the code', () => {
+  it("list every message fetch-openapi prints, word for word", () => {
+    const [script] = renderTemplateFiles(`${generatorFilesDir('add-openapi', import.meta.url)}/fetch`, '.', { snapshot: 'libs/shared-types/openapi/api.json' });
+    const messages = [...script.content.matchAll(/fail\(\s*['`]([^'`]+)['`]/g)].map((match) => match[1].replace(/\$\{code \?\? NO_CODE\}/, '<code>').replace(/\$\{response\.status\}/, '<status>'));
+    expect(messages.length).toBeGreaterThanOrEqual(4);
+    for (const message of messages) expect(en).toContain(`fetch-openapi: ${message}`);
+    expect(en).toContain('fetch-openapi: could not reach OPENAPI_URL (no error code; check the host and port in OPENAPI_URL).');
+  });
+
+  it('name the versions add-openapi was checked on and the ranges it adds', () => {
+    for (const text of [en, ko]) {
+      for (const version of ['Nest 12.6.3', 'Next.js 16.4.6', 'orval 8.51.0']) expect(text).toContain(version);
+      for (const dependency of OPENAPI_DEPENDENCIES) expect(text).toContain(`\`${dependency.name}@${dependency.range}\``);
+    }
+  });
+
+  it('give the CI check lines', () => {
+    for (const line of openApiCiLines('<shared-types>')) {
+      expect(en).toContain(line);
+      expect(ko).toContain(line);
+    }
+  });
+
+  it('say what the Next.js proxy does and does not do', () => {
+    expect(en).toContain("We haven't measured how much latency or server load that adds.");
+    expect(en).toContain("The proxy doesn't send `x-forwarded-for`, because a Route Handler can't tell a real client address from one the client made up.");
+    expect(en).toContain('Path segments holding an encoded `/` or `\\` are refused');
+    expect(en).toContain("The proxy sits in `shared/proxy`, apart from `shared/api`: don't import it from client code.");
+    expect(ko).toContain('이로 인해 늘어나는 지연이나 서버 부하는 재지 않았어요.');
+    expect(ko).toContain('프록시는 `x-forwarded-for`를 보내지 않아요.');
+    expect(ko).toContain('인코딩된 `/`나 `\\`가 든 경로 조각은 거절해요');
+    expect(ko).toContain('프록시는 `shared/api`와 따로 `shared/proxy`에 둬요. 클라이언트 코드에서 import하지 마세요.');
+  });
+
+  it('state as many generators as generators.json registers', () => {
+    const count = Object.keys(JSON.parse(read('packages/nx-plugin/generators.json')).generators).length;
+    const files = ['README.md', 'README.ko-KR.md', 'AGENTS.md', 'docs/architecture.md', 'docs/ko-KR/architecture.md', 'docs/generators.md', 'docs/ko-KR/generators.md', 'docs/behavioral-contracts.md', 'docs/ko-KR/behavioral-contracts.md'];
+    for (const file of files) {
+      const stated = [...read(file).matchAll(/\b(?:[Aa]ll|[Tt]he|with) (\d+) generators\b|\b(\d+) generators and\b|제너레이터 (\d+)종/g)].map((match) => Number(match[1] ?? match[2] ?? match[3]));
+      expect([file, stated.length > 0, stated.every((n) => n === count)]).toEqual([file, true, true]);
+    }
+  });
+
+  it("say what the fetcher reads, what the proxy rewrites, and what isn't supported", () => {
+    expect(en).toContain('An empty body is `undefined`; a body is parsed as JSON only when its Content-Type is `application/json` or `+json`');
+    expect(en).toContain("A path in `API_URL` is ignored: only its origin is used.");
+    expect(en).toContain("An absolute `Location` on `API_URL`'s origin is rewritten to the same path on the app only when the proxy would forward that path");
+    expect(en).toContain('`x-client-ip`, `x-original-url` and `x-rewrite-url`');
+    expect(en).toContain('A status outside 200–599 from the API becomes a 502');
+    expect(en).toContain("Next.js's `basePath` isn't supported.");
+    expect(en).toContain('`openapi.ts` imports `AppModule` the way `main.ts` does');
+    expect(en).toContain('already holds files');
+    expect(ko).toContain('빈 본문은 `undefined`이고, Content-Type이 `application/json`이나 `+json`일 때만 JSON으로 읽어요');
+    expect(ko).toContain('`API_URL`의 경로는 무시하고 출처만 써요.');
+    expect(ko).toContain('`API_URL`과 같은 출처의 절대 `Location`은 프록시가 넘기는 경로일 때만 앱의 같은 경로로 바꿔 써요');
+    expect(ko).toContain('`x-client-ip`·`x-original-url`·`x-rewrite-url`');
+    expect(ko).toContain('API가 200~599 밖의 상태 코드로 답하면 502로 답해요');
+    expect(ko).toContain('Next.js의 `basePath`는 지원하지 않아요.');
+    expect(ko).toContain('`openapi.ts`는 `main.ts`와 같은 곳에서 `AppModule`을 import해요');
+    expect(ko).toContain('이미 파일이 있으면');
+  });
+
+  it('put the query provider where steiger accepts it: src/app/query-provider.tsx for both frontends', () => {
+    const readme = read('packages/nx-plugin/README.md');
+    for (const text of [en, ko]) {
+      expect(text).toContain('`src/app/query-provider.tsx`');
+      expect(text).toContain('`app/query-provider.tsx`');
+      expect(text).not.toMatch(/providers\/query-provider|app\/providers\.tsx/);
+    }
+    expect(readme).not.toMatch(/and the providers\b/);
+    expect(readme).toContain('and the query provider in `app/query-provider.tsx`');
+  });
+
+  it('are listed in the plugin README', () => {
+    expect(read('packages/nx-plugin/README.md')).toContain('| `add-openapi` |');
+  });
+});

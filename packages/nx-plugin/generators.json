@@ -46,6 +46,11 @@
       "schema": "./src/generators/add-storybook/schema.json",
       "description": "Finish an app's or a library's Nx Storybook setup for FSD: stories under src/, ESLint, Tailwind in the preview, an optional shared/ui example"
     },
+    "add-openapi": {
+      "factory": "./dist/generators/add-openapi/generator",
+      "schema": "./src/generators/add-openapi/schema.json",
+      "description": "Generate shared-types types and a React Query client for a React (Vite) or Next.js app from an OpenAPI document (the Nest app, a URL or a file), chained into Nx builds"
+    },
     "add-fsd-lite": {
       "factory": "./dist/generators/add-fsd-lite/generator",
       "schema": "./src/generators/add-fsd-lite/schema.json",

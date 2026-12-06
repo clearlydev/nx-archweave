@@ -289,6 +289,17 @@ pnpm nx g @nx/<backend>:application apps/api --frontendProject=<감지된 앱> -
 
 두 프론트엔드 모두 앱이 `apps/web`에 있고 api가 없어요. 그래서 어느 백엔드를 고르든 공식 단계 2개가 그대로 실행돼요. 혹시 `apps/api`가 이미 있으면 CLI가 멈추고 `add-backend`를 안내해요.
 
+### 타입이 있는 API 클라이언트
+
+백엔드가 있으면 `add-openapi`가 API의 OpenAPI 문서로 shared-types의 타입과 web 앱의 React Query 클라이언트를 만들어요:
+
+```sh
+pnpm nx g @clearlydev/nx-archweave:add-openapi            # Nest 앱의 문서
+pnpm nx g @clearlydev/nx-archweave:add-openapi --input=url # 어떤 백엔드든: fetch-openapi가 OPENAPI_URL을 읽어요
+```
+
+그다음 리포트가 출력하는 설치 명령을 실행하고, 리포트가 알려 주는 provider로 앱을 감싼 뒤 `pnpm nx run <shared-types>:generate-api`를 돌려요. 그 뒤로는 문서가 바뀌면 앱 빌드가 클라이언트를 다시 만들어요. 자세한 내용은 [add-openapi](generators.md#add-openapi)에 있어요.
+
 ### e2e 테스트 나중에 추가하기
 
 CLI는 어느 경로에서도 e2e 프로젝트를 만들지 않아요. Nx의 Playwright 설정이 워크스페이스 밖, 사용자 컴퓨터에 브라우저를 내려받기 때문이에요. 브라우저 테스트가 필요해지면 [Nx Playwright 가이드](https://nx.dev/docs/technologies/test-tools/playwright/introduction)대로 Nx 제너레이터로 추가하세요.

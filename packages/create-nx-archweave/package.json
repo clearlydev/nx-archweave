@@ -67,6 +67,17 @@
       "type:cli"
     ],
     "targets": {
+      "test": {
+        "inputs": [
+          "...",
+          "{workspaceRoot}/packages/nx-plugin/generators.json",
+          "{workspaceRoot}/README.md",
+          "{workspaceRoot}/README.ko-KR.md",
+          "{workspaceRoot}/packages/*/README.md",
+          "{workspaceRoot}/docs/*.md",
+          "{workspaceRoot}/docs/ko-KR/*.md"
+        ]
+      },
       "bundle": {
         "executor": "nx:run-commands",
         "dependsOn": [

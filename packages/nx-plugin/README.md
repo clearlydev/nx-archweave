@@ -77,6 +77,7 @@ pnpm nx g @clearlydev/nx-archweave:init --preset=quick-start --frontend=next --a
 | `add-backend` | Wires a backend app in |
 | `add-tailwind` | Tailwind CSS v4 for a React (Vite) or Next.js app |
 | `add-storybook` | Finishes an app's or a library's Nx Storybook setup for FSD |
+| `add-openapi` | Types and a React Query client from an OpenAPI document (the Nest app, a URL or a file) |
 | `page` / `widget` / `feature` / `entity` / `shared` | Scaffold an FSD slice or segment |
 | `add-integration` | Previews a catalog plugin's install flow |
 | `install-integration` | Installs a catalog plugin (with `--apply`) |
@@ -183,6 +184,19 @@ Without Nx's setup it writes nothing and lists the commands, including the pnpm 
 A React (Vite) library is taken when named with `--project` (its `.storybook/main` on `@storybook/react-vite`, or naming no framework; `@storybook/nextjs` is refused with the steps that switch it, any other framework is refused). `--tailwind` loads Tailwind in the library's Storybook (the Vite plugin in `viteFinal`, in the Vite config `viteConfigPath` names, or else in the library's one `vite.config`, a `.storybook/tailwind.css`, the preview import) and records it under `storybook.tailwind`; a rerun keeps those lines, so taking Tailwind out is by hand. `--example` is for apps.
 
 Options: `--project`, `--example`, `--tailwind`, `--applyEslint`, `--dryRun`
+
+### `add-openapi`
+
+Generates types into the shared-types lib and a React Query client into one React (Vite) or Next.js app from an OpenAPI 3.0/3.1 JSON document, with orval, and chains them into Nx (`api:build → api:openapi → shared-types:generate-api → the app's build`):
+
+- `--input=nest` (default): the Nest app writes the document without starting a server; `url`: a `fetch-openapi` target reads `OPENAPI_URL` (nothing records it); `file`: `--file=<path>` is copied once
+- React (Vite): the fetcher, the query provider and, with `nest`, the `/api` dev proxy; Next.js: the fetcher, a Route Handler proxy in `shared/proxy` that reads `API_URL` per request, and the query provider in `app/query-provider.tsx`
+- the api keeps using its own DTOs (a lint rule for `<pkg>/generated`); the frontends import generated types from `<pkg>/generated`
+- `orval`, `@tanstack/react-query` and, for `nest`, `@nestjs/swagger` in package.json, with the install command to run; pnpm records `esbuild` and `@scarf/scarf` as not allowed builds
+
+Checked on Nest 12.6.3, Next.js 16.4.6 and orval 8.51.0. See [the generators guide](https://github.com/clearlydev/nx-archweave/blob/main/docs/generators.md#add-openapi) for the CI check, the proxy's rules and the refusals.
+
+Options: `--project`, `--input`, `--file`, `--dryRun`
 
 ### `page` / `widget` / `feature` / `entity` / `shared`
 
