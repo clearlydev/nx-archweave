@@ -1,3 +1,9 @@
+## 0.9.2 (2026-12-07)
+
+### 🩹 Fixes
+
+- write the deny rules and the api lint rule into double-quoted ESLint configs ([#82](https://github.com/clearlydev/nx-archweave/pull/82))
+
 ## 0.9.1 (2026-12-07)
 
 ### 🩹 Fixes
