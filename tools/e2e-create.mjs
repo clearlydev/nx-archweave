@@ -63,6 +63,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkAgentRulesFile } from './e2e-agent-rules.mjs';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { steigerReport } from './e2e-steiger.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
@@ -306,14 +307,13 @@ if (!withBackend) {
 }
 if (withBackend) stepLog.record('registration');
 
-// 4'. agent rules: without --ai-hosts the default host is
-// Claude Code, so CLAUDE.md carries our marked block — next to Nx's own block, which
-// must survive (create-nx-workspace's --aiAgents=claude writes it).
+// 4'. agent rules: without --ai-hosts the default host is Claude Code, so CLAUDE.md carries our
+// marked block, once, whole and in order. Nx's own block may be next to it or not, depending on the
+// Nx release that set up the AI files; either passes, and the log says which.
 const claudeMd = readFileSync(join(demoDir, 'CLAUDE.md'), 'utf-8');
-// The start marker carries a hash of the block (`start hash=<12 hex> -->`), so only its prefix is fixed.
-for (const marker of ['<!-- nx-archweave:agent-rules start hash=', '<!-- nx-archweave:agent-rules end -->', '<!-- nx configuration start-->']) {
-  if (!claudeMd.includes(marker)) fail('agent rules', `CLAUDE.md lacks "${marker}"`, claudeMd);
-}
+const agentRules = checkAgentRulesFile(claudeMd);
+if (agentRules.problems.length > 0) fail('agent rules', `CLAUDE.md: ${agentRules.problems.join('; ')}`, claudeMd);
+console.log(`agent rules: CLAUDE.md has our block; Nx's block: ${agentRules.nxBlock ? 'present' : 'absent'}`);
 if (readdirSync(demoDir).some((file) => file.endsWith('.generated.md'))) fail('agent rules', 'a .generated.md file was written');
 stepLog.record('agent rules');
 
