@@ -17,7 +17,7 @@
   "scripts": {
     "release": "nx release --skip-publish",
     "sync-pins": "node tools/sync-pins.mjs",
-    "test": "node --test tools/generate-action-pins.test.mjs tools/sync-pins.test.mjs tools/e2e-failure-kind.test.mjs tools/e2e-steiger.test.mjs"
+    "test": "node --test tools/*.test.mjs"
   },
   "private": true,
   "devDependencies": {
