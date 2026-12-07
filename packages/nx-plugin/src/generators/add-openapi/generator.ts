@@ -184,7 +184,7 @@ function wireNestApp(context: Context, api: { project: string; root: string }): 
   const appModule = nestAppModuleImport(mainText);
   const openapiPath = posix.join(api.root, 'src/openapi.ts');
   const rule = apiLintRule(context.sharedTypesPackage);
-  const lintStep = (): OpenApiStep => editFile(tree, posix.join(api.root, 'eslint.config.mjs'), (text) => addApiLintRule(text, rule), rule.lines, write);
+  const lintStep = (): OpenApiStep => editFile(tree, posix.join(api.root, 'eslint.config.mjs'), (text) => addApiLintRule(text, (quote) => apiLintRule(context.sharedTypesPackage, quote)), rule.lines, write);
   const webpackLines = [
     ...OPENAPI_WEBPACK_LINES.entry.split('\n'),
     `${OPENAPI_WEBPACK_LINES.tsConfig}  // instead of './tsconfig.app.json'`,
