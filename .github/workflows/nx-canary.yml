@@ -11,13 +11,13 @@ on:
   schedule:
     - cron: '0 21 * * *'
   workflow_dispatch:
-  # A change to the canary itself runs it once on its pull request; the report is a dry run there.
+  # A change to the canary or to a script it runs runs it once on its pull request; the report is
+  # a dry run there.
   pull_request:
     paths:
       - '.github/workflows/nx-canary.yml'
-      - 'tools/nx-canary.mjs'
-      - 'tools/nx-canary-issue.mjs'
-      - 'tools/nx-version.mjs'
+      - 'tools/nx-*.mjs'
+      - 'tools/e2e-*.mjs'
 
 concurrency:
   group: nx-canary-${{ github.ref }}

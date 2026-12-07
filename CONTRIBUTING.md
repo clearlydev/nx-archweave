@@ -165,7 +165,7 @@ A separate workflow, `.github/workflows/nx-canary.yml`, watches Nx releases ever
 - The report files issues under the `nx-canary` label, which a maintainer creates once; without it the report fails and says so. A marker in each issue's body keys it to a version (`tools/nx-canary-issue.mjs`):
   - A version where a leg fails gets one issue with the `FAILED at:` lines. The same failure again changes nothing, a different one adds a comment, a failure after the issue was closed reopens it, and the issue closes when the version passes again or is no longer `latest` or `next`.
   - When `latest` is newer than the CLI's pin and passes both legs, an "is available" issue opens, once per version, never again for that version. It closes when the pin reaches that version or a newer passing `latest` replaces it. Raising the pin is a `fix:` pull request with a `legs=all` run, as above.
-- A change to the canary's files runs it on its pull request, with the report as a dry run.
+- A change to the canary or to a script it runs (`tools/nx-*.mjs`, `tools/e2e-*.mjs`) runs it on its pull request, with the report as a dry run.
 
 Dependabot's pull requests for the review workflow's actions change only `.github/workflows/pinned-actions.yml`, the file the pins come from, so they pass without other changes. On those pull requests the `pins` job runs `node tools/sync-pins.mjs`: it checks with the GitHub API that each pin's version tag points at its SHA (following an annotated tag to its commit) and fails otherwise. Run it locally the same way; it needs the GitHub CLI, signed in.
 
