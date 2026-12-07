@@ -111,7 +111,7 @@ The CLI also asks which **AI coding tools** you use: Claude Code, Codex, Cursor,
 | Setting | Decided by the picked tools |
 | --- | --- |
 | Agent-rules files | `CLAUDE.md` for Claude Code, `AGENTS.md` for the others |
-| Nx's own AI setup | `create-nx-workspace --aiAgents` |
+| Nx's own AI setup | `create-nx-workspace --aiAgents`: up to Nx 24.1 it also adds a block of Nx guidelines to the same files; from Nx 24.2 it sets up Nx's agent plugins instead, and Nx's migration removes that block |
 | Default review provider | The first tool you picked |
 
 With no tool picked, the CLI passes `--aiAgents=none`. Otherwise Nx would add files for whichever agent it detects in the environment.
@@ -119,8 +119,8 @@ With no tool picked, the CLI passes `--aiAgents=none`. Otherwise Nx would add fi
 ### Agent rules
 
 - nx-archweave puts its rules into `CLAUDE.md` and/or `AGENTS.md` as one marked block (`<!-- nx-archweave:agent-rules start hash=… -->` … `end -->`).
-- The start marker records a hash of the block. If you edit the block (for example, fill in a TODO), a rerun keeps your version and shows what it would have written. Pass `--overwriteBlock` to replace it.
-- nx-archweave never touches Nx's block or anything you write around the nx-archweave block.
+- The start marker records a hash of the block. If you edit the block (for example, fill in a TODO), a rerun keeps your version and shows what it would have written. Pass `--overwriteBlock` to replace it. Reformatting isn't an edit: the hash covers the block's words and their order, so Prettier or `nx format` adding blank lines or indenting a line leaves the block ours, and a rerun updates it.
+- nx-archweave writes only between its own markers: Nx's block, where Nx still writes one, and anything you write around the nx-archweave block stay as they are.
 - Write your team's own rules outside the block, above or below its markers. A later run (after an upgrade, say) updates the block and leaves that text alone. An edit inside the block stops those updates: the block stays as you left it until `--overwriteBlock` replaces it, your edit included.
 - If a file still has the block but none of your picked hosts reads that file, the block stays until you remove it.
 
@@ -159,7 +159,7 @@ The CLI prints its steps up front, then runs them with the package manager you c
 With npm, the steps are:
 
 ```bash
-npx -y create-nx-workspace@24.1.0 my-app \
+npx -y create-nx-workspace@24.1.1 my-app \
   --preset=empty --pm=npm --nxCloud=skip --skipGitHubPush --interactive=false
 npm exec nx -- add @nx/react
 npm exec nx -- g @nx/react:app apps/web --bundler=vite --linter=eslint \
@@ -173,7 +173,7 @@ npm exec nx -- g @clearlydev/nx-archweave:init \
 With pnpm, steps 3 and 5 take the same flags as the npm commands above:
 
 ```bash
-pnpm dlx create-nx-workspace@24.1.0 my-app \
+pnpm dlx create-nx-workspace@24.1.1 my-app \
   --preset=empty --pm=pnpm --nxCloud=skip --skipGitHubPush --interactive=false
 pnpm nx add @nx/react
 pnpm nx g @nx/react:app apps/web …
