@@ -8,11 +8,20 @@ import {
 
 const NX_BLOCK = '<!-- nx configuration start-->\n# Nx guidelines\n<!-- nx configuration end-->\n';
 const block = (body: string, eol = '\n'): string => renderAgentRulesBlock(body, eol);
-const hashOf = (body: string): string => createHash('sha256').update(body).digest('hex').slice(0, 12);
+const sha = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
+/** The block as 0.2–0.9.0 wrote it: its hash over the body with only line endings and trailing spaces normalised. */
+const oldBlock = (body: string): string => `<!-- nx-archweave:agent-rules start hash=${sha(body)} -->\n${body}${END}`;
+/** What Prettier does to our 0.9.0 blocks: a blank line after the start marker and before a list,
+ * and a paragraph after a list pulled into the last item, indented. */
+const prettierLike = (text: string): string =>
+  text.replace(/(start hash=[0-9a-f]{12} -->\n)/, '$1\n').replace(/:\n- /g, ':\n\n- ').replace(/\n(Read the index)/g, '\n  $1');
+
+const BODY = '## Rules\nThe rules are:\n- one\n- two\nRead the index first.\n';
 
 describe('renderAgentRulesBlock', () => {
-  it('records a hash of the body in the start marker', () => {
-    expect(block('## Rules\n')).toBe(`<!-- nx-archweave:agent-rules start hash=${hashOf('## Rules\n')} -->\n## Rules\n${END}`);
+  it('records a hash of the body with every whitespace run collapsed to one space, and leaves a blank line after the marker', () => {
+    expect(block('## Rules\n')).toBe(`<!-- nx-archweave:agent-rules start hash=${sha('## Rules')} -->\n\n## Rules\n${END}`);
+    expect(block(BODY)).toBe(`<!-- nx-archweave:agent-rules start hash=${sha('## Rules The rules are: - one - two Read the index first.')} -->\n\n${BODY}${END}`);
   });
 
   it('hashes the same body to the same value whatever the line ending or trailing spaces', () => {
@@ -95,6 +104,42 @@ describe('applyAgentRulesBlock', () => {
     if (appended.kind !== 'append') throw new Error('expected append');
     expect(appended.text.replace(/\r\n/g, '')).not.toContain('\n');
     expect(applyAgentRulesBlock(appended.text, '## Rules\nbody\n')).toEqual({ kind: 'unchanged' });
+  });
+
+  describe('formatting is not an edit; words and order are', () => {
+    const v2 = BODY.replace('- two', '- two\n- three');
+
+    it('a block with the new hash, reformatted (blank lines, indentation, line breaks), is still ours: replaced', () => {
+      const formatted = prettierLike(`${NX_BLOCK}\n${block(BODY)}\n`);
+      expect(formatted).not.toBe(`${NX_BLOCK}\n${block(BODY)}\n`);
+      expect(applyAgentRulesBlock(formatted, v2)).toEqual({ kind: 'replace', text: `${NX_BLOCK}\n${block(v2)}\n` });
+      expect(applyAgentRulesBlock(formatted.replace('The rules are:\n', 'The rules\nare:\n'), v2)).toMatchObject({ kind: 'replace' });
+    });
+
+    it.each([
+      ['a sentence added', (t: string) => t.replace('Read the index first.', 'Read the index first. Run the tests.')],
+      ['a sentence removed', (t: string) => t.replace('Read the index first.\n', '')],
+      ['a word changed', (t: string) => t.replace('- two', '- deux')],
+      ['a list item removed', (t: string) => t.replace('- one\n', '')],
+      ['two lines swapped', (t: string) => t.replace('- one\n- two', '- two\n- one')],
+    ])("a block with the new hash and %s is the user's", (_label, edit) => {
+      expect(applyAgentRulesBlock(edit(`${block(BODY)}\n`), v2)).toMatchObject({ kind: 'user-modified' });
+    });
+
+    it('a block with the old hash, untouched, is ours: rewritten with the new hash', () => {
+      expect(oldBlock(BODY)).not.toBe(block(BODY));
+      expect(applyAgentRulesBlock(`${oldBlock(BODY)}\n`, v2)).toEqual({ kind: 'replace', text: `${block(v2)}\n` });
+      expect(applyAgentRulesBlock(`${oldBlock(BODY)}\n`, BODY)).toEqual({ kind: 'replace', text: `${block(BODY)}\n` });
+    });
+
+    it('a block with the old hash, reformatted, with the content this release writes, is ours: rewritten', () => {
+      expect(applyAgentRulesBlock(prettierLike(`${oldBlock(BODY)}\n`), BODY)).toEqual({ kind: 'replace', text: `${block(BODY)}\n` });
+    });
+
+    it("a block with the old hash, reformatted with older content, or edited, is the user's", () => {
+      expect(applyAgentRulesBlock(prettierLike(`${oldBlock(BODY)}\n`), v2)).toMatchObject({ kind: 'user-modified' });
+      expect(applyAgentRulesBlock(`${oldBlock(BODY)}\n`.replace('- two', '- deux'), BODY)).toMatchObject({ kind: 'user-modified' });
+    });
   });
 
   it('a marker quoted inside a code fence still counts — reported, never guessed', () => {
