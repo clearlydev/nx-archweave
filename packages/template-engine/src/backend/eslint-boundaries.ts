@@ -67,13 +67,14 @@ export const SCOPE_CONSTRAINTS: readonly ScopeConstraint[] = scopeConstraints();
  * (add-backend) and the checker (doctor) so both always inspect the same file. */
 export const ESLINT_CONFIG_CANDIDATES = ['eslint.config.mjs', 'eslint.config.js', 'eslint.config.cjs'] as const;
 
-/** Our constraints are in place when the frontend role's deny rule is. */
-const appliedMarker = (tags: BoundaryTags): string => `sourceTag: '${tags.frontend}'`;
+/** Our constraints are in place when the frontend role's deny rule is, in either quote. */
+const appliedMarker = (tags: BoundaryTags): RegExp => new RegExp(`sourceTag:\\s*(['"])${tags.frontend.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`);
 
-/** The exact depConstraints block a fresh Nx workspace ships: a single
- * allow-all entry. Whitespace is tolerated, nothing else is. */
+/** The exact depConstraints block a fresh Nx workspace ships: a single allow-all entry, in single
+ * or double quotes (Nx writes double ones where nothing reformats them: no Prettier, or Prettier's
+ * default). Whitespace is tolerated, nothing else is. Group 1 is sourceTag's quote. */
 const ALLOW_ALL_BLOCK =
-  /depConstraints:\s*\[\s*\{\s*sourceTag:\s*'\*',\s*onlyDependOnLibsWithTags:\s*\[\s*'\*'\s*\],?\s*\},?\s*\]/g;
+  /depConstraints:\s*\[\s*\{\s*sourceTag:\s*(['"])\*\1,\s*onlyDependOnLibsWithTags:\s*\[\s*(['"])\*\2\s*\],?\s*\},?\s*\]/g;
 
 /**
  * Blanks out `//` line comments and block comments with same-length spaces, so
@@ -128,13 +129,20 @@ export function maskComments(text: string): string {
   return out.join('');
 }
 
-function findAllowAllMatches(masked: string): { index: number; length: number }[] {
-  const matches: { index: number; length: number }[] = [];
+function findAllowAllMatches(masked: string): { index: number; length: number; quote: string }[] {
+  const matches: { index: number; length: number; quote: string }[] = [];
   ALLOW_ALL_BLOCK.lastIndex = 0;
   for (let m = ALLOW_ALL_BLOCK.exec(masked); m !== null; m = ALLOW_ALL_BLOCK.exec(masked)) {
-    matches.push({ index: m.index, length: m[0].length });
+    matches.push({ index: m.index, length: m[0].length, quote: m[1] });
   }
   return matches;
+}
+
+/** The indentation step inside the matched block: how much deeper its `{` line sits than the
+ * `depConstraints` line. A block on one line has none to read; two spaces then. */
+function indentStep(block: string, indent: string): string {
+  const inner = /\n([ \t]*)\{/.exec(block)?.[1];
+  return inner !== undefined && inner.length > indent.length && inner.startsWith(indent) ? inner.slice(indent.length) : '  ';
 }
 
 /** Whether an ESLint config loads @nx/eslint-plugin: it imports or requires the package, or uses
@@ -151,29 +159,33 @@ export type BoundaryClassification = 'enforced' | 'allow-all' | 'unknown';
  * coexists — the baseline is deliberately part of the applied shape. */
 export function classifyBoundaryConstraints(configText: string, tags: BoundaryTags = DEFAULT_BOUNDARY_TAGS): BoundaryClassification {
   const masked = maskComments(configText);
-  if (masked.includes(appliedMarker(tags))) return 'enforced';
+  if (appliedMarker(tags).test(masked)) return 'enforced';
   if (findAllowAllMatches(masked).length > 0) return 'allow-all';
   return 'unknown';
 }
 
-function renderConstraintsBlock(indent: string, eol: string, tags: BoundaryTags): string {
-  const renderList = (list: string[]): string => list.map((t) => `'${t}'`).join(', ');
+/** The block in the replaced one's own style: its quote, its indentation step. */
+function renderConstraintsBlock(indent: string, eol: string, tags: BoundaryTags, quote = "'", step = '  '): string {
+  const q = (value: string): string => `${quote}${value}${quote}`;
+  const renderList = (list: string[]): string => list.map(q).join(', ');
+  const one = `${indent}${step}`;
+  const two = `${one}${step}`;
   const inner = scopeConstraints(tags).map((c) => {
     const field = c.notDependOnLibsWithTags
       ? `notDependOnLibsWithTags: [${renderList(c.notDependOnLibsWithTags)}]`
       : `onlyDependOnLibsWithTags: [${renderList(c.onlyDependOnLibsWithTags ?? [])}]`;
-    return [`${indent}  {`, `${indent}    sourceTag: '${c.sourceTag}',`, `${indent}    ${field},`, `${indent}  },`].join(eol);
+    return [`${one}{`, `${two}sourceTag: ${q(c.sourceTag)},`, `${two}${field},`, `${one}},`].join(eol);
   }).join(eol);
   return [
     `// nx-archweave boundaries — the frontend and the backend may never import each other`,
     `${indent}depConstraints: [`,
     inner,
     [
-      `${indent}  // baseline: everything else stays allowed (constraints apply conjunctively)`,
-      `${indent}  {`,
-      `${indent}    sourceTag: '*',`,
-      `${indent}    onlyDependOnLibsWithTags: ['*'],`,
-      `${indent}  },`,
+      `${one}// baseline: everything else stays allowed (constraints apply conjunctively)`,
+      `${one}{`,
+      `${two}sourceTag: ${q('*')},`,
+      `${two}onlyDependOnLibsWithTags: [${q('*')}],`,
+      `${one}},`,
     ].join(eol),
     `${indent}]`,
   ].join(eol);
@@ -202,7 +214,7 @@ export function applyBoundaryConstraints(configText: string, tags: BoundaryTags 
   const eol = configText.includes('\r\n') ? '\r\n' : '\n';
   const lineStart = configText.lastIndexOf('\n', match.index) + 1;
   const indent = /^[ \t]*/.exec(configText.slice(lineStart, match.index))?.[0] ?? '';
-  const replacement = renderConstraintsBlock(indent, eol, tags);
+  const replacement = renderConstraintsBlock(indent, eol, tags, match.quote, indentStep(configText.slice(match.index, match.index + match.length), indent));
   const text = configText.slice(0, match.index) + replacement + configText.slice(match.index + match.length);
   return { status: 'applied', text };
 }

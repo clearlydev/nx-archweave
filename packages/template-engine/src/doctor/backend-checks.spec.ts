@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BACKEND_CHECK_IDS, buildBackendChecks } from './backend-checks.ts';
@@ -32,6 +32,26 @@ describe('buildBackendChecks', () => {
     expect(byId(checks, 'backend-config-consistency')?.status).toBe('pass');
     expect(byId(checks, 'shared-types-lib')?.status).toBe('pass');
     expect(byId(checks, 'boundary-constraints-applied')?.status).toBe('pass');
+  });
+
+  // a workspace whose configs are double-quoted (no Prettier, or Prettier's default) where the
+  // deny rules were merged by hand, in the file's own quotes, as add-backend's report asks
+  it('boundary-constraints-applied passes on deny rules merged by hand in double quotes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'doctor-double-quotes-'));
+    try {
+      cpSync(join(FIXTURES, 'fullstack-workspace'), dir, { recursive: true });
+      const nx = readFileSync(join(__dirname, '../lib/__fixtures__/nx-24.1.1/no-prettier/root.config.mjs.txt'), 'utf-8');
+      writeFileSync(
+        join(dir, 'eslint.config.mjs'),
+        nx.replace(
+          'depConstraints: [',
+          'depConstraints: [ { sourceTag: "scope:frontend", notDependOnLibsWithTags: ["scope:backend"] }, { sourceTag: "scope:backend", notDependOnLibsWithTags: ["scope:frontend"] }, { sourceTag: "scope:shared", notDependOnLibsWithTags: ["scope:frontend", "scope:backend"] }, ',
+        ),
+      );
+      expect(byId(buildBackendChecks(dir), 'boundary-constraints-applied')?.status).toBe('pass');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('is entirely not-applicable when the config declares no backend', () => {

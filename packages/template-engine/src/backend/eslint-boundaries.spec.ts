@@ -138,3 +138,76 @@ describe('loadsNxEslintPlugin', () => {
     expect(loadsNxEslintPlugin("// we dropped @nx/eslint-plugin and nx.configs\nexport default [];\n")).toBe(false);
   });
 });
+
+// Nx writes its configs with double quotes where nothing reformats them to single ones: no
+// Prettier, or Prettier with its default quotes. The block is recognised in either quote, and
+// the constraints are written in the matched block's own quote and indentation.
+describe('applyBoundaryConstraints — double quotes, in the block\'s own style', () => {
+  const nx = (variant: string) => readFileSync(join(__dirname, '../lib/__fixtures__/nx-24.1.1', variant, 'root.config.mjs.txt'), 'utf-8');
+  const quoteCount = (text: string, quote: string) => text.split(quote).length - 1;
+
+  it("Nx 24.1.1 without Prettier: double quotes and 4-space steps, as the block has them", () => {
+    const input = nx('no-prettier');
+    const result = applyBoundaryConstraints(input);
+    if (result.status !== 'applied') throw new Error(result.status);
+    expect(result.text).toContain(
+      [
+        '                    depConstraints: [',
+        '                        {',
+        '                            sourceTag: "scope:frontend",',
+        '                            notDependOnLibsWithTags: ["scope:backend"],',
+        '                        },',
+      ].join('\n'),
+    );
+    expect(result.text).toContain('                            onlyDependOnLibsWithTags: ["*"],');
+    expect(quoteCount(result.text, "'")).toBe(quoteCount(input, "'"));
+    expect(classifyBoundaryConstraints(result.text)).toBe('enforced');
+    expect(applyBoundaryConstraints(result.text).status).toBe('already-applied');
+  });
+
+  it("Prettier's default (double quotes, 2-space steps)", () => {
+    const result = applyBoundaryConstraints(nx('prettier-default'));
+    if (result.status !== 'applied') throw new Error(result.status);
+    expect(result.text).toContain('            {\n              sourceTag: "scope:frontend",\n              notDependOnLibsWithTags: ["scope:backend"],\n            },');
+  });
+
+  it("mixed quotes inside the block are recognised; the constraints take sourceTag's quote", () => {
+    const config = 'export default [{ rules: { r: ["error", { depConstraints: [{ sourceTag: "*", onlyDependOnLibsWithTags: [\'*\'] }] }] } }];\n';
+    const result = applyBoundaryConstraints(config);
+    if (result.status !== 'applied') throw new Error(result.status);
+    expect(result.text).toContain('sourceTag: "scope:frontend"');
+    expect(result.text).toContain('notDependOnLibsWithTags: ["scope:backend"]');
+  });
+
+  it('keeps CRLF line endings with double quotes', () => {
+    const result = applyBoundaryConstraints(nx('prettier-default').replace(/\n/g, '\r\n'));
+    if (result.status !== 'applied') throw new Error(result.status);
+    expect(result.text.replace(/\r\n/g, '')).not.toContain('\n');
+    expect(result.text).toContain('sourceTag: "scope:frontend",\r\n');
+  });
+
+  it('a double-quoted allow-all block inside a comment is not the block', () => {
+    const real = nx('prettier-default');
+    const commentedOnly = real.replace(/depConstraints: \[[\s\S]*?\],\n(\s*)\}/, (m, indent) => `/* depConstraints: [{ sourceTag: "*", onlyDependOnLibsWithTags: ["*"] }] */\n${indent}}`);
+    expect(commentedOnly).not.toBe(real);
+    expect(applyBoundaryConstraints(commentedOnly).status).toBe('unrecognized');
+    const both = real.replace('depConstraints: [', '// depConstraints: [{ sourceTag: "*", onlyDependOnLibsWithTags: ["*"] }],\n          depConstraints: [');
+    const result = applyBoundaryConstraints(both);
+    expect(result.status).toBe('applied');
+    if (result.status === 'applied') expect(result.text).toContain('// depConstraints: [{ sourceTag: "*", onlyDependOnLibsWithTags: ["*"] }],');
+  });
+
+  it('refuses two double-quoted allow-all blocks', () => {
+    const block = 'depConstraints: [{ sourceTag: "*", onlyDependOnLibsWithTags: ["*"] }]';
+    expect(applyBoundaryConstraints(`export default [{ a: { ${block} } }, { b: { ${block} } }];\n`).status).toBe('unrecognized');
+  });
+
+  it('deny rules merged by hand in double quotes count as enforced (doctor passes, nothing is re-applied)', () => {
+    const merged = nx('no-prettier').replace(
+      'depConstraints: [',
+      'depConstraints: [ { sourceTag: "scope:frontend", notDependOnLibsWithTags: ["scope:backend"] }, { sourceTag: "scope:backend", notDependOnLibsWithTags: ["scope:frontend"] }, { sourceTag: "scope:shared", notDependOnLibsWithTags: ["scope:frontend", "scope:backend"] }, ',
+    );
+    expect(classifyBoundaryConstraints(merged)).toBe('enforced');
+    expect(applyBoundaryConstraints(merged).status).toBe('already-applied');
+  });
+});
