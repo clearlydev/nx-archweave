@@ -5,9 +5,10 @@
 //
 //   node tools/e2e-existing.mjs --frontend=expo [--nx=<version>]
 //
-// --nx picks the create-nx-workspace version, to check the plugin by hand on another Nx major
-// its @nx/devkit supports, for example the next major before CI covers it. Without it, the
-// version the create CLI is validated against (the one CI runs).
+// --nx picks the create-nx-workspace version, an exact one (a prerelease such as 24.2.0-beta.2
+// too): to check the plugin by hand on another Nx major its @nx/devkit supports, and for the
+// nightly Nx canary on the latest and next dist-tags. Without it, the version the create CLI is
+// validated against (the one CI runs).
 //
 // Every failure exits 1. The first line says whose failure it is: "upstream" for
 // create-nx-workspace, "ours" for everything else (pack, plugin install, init, the generated
@@ -34,6 +35,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
+import { isNxVersion } from './nx-version.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extraArgs = process.argv.slice(2).filter((a) => !a.startsWith('--frontend=') && !a.startsWith('--nx='));
@@ -52,8 +54,8 @@ if (frontend !== 'expo') {
 // scripts build on the same Nx.
 const planSource = readFileSync(join(repoRoot, 'packages/create-nx-archweave/src/cli/plan.ts'), 'utf-8');
 const nxArg = process.argv.find((a) => a.startsWith('--nx='))?.slice('--nx='.length);
-if (nxArg !== undefined && !/^\d+\.\d+\.\d+$/.test(nxArg)) {
-  console.error(`e2e-existing: --nx takes an exact version (e.g. 23.3.3), not "${nxArg}"`);
+if (nxArg !== undefined && !isNxVersion(nxArg)) {
+  console.error(`e2e-existing: --nx takes an exact version (e.g. 23.3.3 or 24.2.0-beta.2), not "${nxArg}"`);
   process.exit(2);
 }
 const nxVersion = nxArg ?? /VALIDATED_CREATE_NX_WORKSPACE_VERSION = '([^']+)'/.exec(planSource)?.[1];

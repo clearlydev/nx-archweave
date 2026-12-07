@@ -1,0 +1,140 @@
+name: Nx canary
+
+# Runs two e2e legs on create-nx-workspace@latest and, while it is newer, @next: e2e-existing
+# (create-nx-workspace at that version, the plugin added) and e2e-create (the create CLI with its
+# pinned create-nx-workspace version swapped for that one, on the runner only). It reports to
+# issues under the nx-canary label: a failing version, and an Nx release newer than the CLI's pin
+# that passes both legs. A workflow of its own so a red canary blocks nothing: CI's checks and
+# their names stay as they are.
+on:
+  # Three hours after CI's nightly run (18:00 UTC), so the two never share runners.
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+  # A change to the canary or to a script it runs runs it once on its pull request; the report is
+  # a dry run there.
+  pull_request:
+    paths:
+      - '.github/workflows/nx-canary.yml'
+      - 'tools/nx-*.mjs'
+      - 'tools/e2e-*.mjs'
+
+concurrency:
+  group: nx-canary-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    # The schedule exists for the public repository; a private copy never runs it.
+    if: github.event_name != 'schedule' || github.repository == 'clearlydev/nx-archweave'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Pick the versions under test
+        id: pick
+        run: |
+          latest=$(npm view create-nx-workspace@latest version)
+          next=$(npm view create-nx-workspace@next version)
+          node tools/nx-canary.mjs matrix --latest="$latest" --next="$next" >> "$GITHUB_OUTPUT"
+
+  canary:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # No secrets: the legs need none (--review only generates the review workflow), and nothing
+    # here passes any. The token stays read-only.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    name: canary (${{ matrix.leg }} ${{ matrix.tag }} ${{ matrix.version }})
+    env:
+      TAG: ${{ matrix.tag }}
+      VERSION: ${{ matrix.version }}
+      LEG: ${{ matrix.leg }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          check-latest: true
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The create CLI pins create-nx-workspace in plan.ts; e2e-create packs the CLI from source,
+      # so the version under test goes in on this runner's checkout. The script refuses unless
+      # exactly that one line changes (or none, when the pin is already that version).
+      - name: Pin the create CLI to the version under test
+        if: matrix.leg == 'create'
+        run: node tools/nx-canary.mjs pin "$VERSION"
+
+      - name: Run the e2e leg
+        id: e2e
+        run: |
+          set -o pipefail
+          if [ "$LEG" = existing ]; then
+            node tools/e2e-existing.mjs --frontend=expo --nx="$VERSION" 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          else
+            node tools/e2e-create.mjs --pm=pnpm --frontend=react-vite --review --tailwind --steiger 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          fi
+
+      - name: Record the leg's result
+        if: always()
+        env:
+          OUTCOME: ${{ steps.e2e.outcome }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          node tools/nx-canary.mjs result --tag="$TAG" --version="$VERSION" --leg="$LEG" --outcome="$OUTCOME" --log="$RUNNER_TEMP/e2e.log" --out="$RUNNER_TEMP/result/$TAG-$LEG.json"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nx-canary-${{ matrix.tag }}-${{ matrix.leg }}
+          path: ${{ runner.temp }}/result/
+          retention-days: 7
+
+  report:
+    needs: [versions, canary]
+    if: always() && needs.versions.result == 'success'
+    runs-on: ubuntu-latest
+    # The only job that may write issues.
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: nx-canary-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+
+      # The nx-canary label must exist (created by hand); without it the report says so and fails.
+      - name: Open, update or close issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: node tools/nx-canary-issue.mjs --results="$RUNNER_TEMP/results" --run-url="$RUN_URL" $DRY_RUN

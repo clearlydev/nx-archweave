@@ -125,7 +125,8 @@ A second script covers a workspace nx-archweave did not create. Nx's own Expo pr
 ```bash
 node tools/e2e-existing.mjs --frontend=expo
 
-# on another Nx version, for example the next major before CI covers it
+# on another Nx version, for example the next major before CI covers it (an exact version,
+# a prerelease such as 24.2.0-beta.2 too)
 node tools/e2e-existing.mjs --frontend=expo --nx=23.3.3
 ```
 
@@ -155,11 +156,24 @@ Any failure fails its check, and the first line of the failure says whether it i
 
 An Nx version bump (`VALIDATED_CREATE_NX_WORKSPACE_VERSION`) runs the CI workflow by hand with `legs=all` before merging.
 
+### Nx canary
+
+A separate workflow, `.github/workflows/nx-canary.yml`, watches Nx releases every night (21:00 UTC, after CI's nightly run) and blocks nothing: its checks aren't CI's.
+
+- It runs two legs on `create-nx-workspace@latest`, and on `@next` while that is newer: `e2e-existing.mjs --nx=<version>`, and `e2e-create.mjs` (pnpm, React (Vite), review, Tailwind, steiger) with the create CLI's pin swapped for that version on the runner. `node tools/nx-canary.mjs pin` makes the swap; it refuses unless exactly the one line in `plan.ts` changes, and outside GitHub Actions it refuses to touch the working tree at all.
+- The legs get no secrets and a read-only token. Only the report job may write issues.
+- The report files issues under the `nx-canary` label, which a maintainer creates once; without it the report fails and says so. A marker in each issue's body keys it to a version (`tools/nx-canary-issue.mjs`):
+  - A version where a leg fails gets one issue with the `FAILED at:` lines. The same failure again changes nothing, a different one adds a comment, a failure after the issue was closed reopens it, and the issue closes when the version passes again or is no longer `latest` or `next`.
+  - When `latest` is newer than the CLI's pin and passes both legs, an "is available" issue opens, once per version, never again for that version. It closes when the pin reaches that version or a newer passing `latest` replaces it. Raising the pin is a `fix:` pull request with a `legs=all` run, as above.
+- A change to the canary or to a script it runs (`tools/nx-*.mjs`, `tools/e2e-*.mjs`) runs it on its pull request, with the report as a dry run.
+
 Dependabot's pull requests for the review workflow's actions change only `.github/workflows/pinned-actions.yml`, the file the pins come from, so they pass without other changes. On those pull requests the `pins` job runs `node tools/sync-pins.mjs`: it checks with the GitHub API that each pin's version tag points at its SHA (following an annotated tag to its commit) and fails otherwise. Run it locally the same way; it needs the GitHub CLI, signed in.
 
 ### Dependabot pin pull requests
 
 Dependabot opens one grouped pull request a month for minor and patch updates, at least 7 days after their release, and one per major update; security updates come as they're published (`.github/dependabot.yml`).
+
+`.github/dependabot.yml` covers GitHub Actions only. npm dependencies get Dependabot's security updates from the repository's settings, and no version updates: Nx releases are watched by the Nx canary instead.
 
 1. Wait for CI, including the `pins` job's tag check.
 2. A maintainer reviews the change and merges it. Dependabot titles it `fix:` (`.github/dependabot.yml`), and the title stays: the pins land in generated workflows, so the change belongs in the changelog.
