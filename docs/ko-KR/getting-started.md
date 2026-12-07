@@ -111,7 +111,7 @@ CLI는 어떤 **AI 코딩 도구**를 쓰는지도 물어요. Claude Code, Codex
 | 항목 | 고른 도구에 따라 |
 | --- | --- |
 | 에이전트 규칙 파일 | Claude Code는 `CLAUDE.md`, 나머지는 `AGENTS.md` |
-| Nx 자체의 AI 설정 | `create-nx-workspace --aiAgents` |
+| Nx 자체의 AI 설정 | `create-nx-workspace --aiAgents`: Nx 24.1까지는 같은 파일에 Nx 지침 블록도 넣고, Nx 24.2부터는 그 대신 Nx의 에이전트 플러그인을 설정해요. 그 블록은 Nx 마이그레이션이 지워요 |
 | 리뷰 프로바이더 기본값 | 첫 번째로 고른 도구 |
 
 도구를 하나도 고르지 않으면 CLI가 `--aiAgents=none`을 넘겨요. 그러지 않으면 Nx가 환경에서 감지한 에이전트의 파일을 추가해요.
@@ -119,8 +119,8 @@ CLI는 어떤 **AI 코딩 도구**를 쓰는지도 물어요. Claude Code, Codex
 ### 에이전트 규칙
 
 - nx-archweave는 `CLAUDE.md`나 `AGENTS.md` 안에 표시된 블록 하나(`<!-- nx-archweave:agent-rules start hash=… -->` … `end -->`)로 규칙을 넣어요.
-- 시작 마커에는 블록 내용의 해시가 기록돼요. 블록을 직접 고치면(예: TODO 채우기) 다시 실행해도 고친 내용을 그대로 두고, 대신 쓰려던 내용을 보여 줘요. 바꾸려면 `--overwriteBlock`을 주세요.
-- Nx의 블록과, nx-archweave 블록 주변에 직접 쓴 내용은 절대 건드리지 않아요.
+- 시작 마커에는 블록 내용의 해시가 기록돼요. 블록을 직접 고치면(예: TODO 채우기) 다시 실행해도 고친 내용을 그대로 두고, 대신 쓰려던 내용을 보여 줘요. 바꾸려면 `--overwriteBlock`을 주세요. 포맷만 바뀐 건 고친 것으로 보지 않아요. 해시는 블록의 단어와 그 순서만 보기 때문에, Prettier나 `nx format`이 빈 줄을 넣거나 줄을 들여써도 블록은 그대로 nx-archweave 것이고 다시 실행하면 갱신돼요.
+- nx-archweave는 자기 마커 사이에만 써요. Nx가 아직 블록을 쓰는 경우 그 블록과, nx-archweave 블록 주변에 직접 쓴 내용은 그대로예요.
 - 팀 고유 규칙은 블록 밖, 마커 위나 아래에 쓰세요. 나중에 다시 실행하면(예: 업그레이드 뒤) 블록만 갱신되고 그 내용은 그대로예요. 블록 안을 고치면 그 갱신이 멈춰요. `--overwriteBlock`으로 바꿀 때까지 블록은 고친 그대로이고, 바꾸면 고친 내용도 함께 사라져요.
 - 고른 도구 중 어느 것도 읽지 않는 파일에 nx-archweave 블록이 남아 있으면, 직접 지울 때까지 그대로 있어요.
 
@@ -159,7 +159,7 @@ CLI는 실행할 단계를 먼저 출력한 뒤, 고른 패키지 매니저로 �
 npm이면 명령은 다음과 같아요.
 
 ```bash
-npx -y create-nx-workspace@24.1.0 my-app \
+npx -y create-nx-workspace@24.1.1 my-app \
   --preset=empty --pm=npm --nxCloud=skip --skipGitHubPush --interactive=false
 npm exec nx -- add @nx/react
 npm exec nx -- g @nx/react:app apps/web --bundler=vite --linter=eslint \
@@ -173,7 +173,7 @@ npm exec nx -- g @clearlydev/nx-archweave:init \
 pnpm이면 3번째와 5번째 단계에 위 npm 명령과 같은 플래그가 붙어요.
 
 ```bash
-pnpm dlx create-nx-workspace@24.1.0 my-app \
+pnpm dlx create-nx-workspace@24.1.1 my-app \
   --preset=empty --pm=pnpm --nxCloud=skip --skipGitHubPush --interactive=false
 pnpm nx add @nx/react
 pnpm nx g @nx/react:app apps/web …

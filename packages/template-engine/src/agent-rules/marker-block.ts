@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
 
-/** nx-archweave's own block inside an agent-rules file. Nx
- * keeps its content between `<!-- nx configuration start/end -->` in the same files, and
- * the user may write anything around both — only what is between these two markers is
+/** nx-archweave's own block inside an agent-rules file. The user may write anything around it,
+ * and Nx before 24.2 keeps a block of its own between `<!-- nx configuration start/end -->` in
+ * the same files (24.2 writes none and removes it); only what is between these two markers is
  * ever ours to write.
  *
  * The start marker as 0.1.1 wrote it. Blocks written since carry ` hash=<12 hex>` before the
  * closing `-->`: a hash of the block's body, so a rerun can tell a block it may replace from
- * one the user edited (a filled-in TODO). Both forms are read. */
+ * one the user edited (a filled-in TODO). The hash is over the body's words and their order,
+ * every whitespace run collapsed, so a formatter (Prettier adding blank lines or indenting a
+ * line) doesn't make the block the user's; blocks written by 0.9.0 and earlier carry a hash of
+ * the body with only line endings and trailing spaces normalised, and are still read. */
 export const AGENT_RULES_BLOCK_START = '<!-- nx-archweave:agent-rules start -->';
 export const AGENT_RULES_BLOCK_END = '<!-- nx-archweave:agent-rules end -->';
 
@@ -33,17 +36,31 @@ export function normalizeForHash(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '');
 }
 
+/** Only words and their order count: blank lines, indentation, line breaks and line endings don't. */
+function collapseWhitespace(body: string): string {
+  return body.replace(/\s+/g, ' ').trim();
+}
+
+const sha = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 12);
+
+/** The hash a start marker records. */
 function hashOf(body: string): string {
-  return createHash('sha256').update(normalizeForHash(body)).digest('hex').slice(0, 12);
+  return sha(collapseWhitespace(body));
+}
+
+/** The hash 0.9.0 and earlier recorded. */
+function earlierHashOf(body: string): string {
+  return sha(normalizeForHash(body));
 }
 
 function withFinalNewline(body: string): string {
   return body.endsWith('\n') ? body : `${body}\n`;
 }
 
+/** A blank line after the start marker: Markdown formatters put one before the first heading. */
 export function renderAgentRulesBlock(body: string, eol = '\n'): string {
   const content = withFinalNewline(normalizeForHash(body));
-  const lines = `<!-- nx-archweave:agent-rules start hash=${hashOf(content)} -->\n${content}${AGENT_RULES_BLOCK_END}`;
+  const lines = `<!-- nx-archweave:agent-rules start hash=${hashOf(content)} -->\n\n${content}${AGENT_RULES_BLOCK_END}`;
   return eol === '\n' ? lines : lines.replace(/\r?\n/g, eol);
 }
 
@@ -56,8 +73,10 @@ function countOf(text: string, needle: string): number {
  * (CRLF when the file has one), so a Windows checkout stays consistent and a rerun stays
  * `unchanged`. Everything outside the markers is kept byte for byte. Markers are counted as
  * plain text — one quoted inside a code fence counts too, and is reported, never guessed.
- * A block whose content no longer matches the hash in its start marker (or that has no hash
- * and differs from `body`) is the user's: reported as `user-modified` unless `overwrite`. */
+ * A block with a hash is ours when the hash matches its words (as written now), or matches the
+ * body as 0.9.0 and earlier hashed it, or when its words are those of `body` (a reformatted block
+ * of this release's content); then it is rewritten. A block without a hash is ours only when it
+ * is `body`. Otherwise it is the user's: reported as `user-modified` unless `overwrite`. */
 export function applyAgentRulesBlock(
   existing: string | null,
   body: string,
@@ -88,11 +107,20 @@ export function applyAgentRulesBlock(
   const text = existing.slice(0, start) + block + existing.slice(end + AGENT_RULES_BLOCK_END.length);
   if (text === existing) return { kind: 'unchanged' };
 
-  const bodyStart = start + startMatch[0].length + (existing.startsWith('\r\n', start + startMatch[0].length) ? 2 : 1);
+  // the body starts after the marker's line and the blank line written after it (0.9.0 and
+  // earlier wrote none)
+  const afterMarker = start + startMatch[0].length;
+  const markerLineEnd = afterMarker + (existing.startsWith('\r\n', afterMarker) ? 2 : 1);
+  const bodyStart = markerLineEnd + (existing.startsWith('\r\n', markerLineEnd) ? 2 : existing.startsWith('\n', markerLineEnd) ? 1 : 0);
   const existingBody = normalizeForHash(existing.slice(bodyStart, end));
   const generatedBody = withFinalNewline(normalizeForHash(body));
   const recordedHash = startMatch[1];
-  const untouched = recordedHash !== undefined ? hashOf(existingBody) === recordedHash : existingBody === generatedBody;
+  const untouched =
+    recordedHash !== undefined
+      ? hashOf(existingBody) === recordedHash ||
+        earlierHashOf(existingBody) === recordedHash ||
+        collapseWhitespace(existingBody) === collapseWhitespace(generatedBody)
+      : existingBody === generatedBody;
   if (!untouched && options.overwrite !== true) return { kind: 'user-modified', existingBody, generatedBody };
   return { kind: 'replace', text };
 }

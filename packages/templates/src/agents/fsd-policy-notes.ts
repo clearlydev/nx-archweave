@@ -35,5 +35,5 @@ export function buildFsdPolicyNotes(locale: AgentRuleLocale, notes: FsdPolicyNot
     ...(notes.sharedPublicApi === 'component' ? [text.component] : notes.sharedPublicApi === 'file' ? [text.file] : []),
     ...(notes.testFiles ? [text.tests] : []),
   ];
-  return lines.length === 0 ? '' : [text.heading, ...lines].join('\n');
+  return lines.length === 0 ? '' : [text.heading, '', ...lines].join('\n');
 }
