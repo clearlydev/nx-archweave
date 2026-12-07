@@ -1,3 +1,9 @@
+## 0.9.1 (2026-12-07)
+
+### 🩹 Fixes
+
+- keep the agent-rules block through reformatting and create with Nx 24.1.1 ([#81](https://github.com/clearlydev/nx-archweave/pull/81))
+
 ## 0.9.0 (2026-12-06)
 
 ### 🚀 Features
