@@ -15,6 +15,14 @@ describe('add-openapi api lint rule', () => {
     });
   });
 
+  it('renders in double quotes when asked, the same object', () => {
+    const rule = apiLintRule('@acme/shared-types', '"');
+    // no single-quoted string; the message (which holds apostrophes) is always double-quoted
+    expect(rule.lines.filter((line) => !line.includes("Use this app's own DTOs")).join('\n')).not.toContain("'");
+    expect(new Function(`return ${rule.lines.join('\n')};`)()).toEqual(new Function(`return ${apiLintRule('@acme/shared-types').lines.join('\n')};`)());
+    expect(rule.lines).toContain('  files: ["**/*.ts"],');
+  });
+
   it("puts the message on its own line, as Prettier's default printWidth (80) breaks it", () => {
     const { lines } = apiLintRule('@acme/shared-types');
     const at = lines.indexOf('            message:');
