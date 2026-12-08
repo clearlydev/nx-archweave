@@ -8,7 +8,7 @@ Nx plugin and CLI that set up Feature-Sliced Design (FSD) import linting, fronte
 
 > Nx, made approachable for JavaScript full-stack developers.
 
-**For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Supports Nx 24. CI runs on Nx 24. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
+**For** JavaScript and TypeScript teams building a React (Vite) or Next.js frontend, with or without an Express or NestJS backend, in an Nx workspace. Checked on Nx 24 (CI and the workspaces the create CLI makes run on it). Its `@nx/devkit` accepts nx 23–25, and `doctor` reports an nx outside that range. Listed on the [Nx Plugin Registry](https://nx.dev/docs/plugin-registry).
 
 **Start:** `npx create-nx-archweave my-app` for a new workspace, or [add the plugin to an existing one](#quick-start).
 
@@ -45,7 +45,7 @@ npm install -D @clearlydev/nx-archweave
 | [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | The Nx plugin, with 19 generators |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | The CLI: one command from nothing to a configured workspace |
 
-**Requirements:** Nx 24, Node >= 22.18, plus one of npm, pnpm >= 10, yarn (classic or berry) or bun. Use the latest patch release of your Node line: the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) is 22.23.5, 24.22.3 or 26.13.1.
+**Requirements:** Nx 24 (checked on it; the plugin's `@nx/devkit` accepts nx 23–25), Node >= 22.18, plus one of npm, pnpm >= 10, yarn (classic or berry) or bun. Use the latest patch release of your Node line: the [November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) is 22.23.5, 24.22.3 or 26.13.1.
 
 > [!NOTE]
 > The tools always print their reports in English. The `--locale` option sets the language of *generated content* (agent rules, templates, review prompts). It doesn't change the CLI output.
@@ -70,7 +70,7 @@ Run the `add-agent-rules` generator. It writes one marked block into `CLAUDE.md`
 
 ### Can I add nx-archweave to an existing Nx workspace?
 
-Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, commit the install, then run `init`: it refuses to run on a working tree with uncommitted changes, and `--dryRun` previews everything first. It supports Nx 24; CI runs on Nx 24.
+Yes. Install `@clearlydev/nx-archweave` with the workspace's package manager, commit the install, then run `init`: it refuses to run on a working tree with uncommitted changes, and `--dryRun` previews everything first. Checked on Nx 24 (CI runs on it). Its `@nx/devkit` accepts nx 23–25, and `doctor` reports an nx outside that range.
 
 ### Do I need an AI provider?
 
@@ -89,7 +89,7 @@ Nx is powerful. Still, when you start a new full-stack JS project, you have to m
 nx-archweave answers those five questions with opinionated, **preset-driven** generators. You can still run, preview and skip each piece on its own. Two invariants shape the whole design:
 
 1. **AI review is optional, end to end.** If you turn review off, the generated workspace contains zero review artifacts, and the library still works fully without any AI provider. If you turn review on, the generated workflow ends green with a notice until you register the provider secret. After that, the `review` check fails on a blocking finding, or when the AI review leaves no verdict it can read.
-2. **Generators never surprise you.** Every generator shows you what it would do before it writes anything. The workspace generators preview with `--dryRun`. The two integration generators act outside your workspace, so they only preview until you pass `--apply`. Running a generator twice changes nothing. If a precondition isn't met, the generator tells you why instead of throwing.
+2. **Generators never surprise you.** Every generator shows you what it would do before it writes anything. The workspace generators preview with `--dryRun`. Three generators only preview until you pass `--apply`, because they run another tool or record what it did: `install-integration` runs the AI host's own install command (project and local scope write the workspace's `.claude/` settings, user scope writes outside the workspace), `record-integration` records an install it has verified, and `allow-builds` edits `pnpm-workspace.yaml` and runs `pnpm rebuild`. Nx's own `--dry-run` still wins over `--apply`. Running a generator twice changes nothing. If a precondition isn't met, the generator tells you why instead of throwing.
 
 ## Documentation
 

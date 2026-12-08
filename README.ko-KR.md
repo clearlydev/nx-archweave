@@ -8,7 +8,7 @@ Feature-Sliced Design(FSD) import 린트, 프론트엔드·백엔드 모듈 경�
 
 > Nx, JavaScript 풀스택 개발자가 쉽게 쓸 수 있도록.
 
-**대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 24를 지원해요. CI는 Nx 24로 돌아요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
+**대상:** Nx 워크스페이스에서 React(Vite)나 Next.js 프론트엔드를, Express·NestJS 백엔드와 함께 또는 없이 만드는 JavaScript·TypeScript 팀. Nx 24에서 확인했어요(CI와 create CLI가 만드는 워크스페이스가 Nx 24예요). 플러그인의 `@nx/devkit`은 nx 23–25를 허용하고, 그 밖의 nx는 `doctor`가 알려 줘요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록된 커뮤니티 플러그인이에요.
 
 **시작:** 새 워크스페이스는 `npx create-nx-archweave my-app`, 기존 워크스페이스는 [플러그인 추가](#빠른-시작).
 
@@ -45,7 +45,7 @@ npm install -D @clearlydev/nx-archweave
 | [`@clearlydev/nx-archweave`](https://www.npmjs.com/package/@clearlydev/nx-archweave) | Nx 플러그인, 제너레이터 19종 |
 | [`create-nx-archweave`](https://www.npmjs.com/package/create-nx-archweave) | CLI: 빈 디렉터리에서 설정 완료된 워크스페이스까지 한 번에 |
 
-**요구 사항:** Nx 24, Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
+**요구 사항:** Nx 24(확인한 버전. 플러그인의 `@nx/devkit`은 nx 23–25를 허용해요), Node >= 22.18, 그리고 npm, pnpm >= 10, yarn(classic·berry), bun 중 하나. 쓰는 Node 줄의 최신 패치 버전을 쓰세요. [2026년 11월 보안 릴리스](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)는 22.23.5, 24.22.3, 26.13.1이에요.
 
 > [!NOTE]
 > 도구의 리포트는 항상 영어로 출력돼요. `--locale` 옵션은 *생성되는 콘텐츠*(에이전트 규칙, 템플릿, 리뷰 프롬프트)의 언어를 정해요. CLI 출력은 바뀌지 않아요.
@@ -70,7 +70,7 @@ nx-archweave는 Nx 위에서 동작하고, Nx를 대신하지 않아요. create-
 
 ### 기존 Nx 워크스페이스에도 쓸 수 있나요?
 
-네. 워크스페이스의 패키지 매니저로 `@clearlydev/nx-archweave`를 설치하고 커밋한 뒤 `init`을 실행하세요. 커밋하지 않은 변경이 있으면 `init`은 실행을 거절하고, `--dryRun`으로 먼저 미리 볼 수 있어요. Nx 24를 지원해요. CI는 Nx 24로 돌아요.
+네. 워크스페이스의 패키지 매니저로 `@clearlydev/nx-archweave`를 설치하고 커밋한 뒤 `init`을 실행하세요. 커밋하지 않은 변경이 있으면 `init`은 실행을 거절하고, `--dryRun`으로 먼저 미리 볼 수 있어요. Nx 24에서 확인했어요(CI가 Nx 24로 돌아요). 플러그인의 `@nx/devkit`은 nx 23–25를 허용하고, 그 밖의 nx는 `doctor`가 알려 줘요.
 
 ### AI 프로바이더가 꼭 있어야 하나요?
 
@@ -89,7 +89,7 @@ Nx는 강력해요. 그래도 풀스택 JS 개발자가 새 프로젝트를 시�
 nx-archweave는 이 5가지 질문에 **프리셋 기반** 제너레이터로 답해요. 그러면서도 각 조각을 따로 실행하고, 미리 보고, 건너뛸 수 있어요. 설계 전체를 이끄는 불변식은 2가지예요.
 
 1. **AI 리뷰는 처음부터 끝까지 선택 사항이에요.** 리뷰를 끄고 생성한 워크스페이스에는 리뷰 관련 산출물이 하나도 없어요. AI 프로바이더가 없어도 라이브러리는 온전히 동작해요. 리뷰를 켜면, 생성된 워크플로는 프로바이더 시크릿을 등록하기 전까지 안내만 남기고 초록으로 끝나요. 등록한 뒤에는 막아야 할 발견 항목이 있거나, AI 리뷰가 읽을 수 있는 판정을 남기지 않으면 `review` 체크가 실패해요.
-2. **제너레이터는 예고 없이 아무것도 바꾸지 않아요.** 모든 제너레이터는 파일을 쓰기 전에 무엇을 할지 먼저 보여 줘요. 워크스페이스 제너레이터는 `--dryRun`으로 미리 봐요. 통합 제너레이터 2개는 워크스페이스 밖에서 동작해요. 그래서 `--apply`를 줄 때까지는 미리보기만 해요. 같은 제너레이터를 두 번 실행해도 달라지는 건 없어요. 전제 조건이 맞지 않으면 예외를 던지는 대신 이유를 알려 줘요.
+2. **제너레이터는 예고 없이 아무것도 바꾸지 않아요.** 모든 제너레이터는 파일을 쓰기 전에 무엇을 할지 먼저 보여 줘요. 워크스페이스 제너레이터는 `--dryRun`으로 미리 봐요. `--apply`를 줄 때까지 미리보기만 하는 제너레이터는 셋이에요. 다른 도구를 실행하거나 그 결과를 기록하기 때문이에요. `install-integration`은 AI 호스트의 공식 설치 명령을 실행해요(project·local 범위는 워크스페이스의 `.claude/` 설정에, user 범위는 워크스페이스 밖에 써요). `record-integration`은 검증한 설치를 기록하고, `allow-builds`는 `pnpm-workspace.yaml`을 고치고 `pnpm rebuild`를 실행해요. Nx 자체의 `--dry-run`이 있으면 `--apply`보다 우선해요. 같은 제너레이터를 두 번 실행해도 달라지는 건 없어요. 전제 조건이 맞지 않으면 예외를 던지는 대신 이유를 알려 줘요.
 
 ## 문서
 
