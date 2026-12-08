@@ -40,6 +40,12 @@
         "dependsOn": [
           "generate-pins",
           "^build"
+        ],
+        "inputs": [
+          "...",
+          {
+            "runtime": "node tools/fixtures-hash.mjs doctor eslint-configs"
+          }
         ]
       },
       "lint": {
