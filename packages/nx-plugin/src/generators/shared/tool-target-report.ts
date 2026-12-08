@@ -20,7 +20,7 @@ export function toolTargetRefusalLines(refusal: ToolTargetRefusal, generator: st
         ...(refusal.recordedFrontends.length > 0 ? ['  The frontend apps recorded in toolkit.config.json:', ...refusal.recordedFrontends.map((name) => `    - ${name}`)] : []),
       ];
     case 'unsupported-framework':
-      return [`  ${refusal.project} is a ${refusal.framework} app; ${generator} supports React (Vite) and Next.js apps.`];
+      return [`  ${refusal.project} is ${refusal.framework === 'expo' ? 'an Expo' : `a ${refusal.framework}`} app; ${generator} supports React (Vite) and Next.js apps.`];
     case 'unsupported-library':
       return [`  ${refusal.project}'s Storybook uses ${refusal.framework}; ${generator} supports React (Vite) libraries only.`];
     case 'backend-library':
