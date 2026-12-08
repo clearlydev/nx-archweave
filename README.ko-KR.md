@@ -13,7 +13,7 @@ React나 Next.js, 그리고 NestJS나 Express는 알지만 Nx는 처음 설정�
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-ko-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-ko-light.svg">
-  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로만 가요. 위 레이어 import는 린트가 알려 주고, 다른 앱 코드를 import하면 린트 에러예요. 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-ko-light.svg" width="1000">
+  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), 두 앱이 함께 쓰는 libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 위 레이어를 import하면 archweave/fsd-boundaries가 알려 주고, 다른 앱 코드를 상대 경로·내부 파일로 import하면 린트 에러, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-ko-light.svg" width="1000">
 </picture>
 
 `npx create-nx-archweave my-app`에 Next.js, NestJS, pnpm을 고른 워크스페이스에 `add-openapi`를 돌리고 FSD 레이어마다 슬라이스를 하나씩 만든 모습이에요. 같은 워크스페이스를 글로 보면 이래요(테스트 파일, `public/`, 에디터 설정은 뺐어요).
@@ -111,7 +111,7 @@ my-app/
 ```mermaid
 flowchart TD
   accTitle: create-nx-archweave와 init이 실행되는 순서
-  accDescr: 두 입구 모두 init으로 모여요. 새 워크스페이스는 create-nx-workspace와 Nx 제너레이터가 먼저 만들고, 기존 워크스페이스는 플러그인 설치, 커밋, --dryRun 미리보기를 거쳐요. 커밋하지 않은 변경이 있으면 init은 아무것도 쓰지 않아요. init은 기본으로 add-fsd-lite, add-agent-rules, add-github-templates를, 고른 경우 add-backend, add-tailwind, add-storybook, add-review를 돌리고 리포트를 찍어요.
+  accDescr: 두 입구 모두 init으로 모여요. 새 워크스페이스는 create-nx-workspace와 Nx 제너레이터가 먼저 만들고, 기존 워크스페이스는 플러그인 설치, 커밋, --dryRun 미리보기를 거쳐요. 커밋하지 않은 변경이 있으면 init은 아무것도 쓰지 않아요. init은 기본으로 add-fsd-lite, add-agent-rules, add-github-templates를, 선택한 경우 add-backend, add-tailwind, add-storybook, add-review를 돌리고 리포트를 찍어요.
   subgraph NEW["새 워크스페이스"]
     N1["npx create-nx-archweave"] --> N2["Nx 워크스페이스 만들기<br/>create-nx-workspace"]
     N2 --> N3["앱 만들기<br/>Nx 공식 제너레이터"]
@@ -124,14 +124,14 @@ flowchart TD
   end
   N4 --> I["init 실행"]
   E4 -- 예 --> I
-  E4 -- 아니오 --> R["거절<br/>아무것도 안 씀"]
+  E4 -- 아니오 --> R["거절<br/>아무것도 쓰지 않음"]
   I --> CORE
   subgraph CORE["기본으로 실행"]
     direction LR
     G1["add-fsd-lite"] --> G2["add-agent-rules"] --> G3["add-github-templates"]
   end
   CORE --> CHOSEN
-  subgraph CHOSEN["고른 경우"]
+  subgraph CHOSEN["선택한 경우"]
     direction LR
     O1["add-backend"]
     O2["add-tailwind"]

@@ -26,32 +26,32 @@ const LANGUAGES = {
     sans: "font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif'",
     title: 'A workspace made by create-nx-archweave',
     desc:
-      'A Next.js app with FSD layers, a NestJS app and a shared-types library. Imports go down the FSD layers and from both apps to shared-types. ' +
-      "Importing the other app's code is a lint error, or a type-check and build failure when imported by package name alone.",
+      'A Next.js app with FSD layers, a NestJS app and a shared-types library both apps use. Imports go down the FSD layers and from both apps to shared-types. ' +
+      "Importing the other app's code by a relative path or deep import is a lint error; by package name alone, it fails the type check and the build.",
     router: 'Next.js router',
-    upNote: ['importing a higher layer: reported by', 'archweave/fsd-boundaries, a warning in', 'quick-start and an error in team'],
-    layerFolders: ['FSD layer folders appear as the slice', 'generators add slices'],
-    between: ['relative or deep path:', 'lint error', 'package name only:', 'type check and', 'build fail'],
+    upNote: ['importing a higher layer:', 'flagged by archweave/fsd-boundaries', '(warning in quick-start, error in team)'],
+    layerFolders: ['FSD layer folders appear when you add slices'],
+    between: [['relative path or', 'deep import: lint error'], ['by package name alone:', 'fails type check &amp; build']],
     sharedSub: 'scope:shared · both apps import it',
     yourTypes: 'your shared types',
-    legend: ['allowed import', 'reported import', "add-openapi (optional): types and the web client from the api's OpenAPI document"],
-    rootNotes: ['agent rules block', 'frontend/backend boundary rules', 'what create chose; generators read it'],
+    legend: ['allowed import', 'flagged import', 'add-openapi (optional)'],
+    rootNotes: ['agent rules block', 'frontend/backend boundary rules', 'your create choices, read by generators'],
   },
   ko: {
     suffix: '-ko',
     sans: "font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif'",
     title: 'create-nx-archweave가 만든 워크스페이스',
     desc:
-      'FSD 레이어가 있는 Next.js 앱, NestJS 앱, shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. ' +
-      '다른 앱의 코드를 import하면 린트 에러이고, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.',
+      'FSD 레이어가 있는 Next.js 앱, NestJS 앱, 두 앱이 함께 쓰는 shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. ' +
+      '다른 앱의 코드를 상대 경로·내부 파일로 import하면 린트 에러이고, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.',
     router: 'Next.js 라우터',
-    upNote: ['위 레이어 import: archweave/fsd-boundaries가', '보고해요. quick-start는 경고, team은 에러'],
-    layerFolders: ['FSD 레이어 폴더는 슬라이스 제너레이터로', '슬라이스를 만들 때 생겨요'],
-    between: ['상대·깊은 경로:', '린트 에러', '패키지 이름만:', '타입 검사와', '빌드 실패'],
-    sharedSub: 'scope:shared · 두 앱이 import해요',
-    yourTypes: '직접 쓰는 공유 타입',
-    legend: ['허용되는 import', '보고되는 import', 'add-openapi(선택): api의 OpenAPI 문서로 공유 타입과 web 클라이언트를 만들어요'],
-    rootNotes: ['에이전트 규칙 블록', '프론트엔드/백엔드 경계 규칙', 'create가 고른 설정, 제너레이터가 읽어요'],
+    upNote: ['위 레이어를 import하면', 'archweave/fsd-boundaries가 알려요', '(quick-start는 경고, team은 에러)'],
+    layerFolders: ['FSD 레이어 폴더는 슬라이스를 추가할 때 생겨요'],
+    between: [['상대 경로·내부 파일로', 'import: 린트 에러'], ['패키지 이름만으로', 'import: 타입 검사·빌드 실패']],
+    sharedSub: 'scope:shared · 두 앱이 함께 써요',
+    yourTypes: '직접 작성하는 공유 타입',
+    legend: ['허용되는 import', '경고·에러가 나는 import', 'add-openapi(선택)'],
+    rootNotes: ['에이전트 규칙 블록', '프론트엔드/백엔드 경계 규칙', 'create에서 고른 설정(제너레이터가 참고해요)'],
   },
 };
 
@@ -105,7 +105,7 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
   a(`<rect width='${W}' height='${H}' fill='${t.bg}'/>`);
 
   // apps/web and its FSD layers, top to bottom
-  box(24, 24, 400, 512, 'apps/web', 'Next.js · scope:frontend');
+  box(24, 24, 386, 512, 'apps/web', 'Next.js · scope:frontend');
   const layers = [['app/', L.router], ['_pages/home', ''], ['widgets/header', ''], ['features/greet', ''], ['entities/user', ''], ['shared/', 'ui · api · proxy']];
   layers.forEach(([name, note], i) => chip(44, 84 + i * 52, 250, name, note));
   // Blue goes down the layers; red goes up and is reported.
@@ -124,9 +124,17 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
 
   // Between the apps: lint reports a relative or deep import; an import by package name alone
   // passes lint, and the type check and the build fail on it.
-  line(436, 110, 572, 110, 'no', { both: true });
-  cross(504, 110);
-  [150, 168, 200, 218, 236].forEach((y, i) => text(504, y, L.between[i], { size: 13.5, col: t.no, anchor: 'middle' }));
+  line(422, 110, 572, 110, 'no', { both: true });
+  cross(497, 110);
+  // Two groups of lines (lint, then type check and build), stacked under the arrow.
+  let betweenY = 146;
+  for (const group of L.between) {
+    for (const s of group) {
+      text(497, betweenY, s, { size: 13.5, col: t.no, anchor: 'middle' });
+      betweenY += 18;
+    }
+    betweenY += 14;
+  }
 
   // libs/shared-types
   box(584, 290, 392, 214, 'libs/shared-types', L.sharedSub);
@@ -135,7 +143,7 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
   chip(604, 442, 352, 'openapi/api.json', 'add-openapi');
 
   // Both apps import shared-types.
-  line(424, 318, 580, 318, 'ok');
+  line(410, 318, 580, 318, 'ok');
   line(780, 196, 780, 286, 'ok');
 
   // add-openapi: the api writes the document; the types and the web client come from it.
@@ -151,10 +159,11 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
 
   // Root files
   a(`<rect x='24' y='574' width='952' height='64' rx='10' fill='${t.panel}' stroke='${t.stroke}' stroke-width='1.5'/>`);
-  const rootFiles = [[44, 'CLAUDE.md'], [354, 'eslint.config.mjs'], [684, 'toolkit.config.json']];
-  rootFiles.forEach(([x, name], i) => {
-    text(x, 599, name, { size: 14.5, mono: true });
-    text(x, 620, L.rootNotes[i], { size: 13, col: t.muted });
+  // Three equal columns, each centred.
+  ['CLAUDE.md', 'eslint.config.mjs', 'toolkit.config.json'].forEach((name, i) => {
+    const x = Math.round(24 + (952 / 6) * (2 * i + 1));
+    text(x, 599, name, { size: 14.5, mono: true, anchor: 'middle' });
+    text(x, 620, L.rootNotes[i], { size: 13, col: t.muted, anchor: 'middle' });
   });
   a('</svg>');
   return o.join('\n') + '\n';
