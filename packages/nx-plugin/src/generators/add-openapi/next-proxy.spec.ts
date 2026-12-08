@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
@@ -50,46 +52,89 @@ beforeEach(() => {
 const send = (path: string, init: RequestInit = {}) => proxyToApi(new Request(`${APP}${path}`, init));
 
 describe('the Next.js /api proxy', () => {
-  // the paths probed against a running Next.js server, checked here without Next
+  // the paths probed against a running Next.js server, checked here without Next: each row is the
+  // path and what the API gets ('refused': 404, nothing sent)
   it.each([
-    '/api//localhost:3003/x',
-    '/api/http://localhost:3003/x',
-    '//localhost:3003/api/x',
-    '/api/x//y',
-    '/api/%2F%2Flocalhost:3003/x',
-    '/api/http:%2F%2Flocalhost:3003/x',
-    '/api/%5C%5Clocalhost:3003/x',
-    '/api/../secret',
-    '/api/%2e%2e/secret',
-    '/api/..%2Fsecret',
-    '/api/posts/%2e%2e%2F%2e%2e%2Fsecret',
-  ])('refuses %s', async (path) => {
+    ['/api', '/api'],
+    ['/api?probe=1', '/api?probe=1'],
+    ['/api/posts?next=http://localhost:3003/x', '/api/posts?next=http://localhost:3003/x'],
+    ['/api/@localhost:3003/x', '/api/@localhost:3003/x'],
+    ['/api/items;v=2', '/api/items;v=2'],
+    ['/api//localhost:3003/x', 'refused'],
+    ['/api/http://localhost:3003/x', 'refused'],
+    ['//localhost:3003/api/x', 'refused'],
+    ['/api/x//y', 'refused'],
+    ['/api/%2F%2Flocalhost:3003/x', 'refused'],
+    ['/api/http:%2F%2Flocalhost:3003/x', 'refused'],
+    ['/api/%5C%5Clocalhost:3003/x', 'refused'],
+    ['/api/../secret', 'refused'],
+    ['/api/%2e%2e/secret', 'refused'],
+    ['/api/..%2Fsecret', 'refused'],
+    ['/api/posts/%2e%2e%2F%2e%2e%2Fsecret', 'refused'],
+    ['/api/..;/health', 'refused'],
+    ['/api/%2e%2e;/health', 'refused'],
+    ['/api/..%3b/health', 'refused'],
+    ['/api/%252e%252e/health', 'refused'],
+    ['/api/.;/health', 'refused'],
+    ['/api/..;foo/health', 'refused'],
+    ['/api/;foo', 'refused'],
+    ['/api/%c0', 'refused'],
+    ['/api/%ff', 'refused'],
+  ])('%s → %s', async (path, forwarded) => {
     const response = await send(path);
-    expect(response.status).toBe(404);
-    expect(calls).toEqual([]);
-  });
-
-  it('forwards /api/@localhost:3003/x to API_URL’s origin, as one path', async () => {
-    expect((await send('/api/@localhost:3003/x')).status).toBe(200);
-    expect(calls.map((call) => call.url)).toEqual([`${API}/api/@localhost:3003/x`]);
-  });
-
-  it('forwards /api itself, which the optional catch-all route hands over too', async () => {
-    await send('/api');
-    await send('/api?probe=1');
-    expect(calls.map((call) => call.url)).toEqual([`${API}/api`, `${API}/api?probe=1`]);
-  });
-
-  it('forwards /api/posts?next=… with the query string as it came', async () => {
-    await send('/api/posts?next=http://localhost:3003/x');
-    expect(calls.map((call) => call.url)).toEqual([`${API}/api/posts?next=http://localhost:3003/x`]);
+    expect([response.status, calls.map((call) => call.url)]).toEqual(forwarded === 'refused' ? [404, []] : [200, [`${API}${forwarded}`]]);
   });
 
   it('forwards the method and the body, and never follows a redirect', async () => {
     await send('/api/posts', { method: 'POST', body: '{"title":"a"}', headers: { 'content-type': 'application/json' } });
     expect(calls[0].init.method).toBe('POST');
-    expect(new TextDecoder().decode(calls[0].init.body as ArrayBuffer)).toBe('{"title":"a"}');
+    expect(await new Response(calls[0].init.body).text()).toBe('{"title":"a"}');
     expect(calls[0].init.redirect).toBe('manual');
+  });
+
+  it('streams the body to the API as it arrives, with its Content-Length; a GET sends none', async () => {
+    globalThis.fetch = realFetch;
+    const received: { method?: string; length?: string; chunked: boolean; body: string }[] = [];
+    let firstChunk: () => void = () => undefined;
+    const gotFirstChunk = new Promise<void>((resolve) => (firstChunk = resolve));
+    const api = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        firstChunk();
+      });
+      req.on('end', () => {
+        received.push({ method: req.method, length: req.headers['content-length'], chunked: 'transfer-encoding' in req.headers, body });
+        res.end('{}');
+      });
+    });
+    await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
+    process.env.API_URL = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    let client!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start: (controller) => (client = controller) });
+    try {
+      client.enqueue(new TextEncoder().encode('hello '));
+      const init = { method: 'POST', body, duplex: 'half', headers: { 'content-length': '11' } };
+      const answered = proxyToApi(new Request(`${APP}/api/upload`, init as RequestInit));
+      // a proxy that reads the whole body first sends nothing until the client is done
+      let timer: NodeJS.Timeout | undefined;
+      const waited = new Promise<'nothing yet'>((resolve) => (timer = setTimeout(() => resolve('nothing yet'), 2000)));
+      expect(await Promise.race([gotFirstChunk.then(() => 'first chunk' as const), waited])).toBe('first chunk');
+      clearTimeout(timer);
+      client.enqueue(new TextEncoder().encode('world'));
+      client.close();
+      expect((await answered).status).toBe(200);
+      expect((await send('/api/posts')).status).toBe(200);
+      expect(received).toEqual([
+        { method: 'POST', length: '11', chunked: false, body: 'hello world' },
+        { method: 'GET', length: undefined, chunked: false, body: '' },
+      ]);
+    } finally {
+      // on failure the proxy may still wait for the rest of the body
+      if (!received.some((call) => call.method === 'POST')) client.close();
+      api.closeAllConnections();
+      api.close();
+    }
   });
 
   it('drops incoming x-forwarded-*', async () => {
