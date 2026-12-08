@@ -1,3 +1,9 @@
+## 0.9.3 (2026-12-08)
+
+### 🩹 Fixes
+
+- refuse '..;' segments and stream request bodies in the Next.js /api proxy ([#83](https://github.com/clearlydev/nx-archweave/pull/83))
+
 ## 0.9.2 (2026-12-07)
 
 ### 🩹 Fixes
