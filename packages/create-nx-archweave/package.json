@@ -1,6 +1,6 @@
 {
   "name": "create-nx-archweave",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Create an Nx workspace with Feature-Sliced Design (FSD) import linting, frontend/backend module boundaries and AI agent rule files in one command. AI PR review is optional (beta).",
   "license": "MIT",
   "author": "clearlydev (https://github.com/clearlydev)",

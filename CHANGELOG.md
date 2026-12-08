@@ -1,3 +1,9 @@
+## 0.9.4 (2026-12-08)
+
+### 🩹 Fixes
+
+- point add-backend to --apiName and wrap long FSD ESLint entries ([#84](https://github.com/clearlydev/nx-archweave/pull/84))
+
 ## 0.9.3 (2026-12-08)
 
 ### 🩹 Fixes
