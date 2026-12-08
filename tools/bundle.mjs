@@ -133,8 +133,11 @@ async function main() {
     }
   }
 
+  // each template folder is replaced, not merged: a template removed from src/ must not stay in
+  // dist/, where the generator would still render it
   const assets = config.assets?.(pkgDir) ?? [];
   for (const asset of assets) {
+    rmSync(path.join(pkgDir, 'dist', asset), { recursive: true, force: true });
     cpSync(path.join(pkgDir, 'src', asset), path.join(pkgDir, 'dist', asset), { recursive: true });
   }
 
