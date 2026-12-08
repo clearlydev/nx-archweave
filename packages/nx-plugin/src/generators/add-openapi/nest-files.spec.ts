@@ -26,7 +26,7 @@ const openapi = (globalPrefix = 'api'): string => render(globalPrefix).get('apps
 /** Prettier's output for `content` with a new Nx workspace's .prettierrc (singleQuote). Run as its own
  * process: Prettier 3 loads its plugins with a dynamic import, which Jest's module system refuses. */
 const prettier = (path: string, content: string): string =>
-  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote'], { input: content, encoding: 'utf-8' });
+  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote', '--no-config'], { input: content, encoding: 'utf-8' });
 
 describe('add-openapi Nest files', () => {
   it('renders exactly openapi.ts and tsconfig.webpack.json', () => {
