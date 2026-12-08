@@ -9,7 +9,7 @@ const file = (path: string): string => rendered.get(`apps/web/${path}`) ?? '';
 /** Prettier's output for `content` with a new Nx workspace's .prettierrc (singleQuote). Run as its own
  * process: Prettier 3 loads its plugins with a dynamic import, which Jest's module system refuses. */
 const prettier = (path: string, content: string): string =>
-  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote'], { input: content, encoding: 'utf-8' });
+  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote', '--no-config'], { input: content, encoding: 'utf-8' });
 
 /** Loads a rendered fetcher as a module, with `env` set, and fetch replaced by `answer`. */
 function loadFetcher(content: string, env: Record<string, string | undefined>) {

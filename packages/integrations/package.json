@@ -20,7 +20,17 @@
   "nx": {
     "tags": [
       "type:integration"
-    ]
+    ],
+    "targets": {
+      "test": {
+        "inputs": [
+          "...",
+          {
+            "runtime": "node tools/fixtures-hash.mjs integrations"
+          }
+        ]
+      }
+    }
   },
   "dependencies": {
     "@nx-archweave/shared": "workspace:*",

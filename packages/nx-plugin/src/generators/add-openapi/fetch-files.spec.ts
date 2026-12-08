@@ -11,7 +11,7 @@ const FETCH_FILES = `${generatorFilesDir('add-openapi', import.meta.url)}/fetch`
 /** Prettier's output for `content` with a new Nx workspace's .prettierrc (singleQuote). Run as its own
  * process: Prettier 3 loads its plugins with a dynamic import, which Jest's module system refuses. */
 const prettier = (path: string, content: string): string =>
-  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote'], { input: content, encoding: 'utf-8' });
+  execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--stdin-filepath', path, '--single-quote', '--no-config'], { input: content, encoding: 'utf-8' });
 const TOKEN = 'Bearer test-only-token';
 const SECRET_SEGMENT = 'secret-segment';
 

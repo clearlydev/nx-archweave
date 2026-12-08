@@ -75,7 +75,11 @@
           "{workspaceRoot}/README.ko-KR.md",
           "{workspaceRoot}/packages/*/README.md",
           "{workspaceRoot}/docs/*.md",
-          "{workspaceRoot}/docs/ko-KR/*.md"
+          "{workspaceRoot}/docs/ko-KR/*.md",
+          "{workspaceRoot}/packages/nx-plugin/src/generators/*/schema.json",
+          "{workspaceRoot}/packages/integrations/src/catalog/plugin-catalog.ts",
+          "{workspaceRoot}/packages/template-engine/src/ai-hosts/ai-hosts.ts",
+          "{workspaceRoot}/packages/shared/src/lib/spawnable-command.ts"
         ]
       },
       "bundle": {

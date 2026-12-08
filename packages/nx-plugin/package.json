@@ -114,7 +114,10 @@
           "{workspaceRoot}/docs/ko-KR/*.md",
           "{workspaceRoot}/README.md",
           "{workspaceRoot}/README.ko-KR.md",
-          "{workspaceRoot}/AGENTS.md"
+          "{workspaceRoot}/AGENTS.md",
+          {
+            "runtime": "node tools/fixtures-hash.mjs doctor eslint-configs integrations"
+          }
         ]
       }
     }
