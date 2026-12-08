@@ -548,6 +548,20 @@ describe('runInit — backend section', () => {
     return tree;
   }
 
+  it('a rerun wires the api app toolkit.config.json records', () => {
+    const tree = treeWithApiApp();
+    tree.delete('apps/api/project.json');
+    tree.write('apps/backend/project.json', `${JSON.stringify({ name: 'backend', projectType: 'application', tags: [] }, null, 2)}\n`);
+    tree.write('apps/backend/src/main.ts', "import { NestFactory } from '@nestjs/core';\n");
+    tree.write('toolkit.config.json', `${JSON.stringify({ api: { root: 'apps/backend' } }, null, 2)}\n`);
+    const report = runInit(tree, { preset: 'solo', frontend: 'react-vite', backend: 'nest' }, CLEAN);
+    const backend = section(report, 'backend');
+    const added = backend?.report?.kind === 'backend' ? backend.report.report : null;
+    expect([added?.refused, added?.apiName]).toEqual([undefined, 'backend']);
+    expect(JSON.parse(tree.read('apps/backend/project.json', 'utf-8') ?? '{}').tags).toContain('scope:backend');
+    expect(JSON.parse(tree.read('toolkit.config.json', 'utf-8') ?? '{}').api).toEqual({ root: 'apps/backend' });
+  });
+
   it('runs the backend section when backend is express, forwarding applyEslint', () => {
     const tree = treeWithApiApp();
     const report = runInit(
