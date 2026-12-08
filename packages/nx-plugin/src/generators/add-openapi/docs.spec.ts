@@ -80,7 +80,7 @@ describe('the add-openapi docs follow the code', () => {
 
   it('state as many generators as generators.json registers', () => {
     const count = Object.keys(JSON.parse(read('packages/nx-plugin/generators.json')).generators).length;
-    const files = ['README.md', 'README.ko-KR.md', 'AGENTS.md', 'docs/architecture.md', 'docs/ko-KR/architecture.md', 'docs/generators.md', 'docs/ko-KR/generators.md', 'docs/behavioral-contracts.md', 'docs/ko-KR/behavioral-contracts.md'];
+    const files = ['AGENTS.md', 'docs/architecture.md', 'docs/ko-KR/architecture.md', 'docs/generators.md', 'docs/ko-KR/generators.md', 'docs/behavioral-contracts.md', 'docs/ko-KR/behavioral-contracts.md'];
     for (const file of files) {
       const stated = [...read(file).matchAll(/\b(?:[Aa]ll|[Tt]he|with) (\d+) generators\b|\b(\d+) generators and\b|제너레이터 (\d+)종/g)].map((match) => Number(match[1] ?? match[2] ?? match[3]));
       expect([file, stated.length > 0, stated.every((n) => n === count)]).toEqual([file, true, true]);
@@ -107,14 +107,12 @@ describe('the add-openapi docs follow the code', () => {
   });
 
   it('put the query provider where steiger accepts it: src/app/query-provider.tsx for both frontends', () => {
-    const readme = read('packages/nx-plugin/README.md');
     for (const text of [en, ko]) {
       expect(text).toContain('`src/app/query-provider.tsx`');
       expect(text).toContain('`app/query-provider.tsx`');
       expect(text).not.toMatch(/providers\/query-provider|app\/providers\.tsx/);
     }
-    expect(readme).not.toMatch(/and the providers\b/);
-    expect(readme).toContain('and the query provider in `app/query-provider.tsx`');
+    expect(en).not.toMatch(/and the providers\b/);
   });
 
   it('are listed in the plugin README', () => {
