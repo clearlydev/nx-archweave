@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'jsonc-parser';
-import { runAddOpenApi } from './generator.ts';
+import { runAddOpenApi, TRAILING_SLASH_DOCS } from './generator.ts';
 import { renderAddOpenApiReport } from './render.ts';
 
 // Nx 24.1.0's files, as create-nx-archweave's react-vite + nest workspace has them
@@ -506,9 +506,11 @@ describe('add-openapi — the app', () => {
 
   // a re-run replaces shared/proxy/proxy.ts only when it is a proxy an earlier version wrote, byte for byte
   const PREVIOUS_PROXY = readFileSync(join(__dirname, '__fixtures__/proxy-0.8.0-0.9.2.ts.txt'), 'utf-8');
+  const PROXY_093 = readFileSync(join(__dirname, '__fixtures__/proxy-0.9.3-0.9.4.ts.txt'), 'utf-8');
   it.each([
     ['as 0.8.0–0.9.2 wrote it', 'applied', () => PREVIOUS_PROXY, 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged)'],
     ['as 0.8.0–0.9.2 wrote it, one character changed', 'kept', () => PREVIOUS_PROXY.replace('localhost:3000', 'localhost:3001'), 'as it was', 'it differs from the proxy this version writes'],
+    ['as 0.9.3–0.9.4 wrote it', 'applied', () => PROXY_093, 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged)'],
     ['as 0.8.0–0.9.2 wrote it, with CRLF line endings', 'applied', () => PREVIOUS_PROXY.replace(/\n/g, '\r\n'), 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged; written with LF line endings)'],
     ['as this version writes it', 'already-applied', (now: string) => now, 'now', 'apps/web/src/shared/proxy/proxy.ts: already set up — no change'],
     ['as this version writes it, with CRLF line endings', 'already-applied', (now: string) => now.replace(/\n/g, '\r\n'), 'as it was', 'apps/web/src/shared/proxy/proxy.ts: already set up — no change'],
@@ -522,6 +524,17 @@ describe('add-openapi — the app', () => {
     const report = runAddOpenApi(tree, {});
     expect([outcomes(report)[PROXY], read(tree, PROXY) === (after === 'now' ? now : before)]).toEqual([outcome, true]);
     expect(renderAddOpenApiReport(report)).toContain(said);
+  });
+
+  // the generator can't tell whether an API's routes end in a slash; a document from a Nest app built
+  // here means Nest, whose routes answer both
+  it.each([
+    ['next', 'url', true],
+    ['next', 'nest', false],
+    ['react-vite', 'url', false],
+  ] as const)('%s app, %s input: a line pointing to the trailing-slash docs → %s', (frontend, input, pointed) => {
+    const next = runAddOpenApi(workspace(frontend), { input }).nextSteps.join('\n');
+    expect(next.includes(`If your API's routes end in a slash, see: ${TRAILING_SLASH_DOCS}`)).toBe(pointed);
   });
 
   it('Next.js without the @/* alias: the route imports shared/proxy by a relative path', () => {

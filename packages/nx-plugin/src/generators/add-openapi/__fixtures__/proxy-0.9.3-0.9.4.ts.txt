@@ -1,0 +1,181 @@
+/**
+ * The browser calls this app's own origin under /api; app/api/[[...path]]/route.ts hands each
+ * request here, and it goes on to the API at API_URL. API_URL is read on every request, so a new
+ * address needs a restart, not a rebuild. Only /api, or a path under it made of plain segments,
+ * is forwarded, and always to API_URL's origin (a path in API_URL is ignored).
+ */
+const DEFAULT_API_URL = 'http://localhost:3000';
+
+// Hop-by-hop headers belong to one connection; fetch asks for and decodes its own encoding, and
+// can't send `expect`. The client-address headers are as easy to make up as x-forwarded-for, and
+// some servers take x-original-url or x-rewrite-url over the path they were sent.
+const DROPPED_REQUEST_HEADERS = [
+  'connection',
+  'keep-alive',
+  'proxy-connection',
+  'transfer-encoding',
+  'te',
+  'trailer',
+  'upgrade',
+  'host',
+  'content-length',
+  'accept-encoding',
+  'forwarded',
+  'expect',
+  'proxy-authorization',
+  'http2-settings',
+  'x-real-ip',
+  'true-client-ip',
+  'cf-connecting-ip',
+  'x-client-ip',
+  'x-original-url',
+  'x-rewrite-url',
+];
+// fetch has already decoded the body, so its encoding and length no longer match it; the rest
+// belong to the connection to the API.
+const DROPPED_RESPONSE_HEADERS = [
+  'content-encoding',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'keep-alive',
+  'trailer',
+  'upgrade',
+  'proxy-connection',
+];
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]+$/i;
+
+const decode = (segment: string): string | null => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+};
+
+/** A segment is decoded once and checked up to its first `;`, which servers like Tomcat and Jetty
+ * read as the start of a path parameter (they resolve `..;` as `..`). Empty, `.` or `..` there, a
+ * slash anywhere, or an escape still left after the one decoding could step out of /api. */
+const isPlain = (segment: string): boolean => {
+  const decoded = decode(segment);
+  if (decoded === null || /%(2e|2f|5c|3b)/i.test(decoded)) return false;
+  const name = decoded.split(';')[0];
+  return name !== '' && name !== '.' && name !== '..' && !/[/\\]/.test(decoded);
+};
+
+/** /api itself, or a path under it made of plain segments. */
+const isApiPath = (pathname: string): boolean => {
+  const [first, ...rest] = pathname.split('/').slice(1);
+  return first === 'api' && rest.every(isPlain);
+};
+
+/** The API's URL for the request, or null when the path isn't /api or a plain one under it. */
+function apiUrl(request: URL, apiOrigin: string): URL | null {
+  if (!isApiPath(request.pathname)) return null;
+  const url = new URL(`${request.pathname}${request.search}`, apiOrigin);
+  return url.origin === apiOrigin ? url : null;
+}
+
+/** Copies `source` without `dropped` and the headers its Connection header names, which are
+ * hop-by-hop too (a name there that isn't a header name is skipped). */
+function withoutHopByHop(source: Headers, dropped: string[]): Headers {
+  const headers = new Headers(source);
+  const connection = headers.get('connection') ?? '';
+  const named = connection.split(',').map((name) => name.trim());
+  for (const name of [...dropped, ...named]) {
+    if (HEADER_NAME.test(name)) headers.delete(name);
+  }
+  return headers;
+}
+
+function requestHeaders(request: Request, url: URL): Headers {
+  const headers = withoutHopByHop(request.headers, DROPPED_REQUEST_HEADERS);
+  // incoming x-forwarded-* are dropped; host and proto are set from the request URL. With next start
+  // its host is the one Next.js serves on, but its scheme follows an X-Forwarded-Proto the client
+  // sent, so the API can't take x-forwarded-proto as proof the client used https
+  for (const name of [...headers.keys()]) {
+    if (name.startsWith('x-forwarded-')) headers.delete(name);
+  }
+  headers.set('x-forwarded-host', url.host);
+  headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
+  // No x-forwarded-for: a Route Handler can't tell a real client address from one the client
+  // made up. If a proxy you trust in front of Next.js sets the client address, pass it on here.
+  return headers;
+}
+
+/** API_URL's origin, or null when it isn't an http(s) URL. */
+function apiOriginOf(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const http = url.protocol === 'http:' || url.protocol === 'https:';
+    return http ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An absolute Location on the API's origin whose path this proxy would forward (/api, or plain
+ * segments under it) becomes that path on this app, so the browser never sees the API's address.
+ * Any other Location is left as the API sent it: a path like //host, taken off its origin, would
+ * send the browser to another site. */
+function rewriteLocation(location: string, apiOrigin: string): string {
+  try {
+    const url = new URL(location);
+    if (url.origin !== apiOrigin || !isApiPath(url.pathname)) return location;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return location;
+  }
+}
+
+export async function proxyToApi(request: Request): Promise<Response> {
+  const apiOrigin = apiOriginOf(process.env.API_URL || DEFAULT_API_URL);
+  if (apiOrigin === null) {
+    console.error('proxy: API_URL is not an http(s) URL');
+    return new Response('API_URL is not an http(s) URL', { status: 502 });
+  }
+  const url = new URL(request.url);
+  const target = apiUrl(url, apiOrigin);
+  if (target === null) return new Response(null, { status: 404 });
+  const hasBody =
+    request.method !== 'GET' &&
+    request.method !== 'HEAD' &&
+    request.body !== null;
+  const outgoing = requestHeaders(request, url);
+  // the body is passed on as it arrives, not read whole first; fetch only keeps its length when told
+  const length = request.headers.get('content-length');
+  if (hasBody && length !== null) outgoing.set('content-length', length);
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method,
+    headers: outgoing,
+    body: hasBody ? request.body : undefined,
+    duplex: hasBody ? 'half' : undefined,
+    redirect: 'manual',
+  };
+  let response: Response;
+  try {
+    response = await fetch(target, init);
+  } catch (error) {
+    // only the code, or the error's name when there is none (fetch rejects a status it can't
+    // hold, like 600, that way): the error's message names the API's host and port
+    const failure = error as {
+      name?: unknown;
+      cause?: { code?: unknown; name?: unknown };
+    };
+    const reason = `could not reach the API (${String(failure.cause?.code ?? failure.cause?.name ?? failure.name ?? 'no error code')})`;
+    console.error(`proxy: ${reason}`);
+    return new Response(reason, { status: 502 });
+  }
+  // a Response can only carry 200-599; the reason phrase isn't passed on, so it can't break one
+  if (response.status < 200 || response.status > 599) {
+    const reason = `the API answered status ${response.status}`;
+    console.error(`proxy: ${reason}`);
+    return new Response(reason, { status: 502 });
+  }
+  const headers = withoutHopByHop(response.headers, DROPPED_RESPONSE_HEADERS);
+  const location = headers.get('location');
+  if (location !== null) {
+    headers.set('location', rewriteLocation(location, apiOrigin));
+  }
+  return new Response(response.body, { status: response.status, headers });
+}

@@ -84,6 +84,9 @@ function filesUnder(tree: Tree, root: string): string[] {
 
 const SNAPSHOT_FILE = 'openapi/api.json';
 
+/** Where the docs say which next.config.js setting an API whose routes end in a slash needs. */
+export const TRAILING_SLASH_DOCS = 'https://github.com/clearlydev/nx-archweave/blob/main/docs/generators.md#trailing-slashes-with-nextjs';
+
 const UNRECOGNIZED: Record<string, string> = {
   'no-nx-webpack-plugin': 'no NxAppWebpackPlugin call',
   'several-nx-webpack-plugins': 'more than one NxAppWebpackPlugin call',
@@ -340,8 +343,10 @@ const KEPT: [string, string][] = [
 const keptReason = (path: string): string | undefined => KEPT.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1];
 
 /** SHA-256 of app files as earlier versions wrote them (LF line endings), by name: a file still equal
- * to one is replaced on a re-run. shared/proxy/proxy.ts: 0.8.0–0.9.2. */
-const PREVIOUS: [string, string[]][] = [['shared/proxy/proxy.ts', ['11f23620a774c11c6aa2ed619fed66fa989f6d8fc4e45bdb49d6ad63d15de1ee']]];
+ * to one is replaced on a re-run. shared/proxy/proxy.ts: 0.8.0–0.9.2, then 0.9.3–0.9.4. */
+const PREVIOUS: [string, string[]][] = [
+  ['shared/proxy/proxy.ts', ['11f23620a774c11c6aa2ed619fed66fa989f6d8fc4e45bdb49d6ad63d15de1ee', 'caf404596612776d8eb873f7238bfe86fc0ef992f0add23f5a091b09f9102b64']],
+];
 const previousHashes = (path: string): string[] => PREVIOUS.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1] ?? [];
 
 /** Renders a template folder whose files sit under `src/` into the app's source root. */
@@ -398,6 +403,10 @@ function wireApp(context: Context, app: { root: string; sourceRoot: string; fram
   const served = nextApiRoutes(app.root, files).served;
   if (served.length > 0) {
     context.nextSteps.push('These routes under /api are answered by Next.js itself, so their paths never reach the API:', ...served.map((route) => `  - ${route}`));
+  }
+  // a Nest app's routes answer with and without a trailing slash; another API's may not
+  if (input !== 'nest') {
+    context.nextSteps.push(`If your API's routes end in a slash, see: ${TRAILING_SLASH_DOCS}`);
   }
   context.nextSteps.push(
     `Wrap the root layout's children in QueryProvider, in ${routerDir}/layout.tsx:`,

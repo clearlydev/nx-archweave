@@ -2,7 +2,8 @@
  * The browser calls this app's own origin under /api; app/api/[[...path]]/route.ts hands each
  * request here, and it goes on to the API at API_URL. API_URL is read on every request, so a new
  * address needs a restart, not a rebuild. Only /api, or a path under it made of plain segments,
- * is forwarded, and always to API_URL's origin (a path in API_URL is ignored).
+ * is forwarded (a trailing slash kept as it came), always to API_URL's origin (a path in API_URL is
+ * ignored).
  */
 const DEFAULT_API_URL = 'http://localhost:3000';
 
@@ -63,10 +64,12 @@ const isPlain = (segment: string): boolean => {
   return name !== '' && name !== '.' && name !== '..' && !/[/\\]/.test(decoded);
 };
 
-/** /api itself, or a path under it made of plain segments. */
+/** /api itself, or a path under it made of plain segments; one trailing slash is the path's own
+ * (Next.js's trailingSlash, an API whose routes end in one), an empty segment anywhere else isn't. */
 const isApiPath = (pathname: string): boolean => {
   const [first, ...rest] = pathname.split('/').slice(1);
-  return first === 'api' && rest.every(isPlain);
+  const segments = rest.at(-1) === '' ? rest.slice(0, -1) : rest;
+  return first === 'api' && segments.every(isPlain);
 };
 
 /** The API's URL for the request, or null when the path isn't /api or a plain one under it. */
@@ -117,11 +120,21 @@ function apiOriginOf(value: string): string | null {
 /** An absolute Location on the API's origin whose path this proxy would forward (/api, or plain
  * segments under it) becomes that path on this app, so the browser never sees the API's address.
  * Any other Location is left as the API sent it: a path like //host, taken off its origin, would
- * send the browser to another site. */
-function rewriteLocation(location: string, apiOrigin: string): string {
+ * send the browser to another site. So is the request's own path with one slash added: with
+ * Next.js's default trailingSlash, Next.js removes that slash again before this route runs, and the
+ * rewritten path would loop. */
+function rewriteLocation(
+  location: string,
+  apiOrigin: string,
+  request: URL,
+): string {
   try {
     const url = new URL(location);
     if (url.origin !== apiOrigin || !isApiPath(url.pathname)) return location;
+    // a request already ending in a slash can't match: its path + '/' ends in an empty segment
+    const ownPathWithSlash =
+      url.pathname === `${request.pathname}/` && url.search === request.search;
+    if (ownPathWithSlash) return location;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return location;
@@ -175,7 +188,7 @@ export async function proxyToApi(request: Request): Promise<Response> {
   const headers = withoutHopByHop(response.headers, DROPPED_RESPONSE_HEADERS);
   const location = headers.get('location');
   if (location !== null) {
-    headers.set('location', rewriteLocation(location, apiOrigin));
+    headers.set('location', rewriteLocation(location, apiOrigin, url));
   }
   return new Response(response.body, { status: response.status, headers });
 }
