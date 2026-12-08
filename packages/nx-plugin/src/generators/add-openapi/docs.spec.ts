@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OPENAPI_DEPENDENCIES, openApiCiLines } from '@nx-archweave/template-engine';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
+import { TRAILING_SLASH_DOCS } from './generator.ts';
 
 const ROOT = join(__dirname, '../../../../..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf-8');
@@ -31,14 +32,47 @@ describe('the add-openapi docs follow the code', () => {
     }
   });
 
+  // GitHub's heading anchor: lower case, punctuation other than - dropped, spaces as -
+  const anchors = (text: string) => [...text.matchAll(/^#{2,6} (.+)$/gm)].map((match) => match[1].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-'));
+
+  it("have the heading the report's trailing-slash line links to, in both languages", () => {
+    expect(TRAILING_SLASH_DOCS).toBe('https://github.com/clearlydev/nx-archweave/blob/main/docs/generators.md#trailing-slashes-with-nextjs');
+    expect(anchors(en)).toContain('trailing-slashes-with-nextjs');
+    expect(anchors(ko)).toContain('nextjs와-끝-슬래시');
+    expect(en).toContain('](#trailing-slashes-with-nextjs)');
+    expect(ko).toContain('](#nextjs와-끝-슬래시)');
+  });
+
+  it("say what skipTrailingSlashRedirect does to pages", () => {
+    expect(en).toContain('the setting changes pages too: `/about/` answers 200 with the same page as `/about` instead of redirecting to it');
+    expect(en).toContain('`href="team"` is `/about/team` from `/about/` and `/team` from `/about`');
+    expect(ko).toContain('이 설정은 페이지에도 영향을 줘요. `/about/`이 `/about`으로 리다이렉트하지 않고 같은 페이지를 200으로 보여 줘요');
+    expect(ko).toContain('`href="team"`은 `/about/`에서 `/about/team`, `/about`에서 `/team`');
+  });
+
+  it('say which Nest app --input=nest uses, and where add-backend records it', () => {
+    expect(en).toContain('`nest` — the Nest app add-backend recorded (`api.root` in `toolkit.config.json`; without a record, the one in a folder named `api`)');
+    expect(ko).toContain('`nest` — add-backend가 기록한 Nest 앱(`toolkit.config.json`의 `api.root`, 기록이 없으면 `api` 폴더의 앱)');
+    expect(en).toContain("add-backend records the api's folder in `toolkit.config.json`");
+    expect(ko).toContain('add-backend는 api 폴더를 `toolkit.config.json`에 기록해요');
+  });
+
   it('say what the Next.js proxy does and does not do', () => {
     expect(en).toContain('Each path segment is decoded once and checked up to its first `;`');
-    expect(en).toContain("Next.js's `trailingSlash: true` isn't supported");
+    expect(en).toContain("Next.js's `trailingSlash: true` now works with the `/api` proxy");
+    expect(en).toContain('a path ending in one slash is forwarded as it came');
+    expect(en).toContain('**An API outside the workspace**');
+    expect(en).toContain('needs `skipTrailingSlashRedirect: true` in `next.config.js`');
+    expect(ko).toContain('이제 Next.js의 `trailingSlash: true`가 `/api` 프록시에서 동작해요');
+    expect(ko).toContain('**워크스페이스 밖의 API**');
+    // the measurements behind it live in the pull request, not in the docs
+    for (const text of [en, ko]) expect(text).not.toMatch(/^\| `next\.config\.js` \|/m);
     expect(en).toContain("The proxy doesn't send `x-forwarded-for`, because a Route Handler can't tell a real client address from one the client made up.");
     expect(en).toContain('Path segments holding an encoded `/` or `\\` are refused');
     expect(en).toContain("The proxy sits in `shared/proxy`, apart from `shared/api`: don't import it from client code.");
     expect(ko).toContain('경로 조각은 한 번 디코딩한 뒤 첫 `;` 앞까지를 검사해요');
-    expect(ko).toContain('Next.js의 `trailingSlash: true`는 지원하지 않아요');
+    expect(ko).toContain('슬래시 하나로 끝나는 경로를 받은 그대로 넘겨요');
+    expect(ko).toContain('`next.config.js`에 `skipTrailingSlashRedirect: true`를 넣으세요');
     expect(ko).toContain('프록시는 `x-forwarded-for`를 보내지 않아요.');
     expect(ko).toContain('인코딩된 `/`나 `\\`가 든 경로 조각은 거절해요');
     expect(ko).toContain('프록시는 `shared/api`와 따로 `shared/proxy`에 둬요. 클라이언트 코드에서 import하지 마세요.');

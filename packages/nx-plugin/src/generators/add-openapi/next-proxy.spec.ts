@@ -60,6 +60,9 @@ describe('the Next.js /api proxy', () => {
     ['/api/posts?next=http://localhost:3003/x', '/api/posts?next=http://localhost:3003/x'],
     ['/api/@localhost:3003/x', '/api/@localhost:3003/x'],
     ['/api/items;v=2', '/api/items;v=2'],
+    ['/api/items/', '/api/items/'],
+    ['/api/', '/api/'],
+    ['/api/items/?page=2', '/api/items/?page=2'],
     ['/api//localhost:3003/x', 'refused'],
     ['/api/http://localhost:3003/x', 'refused'],
     ['//localhost:3003/api/x', 'refused'],
@@ -78,6 +81,8 @@ describe('the Next.js /api proxy', () => {
     ['/api/.;/health', 'refused'],
     ['/api/..;foo/health', 'refused'],
     ['/api/;foo', 'refused'],
+    ['/api/items//', 'refused'],
+    ['/api//', 'refused'],
     ['/api/%c0', 'refused'],
     ['/api/%ff', 'refused'],
   ])('%s → %s', async (path, forwarded) => {
@@ -226,6 +231,17 @@ describe('the Next.js /api proxy', () => {
     [`${API}/api/%2F%2Fevil.example/x`, 'an encoded // under /api'],
     [`${API}/api/%5Cevil.example`, 'an encoded \\ under /api'],
     [`${API}/api/%2e%2e/secret`, 'an encoded .. under /api'],
+    ['https://api.test:4000/api/posts/', "another scheme on the API's host"],
+    ['http://api.test:4001/api/posts/', "another port on the API's host"],
+    ['http://evil.example/api/posts/', 'another origin, with a path under /api ending in a slash'],
+    [`${API}/api/posts//`, 'two slashes at the end'],
+    [`${API}/api//`, 'an empty segment, then a trailing slash'],
+    [`${API}/api/%2e%2e/`, 'an encoded .. with a trailing slash'],
+    [`${API}/api/x%2F/`, 'an encoded / with a trailing slash'],
+    [`${API}/api/%5C/`, 'an encoded \\ with a trailing slash'],
+    [`${API}/api/%3b/`, 'an encoded ; with a trailing slash'],
+    [`${API}/api/..;/`, 'a ..; segment with a trailing slash'],
+    [`${API}/api/../secret/`, 'a .. that leaves /api'],
   ])('leaves the Location %s (%s) as it is', async (location) => {
     answer = () => new Response(null, { status: 302, headers: { location } });
     expect((await send('/api/session')).headers.get('location')).toBe(location);
@@ -236,6 +252,29 @@ describe('the Next.js /api proxy', () => {
     expect((await send('/api/posts', { method: 'POST', body: '{}' })).headers.get('location')).toBe('/api/posts/1?next=//evil.example#//evil.example');
     answer = () => new Response(null, { status: 302, headers: { location: `${API}/api` } });
     expect((await send('/api/x')).headers.get('location')).toBe('/api');
+    answer = () => new Response(null, { status: 307, headers: { location: `${API}/api/items/?page=2` } });
+    expect((await send('/api/x?page=2')).headers.get('location')).toBe('/api/items/?page=2');
+  });
+
+  it('rewrites a Location whose .. the URL parser resolves inside /api to where it leads', async () => {
+    answer = () => new Response(null, { status: 302, headers: { location: `${API}/api/x/../y/` } });
+    expect((await send('/api/x')).headers.get('location')).toBe('/api/y/');
+  });
+
+  // the request's own path with one slash added: with Next.js's default trailingSlash, Next.js removes
+  // that slash again before this route runs, so the rewritten Location would loop in the browser
+  it.each([
+    ['/api/items', `${API}/api/items/`, 'as sent'],
+    ['/api/items?page=2', `${API}/api/items/?page=2`, 'as sent'],
+    ['/api/items?page=2', `${API}/api/items/?page=3`, '/api/items/?page=3'],
+    ['/api/items', `${API}/api/items/x/`, '/api/items/x/'],
+    ['/api/items/', `${API}/api/items/?page=2`, '/api/items/?page=2'],
+    ['/api/items', `${API}/api/items`, '/api/items'],
+    ['/api/items', '/api/items/', 'as sent'],
+    ['/api/items', 'http://other.test/api/items/', 'as sent'],
+  ])('a request to %s answered with Location %s → %s', async (path, location, expected) => {
+    answer = () => new Response(null, { status: 307, headers: { location } });
+    expect((await send(path)).headers.get('location')).toBe(expected === 'as sent' ? location : expected);
   });
 
   it('drops client-address and URL-override headers a client can make up', async () => {

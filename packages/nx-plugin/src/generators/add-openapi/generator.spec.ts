@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'jsonc-parser';
-import { runAddOpenApi } from './generator.ts';
+import { runAddOpenApi, TRAILING_SLASH_DOCS } from './generator.ts';
 import { renderAddOpenApiReport } from './render.ts';
 
 // Nx 24.1.0's files, as create-nx-archweave's react-vite + nest workspace has them
@@ -234,6 +234,64 @@ describe('add-openapi refusals (nothing written)', () => {
 });
 
 const outcomes = (report: ReturnType<typeof runAddOpenApi>) => Object.fromEntries(report.steps.map((step) => [step.file, step.outcome]));
+
+// toolkit.config.json's api.root, recorded by add-backend: --input=nest uses the Nest app there
+describe('add-openapi — the api add-backend recorded', () => {
+  const recordApi = (tree: Tree, api: unknown) => tree.write('toolkit.config.json', json({ api }));
+  const moveApi = (tree: Tree, root: string) => {
+    for (const file of ['project.json', 'tsconfig.app.json', 'eslint.config.mjs', 'webpack.config.js', 'src/main.ts']) {
+      const text = read(tree, `apps/api/${file}`);
+      if (text === null) continue;
+      tree.write(`${root}/${file}`, file === 'project.json' ? text.replace(/apps\/api/g, root).replace('"@a/api"', '"@a/backend"') : text);
+      tree.delete(`apps/api/${file}`);
+    }
+  };
+
+  it('uses the Nest app at the recorded root; without the record it finds none there', () => {
+    const tree = workspace();
+    moveApi(tree, 'apps/backend');
+    expect(refusal(tree).report.refusal).toEqual({ reason: 'no-nest-app' });
+    recordApi(tree, { root: 'apps/backend' });
+    const report = runAddOpenApi(tree, {});
+    expect([report.refusal, tree.exists('apps/backend/src/openapi.ts')]).toEqual([null, true]);
+    expect(report.nextSteps.join('\n')).toContain('@a/backend keeps using its own DTOs');
+  });
+
+  it('refuses when the recorded root holds no Nest app, even with one in apps/api', () => {
+    const missing = workspace();
+    recordApi(missing, { root: 'apps/backend' });
+    const express = workspace('react-vite', 'express');
+    moveApi(express, 'apps/backend');
+    recordApi(express, { root: 'apps/backend' });
+    for (const tree of [missing, express]) {
+      const { report, text } = refusal(tree);
+      expect(report.refusal).toEqual({ reason: 'recorded-api-not-nest', root: 'apps/backend' });
+      expect(text).toContain('toolkit.config.json records the api at apps/backend, and there is no Nest app there');
+      expect(text).toContain('rerun add-backend with --apiName=<its folder name>');
+      expect(text).toContain('--input=url');
+    }
+  });
+
+  it.each([['../outside'], ['/srv/api'], ['apps/../api'], [7]])('refuses a recorded root %j that is no folder inside the workspace', (root) => {
+    const tree = workspace();
+    recordApi(tree, { root });
+    const { report, text } = refusal(tree);
+    expect(report.refusal).toEqual({ reason: 'invalid-api-record' });
+    expect(text).toContain("toolkit.config.json's api.root isn't a folder inside this workspace");
+  });
+
+  it('url input reads no record', () => {
+    const tree = workspace();
+    recordApi(tree, { root: '../outside' });
+    expect(runAddOpenApi(tree, { input: 'url' }).refusal).toBeNull();
+  });
+
+  it('without a record, still finds a Nest app in a folder named api under another parent', () => {
+    const tree = workspace();
+    moveApi(tree, 'services/api');
+    expect([runAddOpenApi(tree, {}).refusal, tree.exists('services/api/src/openapi.ts')]).toEqual([null, true]);
+  });
+});
 
 describe('add-openapi — nest input on React (Vite): the api', () => {
   it('writes openapi.ts with the global prefix from main.ts, tsconfig.webpack.json, the webpack lines and the lint rule', () => {
@@ -506,9 +564,11 @@ describe('add-openapi — the app', () => {
 
   // a re-run replaces shared/proxy/proxy.ts only when it is a proxy an earlier version wrote, byte for byte
   const PREVIOUS_PROXY = readFileSync(join(__dirname, '__fixtures__/proxy-0.8.0-0.9.2.ts.txt'), 'utf-8');
+  const PROXY_093 = readFileSync(join(__dirname, '__fixtures__/proxy-0.9.3-0.9.4.ts.txt'), 'utf-8');
   it.each([
     ['as 0.8.0–0.9.2 wrote it', 'applied', () => PREVIOUS_PROXY, 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged)'],
     ['as 0.8.0–0.9.2 wrote it, one character changed', 'kept', () => PREVIOUS_PROXY.replace('localhost:3000', 'localhost:3001'), 'as it was', 'it differs from the proxy this version writes'],
+    ['as 0.9.3–0.9.4 wrote it', 'applied', () => PROXY_093, 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged)'],
     ['as 0.8.0–0.9.2 wrote it, with CRLF line endings', 'applied', () => PREVIOUS_PROXY.replace(/\n/g, '\r\n'), 'now', 'apps/web/src/shared/proxy/proxy.ts: updated (the previous template, unchanged; written with LF line endings)'],
     ['as this version writes it', 'already-applied', (now: string) => now, 'now', 'apps/web/src/shared/proxy/proxy.ts: already set up — no change'],
     ['as this version writes it, with CRLF line endings', 'already-applied', (now: string) => now.replace(/\n/g, '\r\n'), 'as it was', 'apps/web/src/shared/proxy/proxy.ts: already set up — no change'],
@@ -522,6 +582,17 @@ describe('add-openapi — the app', () => {
     const report = runAddOpenApi(tree, {});
     expect([outcomes(report)[PROXY], read(tree, PROXY) === (after === 'now' ? now : before)]).toEqual([outcome, true]);
     expect(renderAddOpenApiReport(report)).toContain(said);
+  });
+
+  // the generator can't tell whether an API's routes end in a slash; a document from a Nest app built
+  // here means Nest, whose routes answer both
+  it.each([
+    ['next', 'url', true],
+    ['next', 'nest', false],
+    ['react-vite', 'url', false],
+  ] as const)('%s app, %s input: a line pointing to the trailing-slash docs → %s', (frontend, input, pointed) => {
+    const next = runAddOpenApi(workspace(frontend), { input }).nextSteps.join('\n');
+    expect(next.includes(`If your API's routes end in a slash, see: ${TRAILING_SLASH_DOCS}`)).toBe(pointed);
   });
 
   it('Next.js without the @/* alias: the route imports shared/proxy by a relative path', () => {

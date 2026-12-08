@@ -1151,3 +1151,109 @@ describe('runAddBackend — the shared-types entry Next.js can import values fro
     expect(runAddBackend(tree, { backend: 'nest' }).sharedTypesEntry).toBeUndefined();
   });
 });
+
+// toolkit.config.json's api.root: the folder of the api add-backend wired, read again by add-backend
+// (and init, which runs it) and add-openapi when no --apiName names one
+describe('runAddBackend — the api record', () => {
+  const config = (tree: Tree) => JSON.parse(tree.read('toolkit.config.json', 'utf-8') ?? '{}');
+  const changes = (tree: Tree) => new Map(tree.listChanges().map((change) => [change.path, change.content?.toString('utf-8')]));
+  const webAnd = (apps: Record<string, string>, api?: unknown): Tree => {
+    const tree = createTreeWithEmptyWorkspace();
+    addProject(tree, 'web', 'application');
+    for (const [name, main] of Object.entries(apps)) {
+      addProject(tree, name, 'application');
+      tree.write(`apps/${name}/src/main.ts`, main);
+    }
+    tree.write('package.json', `${JSON.stringify({ name: 'my-app', private: true }, null, 2)}\n`);
+    tree.write('eslint.config.mjs', NX_DEFAULT_ESLINT);
+    if (api !== undefined) tree.write('toolkit.config.json', `${JSON.stringify({ api }, null, 2)}\n`);
+    return tree;
+  };
+  const backendTagged = (tree: Tree) =>
+    ['api', 'backend'].filter((name) => tree.exists(`apps/${name}/project.json`) && JSON.parse(tree.read(`apps/${name}/project.json`, 'utf-8')!).tags.includes('scope:backend'));
+
+  it('records the api it wires, says so once, and a second run leaves the record', () => {
+    const tree = webAnd({ api: NEST_MAIN });
+    const first = runAddBackend(tree, { backend: 'nest' });
+    expect([first.refused, config(tree).api, first.apiRecord]).toEqual([undefined, { root: 'apps/api' }, { root: 'apps/api', action: 'added' }]);
+    expect(renderAddBackendReport(first, false)).toContain('toolkit.config.json: api "apps/api" recorded — add-backend and add-openapi use this app from now on');
+    const second = runAddBackend(tree, { backend: 'nest' });
+    expect(second.apiRecord).toEqual({ root: 'apps/api', action: 'present' });
+    expect(renderAddBackendReport(second, false)).not.toContain('toolkit.config.json: api');
+  });
+
+  it('records the app --apiName names', () => {
+    const tree = webAnd({ backend: NEST_MAIN });
+    const report = runAddBackend(tree, { backend: 'nest', apiName: 'backend' });
+    expect([report.refused, config(tree).api, backendTagged(tree)]).toEqual([undefined, { root: 'apps/backend' }, ['backend']]);
+  });
+
+  it('without --apiName, wires the recorded app instead of refusing it as one in another folder', () => {
+    const tree = webAnd({ backend: NEST_MAIN }, { root: 'apps/backend' });
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect([report.refused, report.apiName, report.apiRecord, backendTagged(tree)]).toEqual([undefined, 'backend', { root: 'apps/backend', action: 'present' }, ['backend']]);
+  });
+
+  it('reads a recorded root written with ./ or a trailing slash', () => {
+    const tree = webAnd({ backend: NEST_MAIN }, { root: './apps/backend/' });
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect([report.refused, backendTagged(tree)]).toEqual([undefined, ['backend']]);
+  });
+
+  it('--apiName wins over the record, and the record follows it, keeping the rest of the api section', () => {
+    const tree = webAnd({ api: NEST_MAIN, backend: NEST_MAIN }, { root: 'apps/backend', note: 'kept' });
+    const report = runAddBackend(tree, { backend: 'nest', apiName: 'api' });
+    expect([report.refused, config(tree).api, report.apiRecord, backendTagged(tree)]).toEqual([
+      undefined,
+      { root: 'apps/api', note: 'kept' },
+      { root: 'apps/api', action: 'updated', previous: 'apps/backend' },
+      ['api'],
+    ]);
+    expect(renderAddBackendReport(report, false)).toContain('toolkit.config.json: api changed from "apps/backend" to "apps/api"');
+  });
+
+  it('refuses, and writes nothing, when the recorded folder holds no application', () => {
+    const tree = webAnd({ api: NEST_MAIN }, { root: 'apps/backend' });
+    const before = changes(tree);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect([report.refused, report.apiRoot, changes(tree)]).toEqual(['recorded-api-missing', 'apps/backend', before]);
+    const text = renderAddBackendReport(report, false);
+    expect(text).toContain('Refused: toolkit.config.json records the api at apps/backend, and there is no application there.');
+    expect(text).toContain('pass --apiName=<its folder name>');
+  });
+
+  it.each<[unknown, string]>([
+    ['../outside', 'a folder above the workspace'],
+    ['/srv/api', 'an absolute path'],
+    ['apps/../../api', 'a .. segment'],
+    ['C:/work/api', 'a drive letter'],
+    ['apps\\api', 'a backslash'],
+    ['apps//api', 'an empty segment'],
+    ['', 'empty'],
+    ['.', 'the workspace root'],
+    [42, 'not a string'],
+  ])('refuses, and writes nothing, for a recorded root %j (%s)', (root) => {
+    const tree = webAnd({ api: NEST_MAIN }, { root });
+    const before = changes(tree);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    expect([report.refused, changes(tree)]).toEqual(['invalid-api-record', before]);
+    expect(renderAddBackendReport(report, false)).toContain("Refused: toolkit.config.json's api.root isn't a folder inside this workspace");
+  });
+
+  it.each([[null], ['apps/api'], [{}], [['apps/api']]])('refuses an api section that is %j, not { "root": … }', (api) => {
+    const tree = webAnd({ api: NEST_MAIN }, api);
+    expect(runAddBackend(tree, { backend: 'nest' }).refused).toBe('invalid-api-record');
+  });
+
+  it('--apiName replaces a record it would refuse', () => {
+    const tree = webAnd({ api: NEST_MAIN }, { root: '../outside' });
+    const report = runAddBackend(tree, { backend: 'nest', apiName: 'api' });
+    expect([report.refused, config(tree).api, report.apiRecord?.action]).toEqual([undefined, { root: 'apps/api' }, 'updated']);
+  });
+
+  it('--dryRun records nothing and reports the record it would add', () => {
+    const tree = webAnd({ api: NEST_MAIN });
+    const report = runAddBackend(tree, { backend: 'nest', dryRun: true });
+    expect([tree.exists('toolkit.config.json'), report.apiRecord]).toEqual([false, { root: 'apps/api', action: 'added' }]);
+  });
+});

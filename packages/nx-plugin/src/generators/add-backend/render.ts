@@ -7,7 +7,18 @@ export interface TagResult {
 export interface AddBackendReport {
   backend: 'express' | 'nest';
   apiName: string;
-  refused?: 'missing-api-project' | 'api-elsewhere' | 'ambiguous-frontend' | 'no-frontend' | 'frontend-not-found' | 'invalid-project-json';
+  refused?:
+    | 'missing-api-project'
+    | 'api-elsewhere'
+    | 'ambiguous-frontend'
+    | 'no-frontend'
+    | 'frontend-not-found'
+    | 'invalid-project-json'
+    /** toolkit.config.json's api isn't `{ "root": <a folder inside the workspace> }`. */
+    | 'invalid-api-record'
+    /** No application at the root toolkit.config.json records (`apiRoot`). */
+    | 'recorded-api-missing';
+  apiRoot?: string;
   /** Copy-paste official commands (only on the missing-api-project refusal). */
   commands?: string[];
   /** The express range the refusal's commands declare first (express backend, express
@@ -31,6 +42,9 @@ export interface AddBackendReport {
   packageManagerNote?: string;
   /** toolkit.config.json backend persistence (doctor's gate). */
   config?: 'created' | 'updated' | 'unchanged';
+  /** toolkit.config.json's api.root: the folder of the api this run wired (`previous`: the root it
+   * replaced). Absent when the file can't be read as an object. */
+  apiRecord?: { root: string; action: 'added' | 'updated' | 'present'; previous?: string };
   tsconfigPaths: 'added' | 'present' | 'workspace-link' | 'unrecognized' | 'none';
   eslint: 'applied' | 'already-applied' | 'snippet-only' | 'degraded-unrecognized';
   snippet?: string;
@@ -66,6 +80,18 @@ export function renderAddBackendBody(report: AddBackendReport): string {
     lines.push('  add-backend wires a backend app — beside a frontend, or on its own in a backend-only');
     lines.push(`  workspace (create one with: npx create-nx-workspace --preset=${report.backend} --appName=${report.apiName}).`);
     lines.push('  If the backend app has another name, pass --apiName=<its directory name>.');
+    return lines.join('\n');
+  }
+
+  if (report.refused === 'invalid-api-record') {
+    lines.push("Refused: toolkit.config.json's api.root isn't a folder inside this workspace (a relative path like apps/api, without . or .. segments).");
+    lines.push("  Nothing was written. Fix it, or pass --apiName=<the api's folder name> to record the api again.");
+    return lines.join('\n');
+  }
+
+  if (report.refused === 'recorded-api-missing') {
+    lines.push(`Refused: toolkit.config.json records the api at ${report.apiRoot}, and there is no application there.`);
+    lines.push('  Nothing was written. If the api moved, pass --apiName=<its folder name> to record it again.');
     return lines.join('\n');
   }
 
@@ -157,6 +183,15 @@ export function renderAddBackendBody(report: AddBackendReport): string {
   }
   if (report.config !== undefined && report.config !== 'unchanged') {
     lines.push(`  toolkit.config.json: backend "${report.backend}" recorded (${report.config}) — doctor's backend checks now run`);
+  }
+  if (report.apiRecord?.action === 'added') {
+    lines.push(`  toolkit.config.json: api "${report.apiRecord.root}" recorded — add-backend and add-openapi use this app from now on`);
+  } else if (report.apiRecord?.action === 'updated') {
+    lines.push(
+      report.apiRecord.previous === undefined
+        ? `  toolkit.config.json: api recorded as "${report.apiRecord.root}" (the value there wasn't a folder inside the workspace)`
+        : `  toolkit.config.json: api changed from "${report.apiRecord.previous}" to "${report.apiRecord.root}"`,
+    );
   }
   if (report.workspaceGlob !== undefined) {
     const pmName = report.packageManager ?? 'pnpm';

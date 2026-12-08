@@ -24,6 +24,7 @@ import { resolveDryRun } from '../shared/dry-run.ts';
 import { readToolkitConfig, readToolkitConfigFile, TOOLKIT_CONFIG_PATH, treePackageManager } from '../shared/toolkit-config-file.ts';
 import { appendJsonArrayItem, applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
 import { resolveProjectType } from '../shared/project-type.ts';
+import { apiRecordEdit, readApiRecord } from '../shared/api-record.ts';
 import { renderAddBackendReport, type AddBackendReport, type TagResult } from './render.ts';
 
 export interface AddBackendOptions {
@@ -56,7 +57,9 @@ const BACKEND_MAIN = /\bfrom\s+['"](?:@nestjs\/core|express)['"]|\brequire\(\s*[
 
 export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBackendReport {
   const backend = options.backend;
-  const apiName = options.apiName ?? 'api';
+  // --apiName names the api's folder; without it, the folder toolkit.config.json records, else api
+  const record = options.apiName === undefined ? readApiRecord(readToolkitConfig(tree)) : ({ kind: 'none' } as const);
+  const apiName = options.apiName ?? (record.kind === 'root' ? (record.root.split('/').pop() ?? record.root) : 'api');
   const applyEslint = options.applyEslint ?? false;
   const dryRun = options.dryRun ?? false;
   const write = !dryRun;
@@ -68,6 +71,7 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     tsconfigPaths: 'unrecognized',
     eslint: 'snippet-only',
   };
+  if (record.kind === 'invalid') return { ...base, refused: 'invalid-api-record', ...refusalShape };
 
   // devkit's getProjects throws on ANY unparseable project.json — fold that
   // into the refusal contract instead of letting it escape as an exception.
@@ -115,12 +119,13 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     config.root !== '' &&
     config.root !== '.' &&
     resolveProjectType(tree, config.root, undefined) === 'application';
-  const apiNamed = entries.filter(([, config]) => baseNameOf(config.root) === apiName);
+  const apiNamed = entries.filter(([, config]) => (record.kind === 'root' ? config.root === record.root : baseNameOf(config.root) === apiName));
   // An inferred api must also carry tsconfig.app.json — every official backend
   // app generator emits one, a types-only package named `api` does not.
   const apiEntry =
     apiNamed.find(declaredApp) ??
     apiNamed.find((entry) => inferredApp(entry) && tree.exists(`${entry[1].root}/tsconfig.app.json`));
+  if (record.kind === 'root' && apiEntry === undefined) return { ...base, refused: 'recorded-api-missing', apiRoot: record.root, ...refusalShape };
   // A Nest or Express app (its src/main.ts imports @nestjs/core or express) is never a frontend; with
   // no app in the api folder, one elsewhere is what --apiName should name.
   const backendApp = (entry: Entry): boolean =>
@@ -301,17 +306,29 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
   }
 
   // toolkit.config.json: persist the backend axis so doctor's backend checks
-  // gate open — merge-preserving, idempotent.
+  // gate open, and the api's folder so later runs find it — merge-preserving, idempotent.
   let configOutcome: AddBackendReport['config'] = 'unchanged';
+  let apiRecord: AddBackendReport['apiRecord'];
   {
     const { raw: configRaw, parsed: configParsed } = readToolkitConfigFile(tree);
     // an unreadable or non-object file is left alone and reported unchanged
     const parseOk = configRaw === null || configParsed !== null;
     const existing = configParsed ?? {};
+    const edits: [string[], unknown][] = [];
     if (parseOk && existing['backend'] !== backend) {
       configOutcome = configRaw === null ? 'created' : 'updated';
-      if (write) tree.write(TOOLKIT_CONFIG_PATH, applyJsonEdits(configRaw, [[['backend'], backend]]));
+      edits.push([['backend'], backend]);
     }
+    if (parseOk) {
+      const recorded = readApiRecord(configParsed);
+      if (recorded.kind === 'root' && recorded.root === apiConfig.root) {
+        apiRecord = { root: apiConfig.root, action: 'present' };
+      } else {
+        apiRecord = recorded.kind === 'root' ? { root: apiConfig.root, action: 'updated', previous: recorded.root } : { root: apiConfig.root, action: recorded.kind === 'none' ? 'added' : 'updated' };
+        edits.push(apiRecordEdit(configParsed, apiConfig.root));
+      }
+    }
+    if (edits.length > 0 && write) tree.write(TOOLKIT_CONFIG_PATH, applyJsonEdits(configRaw, edits));
   }
 
   // Workspace registration — the link that makes the import resolve. The
@@ -481,6 +498,7 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     sharedTypesPackage: withSharedTypes ? wiring.sharedTypesPackageName : undefined,
     sharedTypesRoot: withSharedTypes ? sharedTypesRoot : undefined,
     config: configOutcome,
+    ...(apiRecord !== undefined ? { apiRecord } : {}),
     packageManager,
     ...(sharedTypesEntry !== undefined ? { sharedTypesEntry } : {}),
     ...(sharedTypesEntryFix !== undefined ? { sharedTypesEntryFix } : {}),

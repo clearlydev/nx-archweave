@@ -49,6 +49,7 @@ import {
 } from '@nx-archweave/template-engine';
 import type { AddOpenApiGeneratorSchema } from './schema.d.ts';
 import { renderAddOpenApiReport, type AddOpenApiReport, type OpenApiInputKind, type OpenApiRefusal, type OpenApiStep, type OpenApiTargetStep } from './render.ts';
+import { readApiRecord } from '../shared/api-record.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
 import { resolveProjectType } from '../shared/project-type.ts';
 import { applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
@@ -64,9 +65,10 @@ const baseNameOf = (root: string): string => root.split('/').pop() ?? root;
 
 /** The Nest app add-backend creates: a project in an `api` folder (declared an application, or one
  * Nx infers with tsconfig.app.json) whose src/main.ts imports @nestjs/core. */
-function findNestApp(tree: Tree): { project: string; root: string } | null {
+/** The Nest app at `root`, or without one, in a folder named api. */
+export function findNestApp(tree: Tree, root: string | null): { project: string; root: string } | null {
   for (const [project, config] of getProjects(tree)) {
-    if (baseNameOf(config.root) !== API_FOLDER) continue;
+    if (root === null ? baseNameOf(config.root) !== API_FOLDER : config.root !== root) continue;
     const application =
       config.projectType === 'application' ||
       (config.projectType === undefined && resolveProjectType(tree, config.root, undefined) === 'application' && tree.exists(`${config.root}/tsconfig.app.json`));
@@ -82,7 +84,10 @@ function filesUnder(tree: Tree, root: string): string[] {
   return files;
 }
 
-const SNAPSHOT_FILE = 'openapi/api.json';
+export const SNAPSHOT_FILE = 'openapi/api.json';
+
+/** Where the docs say which next.config.js setting an API whose routes end in a slash needs. */
+export const TRAILING_SLASH_DOCS = 'https://github.com/clearlydev/nx-archweave/blob/main/docs/generators.md#trailing-slashes-with-nextjs';
 
 const UNRECOGNIZED: Record<string, string> = {
   'no-nx-webpack-plugin': 'no NxAppWebpackPlugin call',
@@ -127,7 +132,7 @@ function editFile(tree: Tree, path: string, edit: (text: string) => EditResult, 
 
 /** A project's own file and where its targets sit: project.json `targets`, else package.json
  * `nx.targets`. */
-function projectTargets(tree: Tree, root: string): { path: string; base: string[]; targets: Record<string, unknown> } | null {
+export function projectTargets(tree: Tree, root: string): { path: string; base: string[]; targets: Record<string, unknown> } | null {
   for (const [file, base] of [['project.json', ['targets']], ['package.json', ['nx', 'targets']]] as const) {
     const path = posix.join(root, file);
     const raw = tree.read(path, 'utf-8');
@@ -340,8 +345,10 @@ const KEPT: [string, string][] = [
 const keptReason = (path: string): string | undefined => KEPT.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1];
 
 /** SHA-256 of app files as earlier versions wrote them (LF line endings), by name: a file still equal
- * to one is replaced on a re-run. shared/proxy/proxy.ts: 0.8.0–0.9.2. */
-const PREVIOUS: [string, string[]][] = [['shared/proxy/proxy.ts', ['11f23620a774c11c6aa2ed619fed66fa989f6d8fc4e45bdb49d6ad63d15de1ee']]];
+ * to one is replaced on a re-run. shared/proxy/proxy.ts: 0.8.0–0.9.2, then 0.9.3–0.9.4. */
+const PREVIOUS: [string, string[]][] = [
+  ['shared/proxy/proxy.ts', ['11f23620a774c11c6aa2ed619fed66fa989f6d8fc4e45bdb49d6ad63d15de1ee', 'caf404596612776d8eb873f7238bfe86fc0ef992f0add23f5a091b09f9102b64']],
+];
 const previousHashes = (path: string): string[] => PREVIOUS.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1] ?? [];
 
 /** Renders a template folder whose files sit under `src/` into the app's source root. */
@@ -398,6 +405,10 @@ function wireApp(context: Context, app: { root: string; sourceRoot: string; fram
   const served = nextApiRoutes(app.root, files).served;
   if (served.length > 0) {
     context.nextSteps.push('These routes under /api are answered by Next.js itself, so their paths never reach the API:', ...served.map((route) => `  - ${route}`));
+  }
+  // a Nest app's routes answer with and without a trailing slash; another API's may not
+  if (input !== 'nest') {
+    context.nextSteps.push(`If your API's routes end in a slash, see: ${TRAILING_SLASH_DOCS}`);
   }
   context.nextSteps.push(
     `Wrap the root layout's children in QueryProvider, in ${routerDir}/layout.tsx:`,
@@ -590,8 +601,13 @@ export function runAddOpenApi(tree: Tree, options: AddOpenApiGeneratorSchema): A
   const recorded = Array.isArray(recordedProjects) && recordedProjects.includes(target.project);
   if (!recorded && filesUnder(tree, generatedFolder).length > 0) return refused(dryRun, input, { reason: 'existing-generated-folder', folder: generatedFolder });
 
-  const nestApp = input === 'nest' ? findNestApp(tree) : null;
-  if (input === 'nest' && nestApp === null) return refused(dryRun, input, { reason: 'no-nest-app' });
+  // the api add-backend recorded, else the one in a folder named api
+  const apiRecord = input === 'nest' ? readApiRecord(config) : ({ kind: 'none' } as const);
+  if (apiRecord.kind === 'invalid') return refused(dryRun, input, { reason: 'invalid-api-record' });
+  const nestApp = input === 'nest' ? findNestApp(tree, apiRecord.kind === 'root' ? apiRecord.root : null) : null;
+  if (input === 'nest' && nestApp === null) {
+    return refused(dryRun, input, apiRecord.kind === 'root' ? { reason: 'recorded-api-not-nest', root: apiRecord.root } : { reason: 'no-nest-app' });
+  }
   let fileDocument: string | null = null;
   if (input === 'file') {
     if (options.file === undefined || options.file === '') return refused(dryRun, input, { reason: 'no-file' });

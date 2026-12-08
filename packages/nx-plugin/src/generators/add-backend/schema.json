@@ -15,8 +15,7 @@
     },
     "apiName": {
       "type": "string",
-      "default": "api",
-      "description": "Name of the backend application project to wire (convention: api)"
+      "description": "Folder name of the backend app to wire; it is recorded in toolkit.config.json. Without it: the recorded app, else the one in a folder named api"
     },
     "frontendProject": {
       "type": "string",
