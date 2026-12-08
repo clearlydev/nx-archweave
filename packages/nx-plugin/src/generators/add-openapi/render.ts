@@ -17,6 +17,10 @@ export type OpenApiRefusal =
   | { reason: 'tsconfig-paths-layout' }
   | { reason: 'unreadable-tsconfig' }
   | { reason: 'no-nest-app' }
+  /** toolkit.config.json's api isn't `{ "root": <a folder inside the workspace> }`. */
+  | { reason: 'invalid-api-record' }
+  /** No Nest app at the root toolkit.config.json records. */
+  | { reason: 'recorded-api-not-nest'; root: string }
   | { reason: 'no-file' }
   | { reason: 'file-not-found' }
   | { reason: 'file-refused'; refusal: OpenApiDocumentRefusal }
@@ -90,8 +94,19 @@ function refusalLines(refusal: ToolTargetRefusal | OpenApiRefusal): string[] {
       return ['  tsconfig.base.json is not plain JSON, so the shared-types layout could not be read. Fix it, then rerun.'];
     case 'no-nest-app':
       return [
-        '  --input=nest needs the Nest app add-backend creates (apps/api, a src/main.ts using @nestjs/core), and there is none.',
+        '  --input=nest needs the Nest app add-backend wires (a src/main.ts using @nestjs/core, in a folder named api or the one add-backend --apiName recorded), and there is none.',
         '  For another backend, rerun with --input=url (fetched by the fetch-openapi target) or --input=file --file=<path>.',
+      ];
+    case 'invalid-api-record':
+      return [
+        "  toolkit.config.json's api.root isn't a folder inside this workspace (a relative path like apps/api, without . or .. segments).",
+        "  Fix it, or rerun add-backend with --apiName=<the api's folder name> to record the api again.",
+      ];
+    case 'recorded-api-not-nest':
+      return [
+        `  toolkit.config.json records the api at ${refusal.root}, and there is no Nest app there (an application whose src/main.ts imports @nestjs/core).`,
+        '  If the api moved, rerun add-backend with --apiName=<its folder name> to record it;',
+        '  for another backend, rerun with --input=url (fetched by the fetch-openapi target) or --input=file --file=<path>.',
       ];
     case 'no-file':
       return ['  --input=file needs --file=<path to the OpenAPI JSON document>.'];

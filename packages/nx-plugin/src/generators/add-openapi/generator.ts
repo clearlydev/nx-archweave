@@ -49,6 +49,7 @@ import {
 } from '@nx-archweave/template-engine';
 import type { AddOpenApiGeneratorSchema } from './schema.d.ts';
 import { renderAddOpenApiReport, type AddOpenApiReport, type OpenApiInputKind, type OpenApiRefusal, type OpenApiStep, type OpenApiTargetStep } from './render.ts';
+import { readApiRecord } from '../shared/api-record.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
 import { resolveProjectType } from '../shared/project-type.ts';
 import { applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
@@ -64,9 +65,10 @@ const baseNameOf = (root: string): string => root.split('/').pop() ?? root;
 
 /** The Nest app add-backend creates: a project in an `api` folder (declared an application, or one
  * Nx infers with tsconfig.app.json) whose src/main.ts imports @nestjs/core. */
-function findNestApp(tree: Tree): { project: string; root: string } | null {
+/** The Nest app at `root`, or without one, in a folder named api. */
+function findNestApp(tree: Tree, root: string | null): { project: string; root: string } | null {
   for (const [project, config] of getProjects(tree)) {
-    if (baseNameOf(config.root) !== API_FOLDER) continue;
+    if (root === null ? baseNameOf(config.root) !== API_FOLDER : config.root !== root) continue;
     const application =
       config.projectType === 'application' ||
       (config.projectType === undefined && resolveProjectType(tree, config.root, undefined) === 'application' && tree.exists(`${config.root}/tsconfig.app.json`));
@@ -599,8 +601,13 @@ export function runAddOpenApi(tree: Tree, options: AddOpenApiGeneratorSchema): A
   const recorded = Array.isArray(recordedProjects) && recordedProjects.includes(target.project);
   if (!recorded && filesUnder(tree, generatedFolder).length > 0) return refused(dryRun, input, { reason: 'existing-generated-folder', folder: generatedFolder });
 
-  const nestApp = input === 'nest' ? findNestApp(tree) : null;
-  if (input === 'nest' && nestApp === null) return refused(dryRun, input, { reason: 'no-nest-app' });
+  // the api add-backend recorded, else the one in a folder named api
+  const apiRecord = input === 'nest' ? readApiRecord(config) : ({ kind: 'none' } as const);
+  if (apiRecord.kind === 'invalid') return refused(dryRun, input, { reason: 'invalid-api-record' });
+  const nestApp = input === 'nest' ? findNestApp(tree, apiRecord.kind === 'root' ? apiRecord.root : null) : null;
+  if (input === 'nest' && nestApp === null) {
+    return refused(dryRun, input, apiRecord.kind === 'root' ? { reason: 'recorded-api-not-nest', root: apiRecord.root } : { reason: 'no-nest-app' });
+  }
   let fileDocument: string | null = null;
   if (input === 'file') {
     if (options.file === undefined || options.file === '') return refused(dryRun, input, { reason: 'no-file' });
