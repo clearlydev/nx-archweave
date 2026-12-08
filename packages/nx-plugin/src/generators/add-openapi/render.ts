@@ -120,7 +120,7 @@ function stepLines(step: OpenApiStep): string[] {
     case 'created':
       return [`  ${step.file}: created`];
     case 'applied':
-      return [`  ${step.file}: updated`];
+      return [`  ${step.file}: updated${step.reason ? ` (${step.reason})` : ''}`];
     case 'already-applied':
       return [`  ${step.file}: already set up — no change`];
     case 'kept':
