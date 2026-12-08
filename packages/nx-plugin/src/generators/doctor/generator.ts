@@ -5,6 +5,8 @@ import { buildDoctorReportWithIntegrations } from './integration-report.ts';
 import type { DoctorGeneratorSchema } from './schema.d.ts';
 import { buildWorkspaceChecks, doctorProjects } from './workspace-checks.ts';
 import { readNxSupport } from './nx-support.ts';
+import { buildAgentRulesBlockCheck } from './agent-rules-block-check.ts';
+import { buildOpenApiWiringCheck } from './openapi-wiring-check.ts';
 
 export async function doctorGenerator(tree: Tree, options: DoctorGeneratorSchema): Promise<void> {
   const base = await buildDoctorReportWithIntegrations(tree.root, {
@@ -13,7 +15,7 @@ export async function doctorGenerator(tree: Tree, options: DoctorGeneratorSchema
     nxSupport: readNxSupport(tree.root),
   });
   // Outside an Nx workspace there is no project to read.
-  const checks = base.overallStatus === 'unsupported' ? base.checks : [...base.checks, ...buildWorkspaceChecks(tree)];
+  const checks = base.overallStatus === 'unsupported' ? base.checks : [...base.checks, ...buildWorkspaceChecks(tree), buildAgentRulesBlockCheck(tree), buildOpenApiWiringCheck(tree)];
   const report = { checks, overallStatus: base.overallStatus === 'unsupported' ? base.overallStatus : computeOverallStatus(checks) };
   if (options.json ?? false) {
     // Machine mode prints ONLY the serialized report, so

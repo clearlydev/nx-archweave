@@ -66,7 +66,7 @@ const baseNameOf = (root: string): string => root.split('/').pop() ?? root;
 /** The Nest app add-backend creates: a project in an `api` folder (declared an application, or one
  * Nx infers with tsconfig.app.json) whose src/main.ts imports @nestjs/core. */
 /** The Nest app at `root`, or without one, in a folder named api. */
-function findNestApp(tree: Tree, root: string | null): { project: string; root: string } | null {
+export function findNestApp(tree: Tree, root: string | null): { project: string; root: string } | null {
   for (const [project, config] of getProjects(tree)) {
     if (root === null ? baseNameOf(config.root) !== API_FOLDER : config.root !== root) continue;
     const application =
@@ -84,7 +84,7 @@ function filesUnder(tree: Tree, root: string): string[] {
   return files;
 }
 
-const SNAPSHOT_FILE = 'openapi/api.json';
+export const SNAPSHOT_FILE = 'openapi/api.json';
 
 /** Where the docs say which next.config.js setting an API whose routes end in a slash needs. */
 export const TRAILING_SLASH_DOCS = 'https://github.com/clearlydev/nx-archweave/blob/main/docs/generators.md#trailing-slashes-with-nextjs';
@@ -132,7 +132,7 @@ function editFile(tree: Tree, path: string, edit: (text: string) => EditResult, 
 
 /** A project's own file and where its targets sit: project.json `targets`, else package.json
  * `nx.targets`. */
-function projectTargets(tree: Tree, root: string): { path: string; base: string[]; targets: Record<string, unknown> } | null {
+export function projectTargets(tree: Tree, root: string): { path: string; base: string[]; targets: Record<string, unknown> } | null {
   for (const [file, base] of [['project.json', ['targets']], ['package.json', ['nx', 'targets']]] as const) {
     const path = posix.join(root, file);
     const raw = tree.read(path, 'utf-8');
