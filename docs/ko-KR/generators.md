@@ -133,6 +133,8 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 
 앱 생성 자체는 공식 경로를 따라요. `api` 프로젝트가 없으면 `add-backend`는 거부하고, 복사해 붙여 넣을 수 있는 `@nx` 명령을 보여줘요. 프론트엔드 없이 `api`만 있으면(백엔드 단독 워크스페이스) `api`만 배선해요. Nest나 Express 앱(`src/main.ts`가 `@nestjs/core`나 `express`를 import)은 프런트 후보로 보지 않아요. `api` 폴더에는 없고 다른 폴더에 있으면 거부하고, 그 앱을 알려 주며 `--apiName=<폴더 이름>`을 안내해요.
 
+add-backend는 api 폴더를 `toolkit.config.json`에 기록해요(`"api": { "root": "apps/api" }`). `--apiName` 없이 다시 실행하면 기록된 앱을 써요. add-backend를 실행하는 `init`도 같아요. `--apiName`을 주면 그 앱을 배선하고 기록도 그 앱으로 바꿔요. 기록된 루트에 앱이 없거나 그 루트가 워크스페이스 안의 폴더가 아니면(절대 경로나 `..`가 든 경로) 거절해요. 기록을 고치거나 `--apiName`을 주세요. 기록이 없는 워크스페이스에서는 전처럼 `api` 폴더에서 찾고, 배선한 앱을 기록해요.
+
 연결한 앱의 의존성에 shared-types 패키지도 넣어요(`workspace:*`, npm과 yarn 1은 `*`). 그래야 pnpm과 bun이 링크해요. 출력된 설치 명령을 실행하세요. `tsconfig.base.json` paths로 lib을 잇는 통합 레이아웃에서는 넣지 않아요. `package.json`이 없는 앱은 리포트에 이름과 넣을 줄을 보여줘요.
 
 shared-types의 진입 파일 `src/index.ts`는 패키지 자기 이름의 서브패스로 다시 내보내요(`export * from '@<scope>/shared-types/lib/api-types'`). `exports`에는 `.`와 `./lib/*`가 있어요. `./generated`는 `add-openapi`가 생성 타입을 설정할 때 더해요. 0.8에서 만든 라이브러리에 이미 있으면 그대로 둬요. 그래서 Next.js 앱도 타입뿐 아니라 값을 import할 수 있어요. `src/lib/` 아래에 파일을 더하면 `src/index.ts`에 그 파일 줄을 하나 더하세요. 진입 파일 맨 위에는 `eslint-disable` 주석이 있어요. Nx의 모듈 경계 규칙은 패키지가 자기 이름으로 자기 파일을 import하면 오류로 보고 상대 import를 권하는데, 그게 바로 Turbopack이 찾지 못하는 경로예요. 그러니 주석을 지우지 말고 상대 import로 바꾸지 마세요. ESLint 설정이 `@nx/eslint-plugin`을 불러오지 않는 워크스페이스에서는 이 주석이 쓰이지 않는다는 경고가 나요. `--max-warnings=0`으로 lint를 돌리면 그 경고로 실패해요. `tsconfig.base.json` paths로 lib을 잇는 곳에서는 진입 파일이 상대 경로로 다시 내보내는 모양을 그대로 써요. 그 별칭에는 패키지 서브패스가 없기 때문이에요. 그래서 그곳에서는 Next.js 앱에서 값을 import하는 것을 지원하지 않아요. 0.7로 만든 워크스페이스에서 돌리면, 진입 파일과 package.json의 `exports`가 0.7 템플릿 그대로일 때만 add-backend가 다시 써요. `--dryRun`이면 아무것도 쓰지 않아요. 고친 진입 파일은 그대로 두고, 리포트에 고쳐야 할 진입 파일 전체와 더할 `exports` 항목을 보여 줘요. `init`도 add-backend를 부르니, 0.7 워크스페이스에서 `init`을 다시 돌려도 같은 규칙으로 똑같이 바뀌어요.
@@ -208,7 +210,7 @@ OpenAPI 문서에서 [orval](https://orval.dev)로 TypeScript 타입을 shared-t
 
 문서를 가져오는 곳:
 
-- `nest` — `apps/api`의 Nest 앱이 서버를 띄우지 않고 문서를 써요. `src/openapi.ts`는 webpack이 Swagger CLI 플러그인과 함께 `main.ts` 옆에 빌드하고, 모듈만 훑어요. 그래서 연결을 열거나 비밀값을 읽는 provider는 만들어지지 않아요. `openapi.ts`는 `main.ts`와 같은 곳에서 `AppModule`을 import해요. `main.ts`가 다른 방식으로 import하면(이름을 바꾸거나 `import { AppModule } from '…'` 모양이 아니면) openapi.ts와 webpack 줄을 쓰지 않고, 둘 다 리포트로 줘요. `openapi` 타깃이 `libs/shared-types/openapi/api.json`을 쓰고, `generate-api`는 그 뒤에 돌아요. `main.ts`의 전역 prefix를 add-openapi가 읽지 못하면 prefix 없이 openapi.ts를 쓰고, 리포트 맨 앞에 경고를 내요. 그 설정을 `src/openapi.ts`에도 넣으세요. 넣지 않으면 문서 경로에 prefix가 빠져서 생성 클라이언트가 잘못된 경로를 부르고, dev 프록시의 `/api`와도 맞지 않아요.
+- `nest` — add-backend가 기록한 Nest 앱(`toolkit.config.json`의 `api.root`, 기록이 없으면 `api` 폴더의 앱)이 서버를 띄우지 않고 문서를 써요. `src/openapi.ts`는 webpack이 Swagger CLI 플러그인과 함께 `main.ts` 옆에 빌드하고, 모듈만 훑어요. 그래서 연결을 열거나 비밀값을 읽는 provider는 만들어지지 않아요. `openapi.ts`는 `main.ts`와 같은 곳에서 `AppModule`을 import해요. `main.ts`가 다른 방식으로 import하면(이름을 바꾸거나 `import { AppModule } from '…'` 모양이 아니면) openapi.ts와 webpack 줄을 쓰지 않고, 둘 다 리포트로 줘요. `openapi` 타깃이 `libs/shared-types/openapi/api.json`을 쓰고, `generate-api`는 그 뒤에 돌아요. `main.ts`의 전역 prefix를 add-openapi가 읽지 못하면 prefix 없이 openapi.ts를 쓰고, 리포트 맨 앞에 경고를 내요. 그 설정을 `src/openapi.ts`에도 넣으세요. 넣지 않으면 문서 경로에 prefix가 빠져서 생성 클라이언트가 잘못된 경로를 부르고, dev 프록시의 `/api`와도 맞지 않아요.
 - `url` — 어떤 백엔드든 돼요. `fetch-openapi` 타깃이 `OPENAPI_URL`에서 문서를 받아(필요하면 `OPENAPI_AUTHORIZATION`을 Authorization 헤더로) 스냅샷을 써요. Nx는 이 타깃을 캐시하지 않고, URL은 어디에도 기록되지 않아요. 셸이나 CI 비밀값에 변수를 넣고 `nx run <shared-types>:fetch-openapi`, `nx run <shared-types>:generate-api` 순서로 돌린 뒤 스냅샷을 커밋하세요. 리다이렉트는 따라가지 않아요. 출력하는 메시지:
   - `fetch-openapi: set OPENAPI_URL (and OPENAPI_AUTHORIZATION if the document needs it).`
   - `fetch-openapi: could not reach OPENAPI_URL (<code>).` — 오류 코드만(`ECONNREFUSED`, `ENOTFOUND` 등) 출력하고 주소는 출력하지 않아요. 코드가 없으면 `fetch-openapi: could not reach OPENAPI_URL (no error code; check the host and port in OPENAPI_URL).`
@@ -261,7 +263,7 @@ nx run <shared-types>:generate-api --skip-nx-cache
 git diff --exit-code
 ```
 
-다음 경우에는 거절하고 아무것도 쓰지 않아요: Expo나 그 밖의 앱, `sharedTypes: false`, tsconfig paths로 shared-types를 잇는 워크스페이스, Nest 앱이 없는 `--input=nest`(`--input=url`이나 `--input=file`을 쓰세요), `--file`이 없거나 읽지 못하는 문서를 준 `--input=file`, 위와 같은 기존 라우트, `toolkit.config.json`에 기록된 것과 다른 입력.
+다음 경우에는 거절하고 아무것도 쓰지 않아요: Expo나 그 밖의 앱, `sharedTypes: false`, tsconfig paths로 shared-types를 잇는 워크스페이스, Nest 앱이 없는 `--input=nest`(`--input=url`이나 `--input=file`을 쓰세요), Nest 앱이 없거나 워크스페이스 안의 폴더가 아닌 `api.root` 기록, `--file`이 없거나 읽지 못하는 문서를 준 `--input=file`, 위와 같은 기존 라우트, `toolkit.config.json`에 기록된 것과 다른 입력.
 
 ### 슬라이스
 

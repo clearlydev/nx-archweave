@@ -50,6 +50,13 @@ describe('the add-openapi docs follow the code', () => {
     expect(ko).toContain('`href="team"`은 `/about/`에서 `/about/team`, `/about`에서 `/team`');
   });
 
+  it('say which Nest app --input=nest uses, and where add-backend records it', () => {
+    expect(en).toContain('`nest` — the Nest app add-backend recorded (`api.root` in `toolkit.config.json`; without a record, the one in a folder named `api`)');
+    expect(ko).toContain('`nest` — add-backend가 기록한 Nest 앱(`toolkit.config.json`의 `api.root`, 기록이 없으면 `api` 폴더의 앱)');
+    expect(en).toContain("add-backend records the api's folder in `toolkit.config.json`");
+    expect(ko).toContain('add-backend는 api 폴더를 `toolkit.config.json`에 기록해요');
+  });
+
   it('say what the Next.js proxy does and does not do', () => {
     expect(en).toContain('Each path segment is decoded once and checked up to its first `;`');
     expect(en).toContain("Next.js's `trailingSlash: true` now works with the `/api` proxy");
