@@ -21,6 +21,11 @@ bunx create-nx-archweave my-app         # bun
 
 Anything you don't pass as a flag, the CLI asks.
 
+Presets (`--preset`):
+
+- `quick-start`: the FSD rule as a warning, agent rules and a PR template; AI review stays off unless you pass `--review`.
+- `team`: the FSD rule as an error, agent rules with a Team Rules section, issue and PR templates, and AI review on.
+
 ## How it runs
 
 1. It prints the steps it will run, then runs them in order.
