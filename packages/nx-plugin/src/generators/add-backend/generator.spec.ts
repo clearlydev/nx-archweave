@@ -68,6 +68,31 @@ describe('runAddBackend — refusals', () => {
   });
 });
 
+// Backend apps (a src/main.ts importing @nestjs/core or express) are never frontend candidates; with
+// none in the api folder, the report points to --apiName=<its folder>
+const NEST_MAIN = "import { NestFactory } from '@nestjs/core';\n";
+const EXPRESS_MAIN = "import express from 'express';\n";
+describe('runAddBackend — backend apps outside the api folder', () => {
+  it.each([
+    ['web + Nest in apps/backend', 'api-elsewhere', { web: '', backend: NEST_MAIN }, '--apiName=backend'],
+    ['web + Express in apps/server', 'api-elsewhere', { web: '', server: EXPRESS_MAIN }, '--apiName=server'],
+    ['Nest in apps/backend alone', 'api-elsewhere', { backend: NEST_MAIN }, '--apiName=backend'],
+    ['web + admin + Nest in apps/backend', 'api-elsewhere', { web: '', admin: '', backend: NEST_MAIN }, '--apiName=backend'],
+    ['web + Nest in apps/api + Nest in apps/worker', undefined, { web: '', api: NEST_MAIN, worker: NEST_MAIN }, 'frontend web'],
+    ['web alone', 'missing-api-project', { web: '' }, 'npx nx g @nx/nest:application apps/api'],
+  ])('%s → %s', (_, refused, apps: Record<string, string>, said) => {
+    const tree = createTreeWithEmptyWorkspace();
+    for (const [name, main] of Object.entries(apps)) {
+      addProject(tree, name, 'application');
+      if (main !== '') tree.write(`apps/${name}/src/main.ts`, main);
+    }
+    tree.write('eslint.config.mjs', NX_DEFAULT_ESLINT);
+    const report = runAddBackend(tree, { backend: 'nest' });
+    const text = renderAddBackendReport(report, false);
+    expect([report.refused, text.includes(said) || (refused === undefined && report.frontendProject === 'web')]).toEqual([refused, true]);
+  });
+});
+
 describe('runAddBackend — wiring', () => {
   it('wires shared-types, tags, tsconfig paths, and (opt-in) eslint', () => {
     const tree = fullstackTree();

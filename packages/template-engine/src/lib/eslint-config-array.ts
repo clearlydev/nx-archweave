@@ -53,7 +53,7 @@ export function insertConfigEntries(configText: string, imports: string[], entri
   const before = configText.slice(0, closingIndex);
   const lastNonSpace = before.replace(/\s+$/, '');
   const needsComma = entries.length > 0 && !lastNonSpace.endsWith(',') && !lastNonSpace.endsWith('[');
-  const entryText = entries.length === 0 ? before.slice(lastNonSpace.length) : `${needsComma ? ',' : ''}${entries.map((entry) => `${eol}  ${entry}`).join('')}${eol}`;
+  const entryText = entries.length === 0 ? before.slice(lastNonSpace.length) : `${needsComma ? ',' : ''}${entries.map((entry) => `${eol}  ${entry.replace(/\n/g, eol)}`).join('')}${eol}`;
   const withEntries = `${lastNonSpace}${entryText}${configText.slice(closingIndex)}`;
   if (imports.length === 0) return { status: 'applied', text: withEntries };
 

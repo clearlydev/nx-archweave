@@ -52,7 +52,9 @@
 //      doctor's storybook-setup check passes. With --tailwind too, the same for the library in
 //      libs/: Nx's react-vite setup, add-storybook --project=<lib> --tailwind, its story in the
 //      build and the library's Tailwind class in its Storybook bundle
-//   8. with a frontend app: steiger's fsd-check reports 0 errors on the scaffolded slices. With
+//   8. with a frontend app: the eslint.config.mjs that carries the FSD rule passes the workspace's
+//      own `prettier --check` as create left it, and steiger's fsd-check reports 0 errors on the
+//      scaffolded slices. With
 //      --steiger, create sets it up (init --steiger, then create's install) and names fsd-check in
 //      its next steps; without it, add-fsd-lite --steiger and an install run after create
 //
@@ -64,6 +66,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkAgentRulesFile } from './e2e-agent-rules.mjs';
+import { prettierCheck } from './e2e-prettier.mjs';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { steigerReport } from './e2e-steiger.mjs';
 import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
@@ -342,6 +345,13 @@ if (frontend !== 'none') {
   const project = manifest ? JSON.parse(readFileSync(manifest, 'utf-8')).name : holders[0];
   fsdApp = { dir, project: project ?? holders[0] };
   stepLog.record('fsd layers');
+  // the config as create left it, under the workspace's own Prettier settings — what
+  // `nx format:check` in a CI workflow from Nx would see
+  const eslintConfig = `apps/${holders[0]}/eslint.config.mjs`;
+  const checked = prettierCheck(demoDir, eslintConfig);
+  console.log(`prettier --check ${eslintConfig}: ${checked.status}`);
+  if (checked.status !== 'ok') fail('prettier on the FSD eslint config', `${eslintConfig}: ${checked.status}`, checked.output);
+  stepLog.record('prettier on the FSD eslint config');
 }
 
 // 4'''. shared-types (e2e-shared-types-probes.mjs): the frontend app and the api declare it, its entry

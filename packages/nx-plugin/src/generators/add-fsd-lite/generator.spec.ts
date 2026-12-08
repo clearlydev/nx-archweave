@@ -66,7 +66,7 @@ describe('runAddFsdLite — no folders, a rule', () => {
     expect(first.snippet).toBeNull();
     const written = tree.read(ESLINT, 'utf-8') as string;
     expect(written).toContain("import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';");
-    expect(written).toContain("  ...fsdBoundaries({ severity: 'error', cwd: import.meta.dirname, root: 'src' }),\n];");
+    expect(written).toContain("  ...fsdBoundaries({\n    severity: 'error',\n    cwd: import.meta.dirname,\n    root: 'src',\n  }),\n];");
     const second = runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'error' });
     expect(second.eslint).toBe('already-applied');
     expect(tree.read(ESLINT, 'utf-8')).toBe(written);
@@ -355,7 +355,7 @@ describe('runAddFsdLite — Expo', () => {
     const report = runAddFsdLite(tree, { frontend: 'expo', applyEslint: true });
     expect(report.eslint).toBe('applied');
     expect(tree.read('apps/mobile/eslint.config.mjs', 'utf-8')).toContain(
-      "...fsdBoundaries({ severity: 'warn', cwd: import.meta.dirname, root: 'src', platformSuffixes: ['ios', 'android', 'native', 'web'] }),",
+      "    root: 'src',\n    platformSuffixes: ['ios', 'android', 'native', 'web'],\n  }),",
     );
   });
 
@@ -389,6 +389,6 @@ describe('runAddFsdLite — Next.js routers', () => {
     tree.write('web/next.config.js', 'module.exports = {};\n');
     tree.write('web/eslint.config.mjs', REACT_APP_CONFIG);
     runAddFsdLite(tree, { frontend: 'next', applyEslint: true });
-    expect(tree.read('web/eslint.config.mjs', 'utf-8')).toContain("root: 'src', routerDirs: ['pages'] }),");
+    expect(tree.read('web/eslint.config.mjs', 'utf-8')).toContain("    root: 'src',\n    routerDirs: ['pages'],\n  }),");
   });
 });

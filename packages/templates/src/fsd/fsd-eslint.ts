@@ -22,10 +22,17 @@ export interface FsdEslintFrameworkOptions {
   routerDirs?: string[];
 }
 
+/** Prettier's default print width: the entry sits two spaces in, so a longer one is written the way
+ * Prettier wraps it, one option per line. */
+const PRINT_WIDTH = 80;
+
 export function buildFsdEslintEntry(severity: FsdSeverity, root = 'src', framework: FsdEslintFrameworkOptions = {}): string {
-  const list = (key: string, values: string[] | undefined): string =>
-    values === undefined || values.length === 0 ? '' : `, ${key}: [${values.map((value) => `'${value}'`).join(', ')}]`;
-  return `...fsdBoundaries({ severity: '${severity}', cwd: import.meta.dirname, root: '${root}'${list('platformSuffixes', framework.platformSuffixes)}${list('routerDirs', framework.routerDirs)} }),`;
+  const list = (key: string, values: string[] | undefined): string[] =>
+    values === undefined || values.length === 0 ? [] : [`${key}: [${values.map((value) => `'${value}'`).join(', ')}]`];
+  const options = [`severity: '${severity}'`, 'cwd: import.meta.dirname', `root: '${root}'`, ...list('platformSuffixes', framework.platformSuffixes), ...list('routerDirs', framework.routerDirs)];
+  const oneLine = `...fsdBoundaries({ ${options.join(', ')} }),`;
+  if (2 + oneLine.length <= PRINT_WIDTH) return oneLine;
+  return ['...fsdBoundaries({', ...options.map((option) => `    ${option},`), '  }),'].join('\n');
 }
 
 /** Paste-ready text for the non-write paths (no `--applyEslint`, or a config shape the

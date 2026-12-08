@@ -47,7 +47,11 @@ export default [
     // Override or add rules here
     rules: {},
   },
-  ...fsdBoundaries({ severity: 'error', cwd: import.meta.dirname, root: 'src' }),
+  ...fsdBoundaries({
+    severity: 'error',
+    cwd: import.meta.dirname,
+    root: 'src',
+  }),
 ];
 `);
     expect(classifyFsdEslintConfig(result.text)).toBe('applied');
@@ -70,7 +74,7 @@ export default [
     const text = "export default [\n  ...baseConfig\n];\n";
     const result = applyFsdEslintConfig(text, 'error');
     if (result.status !== 'applied') throw new Error(result.status);
-    expect(result.text).toBe("import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';\n\nexport default [\n  ...baseConfig,\n  ...fsdBoundaries({ severity: 'error', cwd: import.meta.dirname, root: 'src' }),\n];\n");
+    expect(result.text).toBe("import { fsdBoundaries } from '@clearlydev/nx-archweave/eslint';\n\nexport default [\n  ...baseConfig,\n  ...fsdBoundaries({\n    severity: 'error',\n    cwd: import.meta.dirname,\n    root: 'src',\n  }),\n];\n");
   });
 
   it('refuses shapes it does not own: no array export, a named export, a commented-out marker counts as absent', () => {
@@ -113,7 +117,7 @@ export default [
     ].join('\n');
     const result = applyFsdEslintConfig(text, 'error');
     if (result.status !== 'applied') throw new Error(result.status);
-    expect(result.text).toContain("  globalIgnores(['.next/**', 'out/**']),\n  ...fsdBoundaries({ severity: 'error', cwd: import.meta.dirname, root: 'src' }),\n]);");
+    expect(result.text).toContain("  globalIgnores(['.next/**', 'out/**']),\n  ...fsdBoundaries({\n    severity: 'error',\n    cwd: import.meta.dirname,\n    root: 'src',\n  }),\n]);");
   });
 
   it('multi-line imports are still imports', () => {

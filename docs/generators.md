@@ -131,7 +131,7 @@ Wires a backend app in: a `shared-types` lib, `scope:` tags and boundary constra
 
 - `--backend` (required), `--apiName`, `--frontendProject`, `--applyEslint`, `--dryRun`
 
-Creating the app itself stays with the official tools. If the `api` project is missing, `add-backend` refuses and prints copy-paste `@nx` commands. An `api` with no frontend (a backend-only workspace) is wired on its own.
+Creating the app itself stays with the official tools. If the `api` project is missing, `add-backend` refuses and prints copy-paste `@nx` commands. An `api` with no frontend (a backend-only workspace) is wired on its own. A Nest or Express app (its `src/main.ts` imports `@nestjs/core` or `express`) is never taken for the frontend; when none sits in the `api` folder but one sits in another, `add-backend` refuses, names it, and points to `--apiName=<its folder name>`.
 
 It also adds the shared-types package to the dependencies of the apps it wires (`workspace:*`, or `*` with npm and yarn 1), so pnpm and bun link it; run the install it prints. In an integrated layout, where `tsconfig.base.json` paths link the lib, it adds none. An app without a `package.json` is named in the report with the line to add.
 
