@@ -52,6 +52,8 @@ interface ParsedTagFile {
  * @nx generator is never invoked here — when the api app is missing, the
  * report carries the exact commands to run instead.
  */
+const BACKEND_MAIN = /\bfrom\s+['"](?:@nestjs\/core|express)['"]|\brequire\(\s*['"]express['"]\s*\)/;
+
 export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBackendReport {
   const backend = options.backend;
   const apiName = options.apiName ?? 'api';
@@ -119,6 +121,15 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
   const apiEntry =
     apiNamed.find(declaredApp) ??
     apiNamed.find((entry) => inferredApp(entry) && tree.exists(`${entry[1].root}/tsconfig.app.json`));
+  // A Nest or Express app (its src/main.ts imports @nestjs/core or express) is never a frontend; with
+  // no app in the api folder, one elsewhere is what --apiName should name.
+  const backendApp = (entry: Entry): boolean =>
+    (declaredApp(entry) || inferredApp(entry)) && BACKEND_MAIN.test(tree.read(`${entry[1].root}/src/main.ts`, 'utf-8') ?? '');
+  const backendsElsewhere = apiEntry ? [] : entries.filter((entry) => baseNameOf(entry[1].root) !== apiName && backendApp(entry));
+  if (backendsElsewhere.length > 0) {
+    const backendApps = backendsElsewhere.map(([project, config]) => ({ project, root: config.root })).sort((a, b) => a.root.localeCompare(b.root));
+    return { ...base, refused: 'api-elsewhere', backendApps, ...refusalShape };
+  }
 
   // undefined = a backend-only workspace: no frontend app, an api app to wire.
   let frontendProject: string | undefined;
@@ -131,7 +142,7 @@ export function runAddBackend(tree: Tree, options: AddBackendOptions): AddBacken
     const eligible = entries.filter(([, config]) => {
       const dir = baseNameOf(config.root);
       return dir !== apiName && dir !== 'e2e' && !dir.endsWith('-e2e');
-    });
+    }).filter((entry) => !backendApp(entry));
     const declared = eligible.filter(declaredApp);
     const candidates = (declared.length > 0 ? declared : eligible.filter(inferredApp)).map(([name]) => name).sort();
     if (candidates.length === 0 && !apiEntry) {

@@ -131,7 +131,7 @@ GitHub Issue Forms, PR 템플릿, CODEOWNERS를 생성해요.
 
 - `--backend`(필수), `--apiName`, `--frontendProject`, `--applyEslint`, `--dryRun`
 
-앱 생성 자체는 공식 경로를 따라요. `api` 프로젝트가 없으면 `add-backend`는 거부하고, 복사해 붙여 넣을 수 있는 `@nx` 명령을 보여줘요. 프론트엔드 없이 `api`만 있으면(백엔드 단독 워크스페이스) `api`만 배선해요.
+앱 생성 자체는 공식 경로를 따라요. `api` 프로젝트가 없으면 `add-backend`는 거부하고, 복사해 붙여 넣을 수 있는 `@nx` 명령을 보여줘요. 프론트엔드 없이 `api`만 있으면(백엔드 단독 워크스페이스) `api`만 배선해요. Nest나 Express 앱(`src/main.ts`가 `@nestjs/core`나 `express`를 import)은 프런트 후보로 보지 않아요. `api` 폴더에는 없고 다른 폴더에 있으면 거부하고, 그 앱을 알려 주며 `--apiName=<폴더 이름>`을 안내해요.
 
 연결한 앱의 의존성에 shared-types 패키지도 넣어요(`workspace:*`, npm과 yarn 1은 `*`). 그래야 pnpm과 bun이 링크해요. 출력된 설치 명령을 실행하세요. `tsconfig.base.json` paths로 lib을 잇는 통합 레이아웃에서는 넣지 않아요. `package.json`이 없는 앱은 리포트에 이름과 넣을 줄을 보여줘요.
 

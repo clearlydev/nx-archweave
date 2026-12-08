@@ -7,13 +7,15 @@ export interface TagResult {
 export interface AddBackendReport {
   backend: 'express' | 'nest';
   apiName: string;
-  refused?: 'missing-api-project' | 'ambiguous-frontend' | 'no-frontend' | 'frontend-not-found' | 'invalid-project-json';
+  refused?: 'missing-api-project' | 'api-elsewhere' | 'ambiguous-frontend' | 'no-frontend' | 'frontend-not-found' | 'invalid-project-json';
   /** Copy-paste official commands (only on the missing-api-project refusal). */
   commands?: string[];
   /** The express range the refusal's commands declare first (express backend, express
    * not yet declared, the installed @nx/react peers on express). */
   expressRange?: string;
   frontendCandidates?: string[];
+  /** Backend apps outside the api folder (only on the api-elsewhere refusal). */
+  backendApps?: { project: string; root: string }[];
   frontendProject?: string;
   /** project.json paths that failed to read/parse (invalid-project-json refusal). */
   invalidProjects?: string[];
@@ -70,6 +72,15 @@ export function renderAddBackendBody(report: AddBackendReport): string {
   if (report.refused === 'frontend-not-found') {
     lines.push(`Refused: --frontendProject "${report.frontendProject}" does not match any project.`);
     lines.push('  Nothing was written. Check the name with `nx show projects`.');
+    return lines.join('\n');
+  }
+
+  if (report.refused === 'api-elsewhere') {
+    const apps = report.backendApps ?? [];
+    lines.push(`Refused: no "${report.apiName}" app found, but ${apps.length === 1 ? 'a backend app is' : 'backend apps are'} in another folder:`);
+    for (const app of apps) lines.push(`  - ${app.project} (${app.root})`);
+    const folder = (apps[0]?.root ?? '').split('/').pop();
+    lines.push(`  Nothing was written. To wire ${apps.length === 1 ? 'it' : 'one'}, run add-backend with --apiName=<its folder name>${apps.length === 1 ? ` (--apiName=${folder})` : ''}.`);
     return lines.join('\n');
   }
 
