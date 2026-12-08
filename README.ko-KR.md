@@ -6,14 +6,14 @@
 
 [English](README.md) | 한국어
 
-React나 Next.js, 그리고 NestJS나 Express는 알지만 Nx는 처음 설정해 보는 분을 위한 도구예요. nx-archweave가 워크스페이스를 대신 설정해 줘요. 프런트엔드와 백엔드가 서로의 코드를 import하지 못하게 하고, AI 에이전트 규칙 파일을 두고, 프런트엔드에는 Feature-Sliced Design(FSD Lite) import 린트를 걸어요. 백엔드의 OpenAPI 문서로 만드는 타입 있는 API 클라이언트(`add-openapi`)와 AI PR 리뷰(beta)는 선택 기능이에요.
+React나 Next.js, 그리고 NestJS나 Express는 알지만 Nx는 처음 설정해 보는 분을 위한 도구예요. nx-archweave가 워크스페이스를 대신 설정해 줘요. 프론트엔드와 백엔드가 서로의 코드를 import하지 못하게 하고, AI 에이전트 규칙 파일을 두고, 프론트엔드에는 Feature-Sliced Design(FSD Lite) import 린트를 걸어요. 백엔드의 OpenAPI 문서로 만드는 타입 있는 API 클라이언트(`add-openapi`)와 AI PR 리뷰(beta)는 선택 기능이에요.
 
 워크스페이스는 Nx의 `create-nx-workspace`가 만들고, 앱은 Nx 제너레이터가 추가해요. nx-archweave는 그 주변 설정을 더해요. Nx 24에서 확인했어요. 플러그인의 `@nx/devkit`은 nx 23–25를 허용하고, 그 밖의 nx는 `doctor`가 알려 줘요. [Nx 플러그인 레지스트리](https://nx.dev/docs/plugin-registry)에 등록돼 있어요.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-light.svg">
-  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로만 가요. 위 레이어 import는 린트가 알려 주고, 다른 앱 코드를 import하면 린트 에러예요. 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-light.svg" width="1000">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-ko-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-ko-light.svg">
+  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로만 가요. 위 레이어 import는 린트가 알려 주고, 다른 앱 코드를 import하면 린트 에러예요. 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-ko-light.svg" width="1000">
 </picture>
 
 `npx create-nx-archweave my-app`에 Next.js, NestJS, pnpm을 고른 워크스페이스에 `add-openapi`를 돌리고 FSD 레이어마다 슬라이스를 하나씩 만든 모습이에요. 같은 워크스페이스를 글로 보면 이래요(테스트 파일, `public/`, 에디터 설정은 뺐어요).
@@ -49,7 +49,7 @@ my-app/
 │           └── lib/api-types.ts
 ├── .github/PULL_REQUEST_TEMPLATE.md
 ├── CLAUDE.md                      # 에이전트 규칙 블록
-├── eslint.config.mjs              # 프런트엔드/백엔드 경계 규칙
+├── eslint.config.mjs              # 프론트엔드/백엔드 경계 규칙
 ├── nx.json
 ├── orval.config.mjs               # add-openapi
 ├── package.json
@@ -60,15 +60,15 @@ my-app/
 
 ## 제공하는 것
 
-- **프런트엔드/백엔드 경계** — 다른 앱의 코드를 상대 경로나 깊은 경로로 import하면 린트 에러예요(Nx의 `@nx/enforce-module-boundaries`). 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요. `scope:` 태그가 양쪽 라이브러리를 갈라놔요. [경계](docs/ko-KR/boundaries.md)
-- **FSD Lite import 린트** — 프런트엔드 앱의 레이어와 슬라이스를 검사하는 `archweave/fsd-boundaries` ESLint 규칙이에요. [FSD Lite](docs/ko-KR/fsd-lite.md)
+- **프론트엔드/백엔드 경계** — 다른 앱의 코드를 상대 경로나 깊은 경로로 import하면 린트 에러예요(Nx의 `@nx/enforce-module-boundaries`). 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요. `scope:` 태그가 양쪽 라이브러리를 갈라놔요. [경계](docs/ko-KR/boundaries.md)
+- **FSD Lite import 린트** — 프론트엔드 앱의 레이어와 슬라이스를 검사하는 `archweave/fsd-boundaries` ESLint 규칙이에요. [FSD Lite](docs/ko-KR/fsd-lite.md)
 - **슬라이스 제너레이터** — 필요할 때 page, widget, feature, entity, shared 세그먼트를 추가해요. [슬라이스](docs/ko-KR/generators.md#슬라이스)
 - **AI 에이전트 규칙 파일** — `CLAUDE.md`와 `AGENTS.md`. nx-archweave는 표시된 블록만 갱신하고, 주변은 자유롭게 고칠 수 있어요. [에이전트 규칙](docs/ko-KR/getting-started.md#에이전트-규칙)
 - **`doctor`** — 워크스페이스와 제너레이터가 설정한 것을 읽기만 하며 점검해요. [doctor](docs/ko-KR/generators.md#doctor)
 
 각각 따로 켜고 끌 수 있는 선택 기능:
 
-- **타입이 있는 API 클라이언트** — `add-openapi`가 OpenAPI 문서(NestJS 앱, URL 또는 파일)로 프런트엔드용 타입과 React Query 클라이언트를 만들어요. [add-openapi](docs/ko-KR/generators.md#add-openapi)
+- **타입이 있는 API 클라이언트** — `add-openapi`가 OpenAPI 문서(NestJS 앱, URL 또는 파일)로 프론트엔드용 타입과 React Query 클라이언트를 만들어요. [add-openapi](docs/ko-KR/generators.md#add-openapi)
 - **GitHub 이슈/PR 템플릿** — [add-github-templates](docs/ko-KR/generators.md#add-github-templates)
 - **자동 PR 리뷰(beta)** — 고른 AI 프로바이더로 동작해요. 요청하지 않으면 꺼져 있어요(`team` 프리셋은 켜요). [자동 PR 리뷰](docs/ko-KR/pr-review.md)
 
@@ -76,7 +76,7 @@ my-app/
 
 ### 새 워크스페이스
 
-1. 만들어요. CLI가 프런트엔드, 백엔드, 프리셋을 묻고, 플래그로 줘도 돼요.
+1. 만들어요. CLI가 프론트엔드, 백엔드, 프리셋을 묻고, 플래그로 줘도 돼요.
    ```bash
    npx create-nx-archweave my-app        # 또는: pnpm dlx create-nx-archweave my-app
    ```
@@ -111,10 +111,10 @@ my-app/
 ```mermaid
 flowchart TD
   accTitle: create-nx-archweave와 init이 실행되는 순서
-  accDescr: 두 입구 모두 init으로 모여요. 새 워크스페이스는 create-nx-workspace와 Nx 생성기가 먼저 만들고, 기존 워크스페이스는 플러그인 설치, 커밋, --dryRun 미리보기를 거쳐요. 커밋하지 않은 변경이 있으면 init은 아무것도 쓰지 않아요. init은 기본으로 add-fsd-lite, add-agent-rules, add-github-templates를, 고른 경우 add-backend, add-tailwind, add-storybook, add-review를 돌리고 리포트를 찍어요.
+  accDescr: 두 입구 모두 init으로 모여요. 새 워크스페이스는 create-nx-workspace와 Nx 제너레이터가 먼저 만들고, 기존 워크스페이스는 플러그인 설치, 커밋, --dryRun 미리보기를 거쳐요. 커밋하지 않은 변경이 있으면 init은 아무것도 쓰지 않아요. init은 기본으로 add-fsd-lite, add-agent-rules, add-github-templates를, 고른 경우 add-backend, add-tailwind, add-storybook, add-review를 돌리고 리포트를 찍어요.
   subgraph NEW["새 워크스페이스"]
     N1["npx create-nx-archweave"] --> N2["Nx 워크스페이스 만들기<br/>create-nx-workspace"]
-    N2 --> N3["앱 만들기<br/>Nx 공식 생성기"]
+    N2 --> N3["앱 만들기<br/>Nx 공식 제너레이터"]
     N3 --> N4["플러그인 설치"]
   end
   subgraph OLD["기존 Nx 워크스페이스"]
@@ -167,7 +167,7 @@ Nx 위에서 동작하고, Nx를 대신하지 않아요. 워크스페이스는 N
 
 ### Nx 워크스페이스에서 Feature-Sliced Design을 강제하려면?
 
-플러그인의 `init` 제너레이터를 실행하세요. 프런트엔드 앱에 `archweave/fsd-boundaries` ESLint 규칙을 설정해요. `quick-start` 프리셋은 `warn`, `team`은 `error`예요. [FSD Lite](docs/ko-KR/fsd-lite.md)
+플러그인의 `init` 제너레이터를 실행하세요. 프론트엔드 앱에 `archweave/fsd-boundaries` ESLint 규칙을 설정해요. `quick-start` 프리셋은 `warn`, `team`은 `error`예요. [FSD Lite](docs/ko-KR/fsd-lite.md)
 
 ### Nx 모노레포에서 프론트엔드와 백엔드가 서로 import하지 못하게 하려면?
 
@@ -187,9 +187,9 @@ Nx 위에서 동작하고, Nx를 대신하지 않아요. 워크스페이스는 N
 
 ## nx-archweave 걷어내기
 
-nx-archweave가 쓰는 건 평범한 코드와 설정이에요. 설정한 뒤에도 패키지를 불러오는 곳은 각 프런트엔드 앱의 `eslint.config.mjs`(FSD 규칙)와, 설정했다면 AI 리뷰 워크플로예요. 이것들을 먼저 빼고 패키지를 지워요.
+nx-archweave가 쓰는 건 평범한 코드와 설정이에요. 설정한 뒤에도 패키지를 불러오는 곳은 각 프론트엔드 앱의 `eslint.config.mjs`(FSD 규칙)와, 설정했다면 AI 리뷰 워크플로예요. 이것들을 먼저 빼고 패키지를 지워요.
 
-1. **FSD 규칙.** 각 프런트엔드 앱의 `eslint.config.mjs`에서 `fsdBoundaries` import와 `...fsdBoundaries({…})` 항목을 지워요. 루트 `eslint.config.mjs`의 프런트엔드/백엔드 금지 규칙은 Nx 자체의 `@nx/enforce-module-boundaries`라서 남겨도 돼요.
+1. **FSD 규칙.** 각 프론트엔드 앱의 `eslint.config.mjs`에서 `fsdBoundaries` import와 `...fsdBoundaries({…})` 항목을 지워요. 루트 `eslint.config.mjs`의 프론트엔드/백엔드 금지 규칙은 Nx 자체의 `@nx/enforce-module-boundaries`라서 남겨도 돼요.
 2. **AI 리뷰**를 설정했다면: 브랜치의 필수 체크에서 `review`를 뺀 뒤, 워크플로 파일과 시크릿을 지워요. [리뷰 끄기](docs/ko-KR/pr-review.md#리뷰-끄기)
 3. **패키지.** 패키지 매니저로 `@clearlydev/nx-archweave`를 지워요(`pnpm remove -w @clearlydev/nx-archweave`). pnpm이라면 설치할 때 pnpm이 `pnpm-workspace.yaml`의 `minimumReleaseAgeExclude`에 이 패키지 줄을 넣었는지 보고, 있으면 지워요.
 4. **선택: `toolkit.config.json`.** 패키지가 없으면 아무것도 읽지 않아요. 지우고, `nx.json`의 `targetDefaults.lint.inputs`에서 `{workspaceRoot}/toolkit.config.json`도 지워요.
@@ -213,7 +213,7 @@ Nx로 풀스택 JavaScript 프로젝트를 시작하면, 제품 코드를 한 �
 - **[제너레이터와 프리셋](docs/ko-KR/generators.md)** — 모든 제너레이터와 프리셋별로 켜지는 것
 - **[자동 PR 리뷰](docs/ko-KR/pr-review.md)** — 설정하기, 프로바이더, 체크가 초록·빨강이 되는 경우, 문제 해결
 - **[FSD Lite](docs/ko-KR/fsd-lite.md)** — 레이어 규칙, `archweave/fsd-boundaries` ESLint 규칙, steiger
-- **[강제되는 경계](docs/ko-KR/boundaries.md)** — 풀스택 워크스페이스의 프런트엔드·백엔드·shared 범위 규칙
+- **[강제되는 경계](docs/ko-KR/boundaries.md)** — 풀스택 워크스페이스의 프론트엔드·백엔드·shared 범위 규칙
 - **[선택형 플러그인](docs/ko-KR/plugins.md)** — 호스트별 플러그인 카탈로그, 설치와 검증
 - **[동작 계약](docs/ko-KR/behavioral-contracts.md)** — 모든 제너레이터가 지키는 약속: 미리보기, 멱등성, 거부 보고
 - **[리포지토리 구조](docs/ko-KR/architecture.md)** — 패키지들이 어떻게 맞물리는지

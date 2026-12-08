@@ -24,17 +24,15 @@
 <rect x='44' y='344' width='250' height='34' rx='6' fill='#0d1117' stroke='#3d444d' stroke-width='1.2'/>
 <text x='56' y='366' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#e6edf3'>shared/</text>
 <text x='282' y='366' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='12.5' fill='#9198a1' text-anchor='end'>ui · api · proxy</text>
-<path d='M322 104 L322 372' stroke='#4493f8' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
-<text x='322' y='94' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#4493f8' text-anchor='middle'>down</text>
-<path d='M386 372 L386 104' stroke='#f85149' stroke-width='2.2' fill='none' marker-end='url(#h-no)'/>
+<path d='M322 92 L322 372' stroke='#4493f8' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<path d='M386 372 L386 92' stroke='#f85149' stroke-width='2.2' fill='none' marker-end='url(#h-no)'/>
 <circle cx='386' cy='228' r='11' fill='#0d1117' stroke='#f85149' stroke-width='2'/>
 <path d='M381 223 L391 233 M391 223 L381 233' stroke='#f85149' stroke-width='2.2'/>
-<text x='386' y='94' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#f85149' text-anchor='middle'>up</text>
-<text x='44' y='430' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#4493f8' text-anchor='start'>down: allowed</text>
-<text x='44' y='452' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#f85149' text-anchor='start'>up: reported by archweave/fsd-boundaries,</text>
-<text x='44' y='472' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#f85149' text-anchor='start'>a warning in quick-start, an error in team</text>
-<text x='44' y='504' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>FSD layer folders appear as the slice</text>
-<text x='44' y='522' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>generators add slices</text>
+<text x='44' y='436' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#f85149' text-anchor='start'>importing a higher layer: reported by</text>
+<text x='44' y='456' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#f85149' text-anchor='start'>archweave/fsd-boundaries, a warning in</text>
+<text x='44' y='476' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' font-weight='400' fill='#f85149' text-anchor='start'>quick-start and an error in team</text>
+<text x='44' y='508' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>FSD layer folders appear as the slice</text>
+<text x='44' y='526' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>generators add slices</text>
 <rect x='584' y='24' width='392' height='170' rx='10' fill='#151b23' stroke='#3d444d' stroke-width='1.5'/>
 <text x='602' y='54' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#e6edf3'>apps/api</text>
 <text x='602' y='76' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' fill='#9198a1'>NestJS · scope:backend</text>
@@ -65,12 +63,15 @@
 <text x='616' y='464' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#e6edf3'>openapi/api.json</text>
 <text x='944' y='464' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='12.5' fill='#9198a1' text-anchor='end'>add-openapi</text>
 <path d='M424 318 L580 318' stroke='#4493f8' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
-<text x='502' y='306' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#4493f8' text-anchor='middle'>allowed</text>
 <path d='M780 196 L780 286' stroke='#4493f8' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
-<text x='792' y='246' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#4493f8' text-anchor='start'>allowed</text>
 <path d='M956 147 L990 147 L990 459 L960 459' stroke='#9198a1' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
 <path d='M602 459 L500 459 L500 400 L200 400 L200 383' stroke='#9198a1' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
-<text x='24' y='558' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>Dashed: add-openapi (optional). The api writes an OpenAPI document; the shared types and the web client are generated from it.</text>
+<path d='M44 554 L74 554' stroke='#4493f8' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<text x='84' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#4493f8' text-anchor='start'>allowed import</text>
+<path d='M213 554 L243 554' stroke='#f85149' stroke-width='2.2' fill='none' marker-end='url(#h-no)'/>
+<text x='253' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#f85149' text-anchor='start'>reported import</text>
+<path d='M389 554 L419 554' stroke='#9198a1' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
+<text x='429' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>add-openapi (optional): types and the web client from the api's OpenAPI document</text>
 <rect x='24' y='574' width='952' height='64' rx='10' fill='#151b23' stroke='#3d444d' stroke-width='1.5'/>
 <text x='44' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#e6edf3' text-anchor='start'>CLAUDE.md</text>
 <text x='44' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#9198a1' text-anchor='start'>agent rules block</text>
