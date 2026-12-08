@@ -1,3 +1,13 @@
+## 0.10.0 (2026-12-08)
+
+### 🚀 Features
+
+- support trailingSlash in the Next.js /api proxy, record the api folder and add doctor checks ([#87](https://github.com/clearlydev/nx-archweave/pull/87))
+
+### 🩹 Fixes
+
+- correct the Expo refusal wording and the README's Nx version range ([#86](https://github.com/clearlydev/nx-archweave/pull/86))
+
 ## 0.9.4 (2026-12-08)
 
 ### 🩹 Fixes
