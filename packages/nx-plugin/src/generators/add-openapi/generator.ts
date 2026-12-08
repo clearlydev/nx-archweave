@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { getProjects, visitNotIgnoredFiles, type Tree } from '@nx/devkit';
@@ -95,15 +96,22 @@ const UNRECOGNIZED: Record<string, string> = {
   missing: 'no such file',
 };
 
-/** Writes `content` at `path` unless a file is there: the same text is already set up, another is
- * kept as it is (and reported). */
-function writeFile(tree: Tree, path: string, content: string, write: boolean, keptReason?: string): OpenApiStep {
-  const existing = tree.read(path, 'utf-8');
-  if (existing === null) {
+/** Writes `content` at `path` unless a file is there: the same text is already set up, a file an
+ * earlier version wrote and nobody changed (its SHA-256 in `previous`) is replaced, another is kept
+ * as it is (and reported). Line endings don't count: a CRLF checkout of the same text is unchanged. */
+function writeFile(tree: Tree, path: string, content: string, write: boolean, keptReason?: string, previous: string[] = []): OpenApiStep {
+  const raw = tree.read(path, 'utf-8');
+  if (raw === null) {
     if (write) tree.write(path, content);
     return { file: path, outcome: 'created' };
   }
+  const existing = raw.replace(/\r\n/g, '\n');
   if (existing === content) return { file: path, outcome: 'already-applied' };
+  if (previous.includes(createHash('sha256').update(existing).digest('hex'))) {
+    if (write) tree.write(path, content);
+    const lineEndings = raw === existing ? '' : '; written with LF line endings';
+    return { file: path, outcome: 'applied', reason: `the previous template, unchanged${lineEndings}` };
+  }
   return keptReason === undefined ? { file: path, outcome: 'kept' } : { file: path, outcome: 'kept', reason: keptReason };
 }
 
@@ -326,10 +334,15 @@ const KEPT: [string, string][] = [
   ['shared/api/fetcher.ts', "orval's client calls its apiFetch and types errors with its ErrorType, so it must export both"],
   ['shared/api/index.ts', "it should re-export './fetcher' and './generated' (export * from './fetcher'; export * from './generated';)"],
   ['shared/proxy/index.ts', "it should re-export './proxy' (export * from './proxy';), which the /api route imports"],
-  ['shared/proxy/proxy.ts', 'the /api route calls its proxyToApi(request)'],
+  ['shared/proxy/proxy.ts', 'the /api route calls its proxyToApi(request); it differs from the proxy this version writes — to take the new one, move yours aside, run add-openapi again and carry your changes over'],
   ['app/query-provider.tsx', 'the generated hooks need a QueryClientProvider above them'],
 ];
 const keptReason = (path: string): string | undefined => KEPT.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1];
+
+/** SHA-256 of app files as earlier versions wrote them (LF line endings), by name: a file still equal
+ * to one is replaced on a re-run. shared/proxy/proxy.ts: 0.8.0–0.9.2. */
+const PREVIOUS: [string, string[]][] = [['shared/proxy/proxy.ts', ['11f23620a774c11c6aa2ed619fed66fa989f6d8fc4e45bdb49d6ad63d15de1ee']]];
+const previousHashes = (path: string): string[] => PREVIOUS.find(([end]) => path === end || path.endsWith(`/${end}`))?.[1] ?? [];
 
 /** Renders a template folder whose files sit under `src/` into the app's source root. */
 function appFiles(folder: string, sourceRoot: string, substitutions: Record<string, unknown> = {}): { filePath: string; content: string }[] {
@@ -340,7 +353,7 @@ function appFiles(folder: string, sourceRoot: string, substitutions: Record<stri
 }
 
 function writeAppFiles(context: Context, files: { filePath: string; content: string }[]): void {
-  for (const file of files) context.steps.push(writeFile(context.tree, file.filePath, file.content, context.write, keptReason(file.filePath)));
+  for (const file of files) context.steps.push(writeFile(context.tree, file.filePath, file.content, context.write, keptReason(file.filePath), previousHashes(file.filePath)));
 }
 
 /** The app tsconfig.json's `paths` and `baseUrl` (each undefined when it isn't there or can't be read). */
