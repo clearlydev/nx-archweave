@@ -73,6 +73,8 @@
 - FSD 규칙을 연결한 프로젝트의 lint 입력에 `toolkit.config.json`이 있는지(`fsd-lint-cache`). 없으면 `fsd` 정책을 바꾼 뒤에도 Nx가 캐시된 lint 결과를 다시 보여 줄 수 있어요. 이 검사는 전체 상태를 바꾸지 않아요. 상황에 맞는 조각을 보여 줘요: 모든 lint 타깃을 `@nx/eslint/plugin`이 추론하면 `"..."`가 든 `targetDefaults` 조각을, lint 타깃을 직접 적은 프로젝트가 있으면 그 프로젝트의 lint 타깃 조각을 줘요(직접 적은 타깃에서는 `"..."`가 유지할 게 없어요)
 - 입력 없이 직접 적은 lint 타깃(`project.json`, `package.json`의 `nx.targets`, `package.json`의 lint 스크립트)이 있는데 `targetDefaults`가 `"..."`가 든 lint 입력을 주는 경우(`lint-inputs-spread`, warning). 그 프로젝트의 파일이 lint 입력에서 빠져서, 소스를 고쳐도 캐시된 결과가 나올 수 있어요. Nx가 `"..."`를 합치는 방식이 그래요(Nx 23.3.1·24.0.1에서 확인)
 - frontend·backend·shared 태그가 하나도 없어서 경계 규칙이 적용되지 않는 프로젝트
+- 규칙 파일마다 `add-agent-rules`가 지금 쓸 블록이 들어 있는지(`agent-rules-block`). add-agent-rules의 비교를 쓰지 않고 돌려서, 블록이 오래된 파일(그 뒤에 설정이나 플러그인이 바뀜), 손으로 고친 파일, 마커가 깨진 파일, 블록이 없는 파일, `aiHosts`의 호스트가 읽는데 없는 파일, `aiHosts`의 어느 호스트도 읽지 않는데 블록이 있는 파일을 알려 줘요
+- `add-openapi`가 기록한 앱마다 연결한 조각들(`openapi-wiring`): 앱의 orval 항목, api의 `openapi` 타깃과 webpack 엔트리(`--input=nest`일 때), shared-types의 `./generated` export, 앱의 `build`(와 `typecheck`)가 `^generate-api`를 기다리는지. API보다 오래된 생성 파일은 여기서 보지 않아요. add-openapi가 알려 주는 CI 검사가 잡아요
 - 설치된 nx가 플러그인 자체의 `@nx/devkit`이 지원하는 메이저를 벗어난 경우(error). 그 밖에서는 제너레이터가 아예 로드되지 않을 수 있어요. `@nx/devkit`은 자기 메이저와 그 앞뒤 메이저 하나씩을 지원해요([Nx 플러그인 배포 가이드](https://nx.dev/docs/kb/publish-plugin)). 그래서 플러그인의 devkit 24는 nx 23~25를 뜻해요(0.6.0부터예요. Nx 22에서는 0.5.x를 써 주세요)
 - nx-archweave가 만들지 않은 리뷰 워크플로, 두 공급자의 리뷰 워크플로가 함께 있는 경우, `packageManager`가 있는데 pnpm 버전을 고정한 경우
 - 0.2.2 이전에 생성된 리뷰 워크플로(error). AI 리뷰가 요약을 게시하지 않아도 `review` check가 통과해요(fail-open). `add-review --onConflict=overwrite`를 다시 실행하세요
