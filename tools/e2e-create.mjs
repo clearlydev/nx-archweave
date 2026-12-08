@@ -276,6 +276,9 @@ console.log(`create init validation: ${initGraph === null ? 'no nx graph line' :
 // exits 0 (pnpm's dependency check before `pnpm nx`): logged so a run can be read for it.
 const lockfileErrors = ['ERR_PNPM_OUTDATED_LOCKFILE', 'YN0028'].filter((code) => createOutput.includes(code));
 console.log(`create lockfile errors: ${lockfileErrors.length === 0 ? 'none' : lockfileErrors.join(', ')}`);
+// A user running create under CI=true gets the same frozen-lockfile error, so it fails the leg.
+if (lockfileErrors.length > 0) fail('create lockfile', `create's output has ${lockfileErrors.join(', ')}: an install left the lockfile behind package.json`, createOutput);
+stepLog.record('create lockfile');
 
 const demoDir = join(work, demo);
 console.log(`workspace eslint: ${workspaceEslintVersion(demoDir)}`);
