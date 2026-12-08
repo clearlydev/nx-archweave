@@ -13,7 +13,7 @@ describe.each(LAYOUTS)('$name', (layout) => {
     const report = runAddFsdLite(tree, { frontend: layout.frontend, applyEslint: true });
     expect(report).toMatchObject({ aborted: false, sourceRoot: layout.sourceRoot, eslint: 'applied' });
     const configPath = layout.appRoot === '.' ? 'eslint.config.mjs' : `${layout.appRoot}/eslint.config.mjs`;
-    expect(tree.read(configPath, 'utf-8')).toContain(`cwd: import.meta.dirname, root: '${layout.eslintRoot}'`);
+    expect(tree.read(configPath, 'utf-8')).toMatch(new RegExp(`cwd: import\\.meta\\.dirname,\\s+root: '${layout.eslintRoot.replace(/\./g, '\\.')}'`));
 
     const slice = runFsdSlice(tree, 'features', { name: 'checkout' });
     expect(slice.directory).toBe(`${layout.sourceRoot}/features/checkout`);
