@@ -32,11 +32,13 @@ describe('the add-openapi docs follow the code', () => {
   });
 
   it('say what the Next.js proxy does and does not do', () => {
-    expect(en).toContain("We haven't measured how much latency or server load that adds.");
+    expect(en).toContain('Each path segment is decoded once and checked up to its first `;`');
+    expect(en).toContain("Next.js's `trailingSlash: true` isn't supported");
     expect(en).toContain("The proxy doesn't send `x-forwarded-for`, because a Route Handler can't tell a real client address from one the client made up.");
     expect(en).toContain('Path segments holding an encoded `/` or `\\` are refused');
     expect(en).toContain("The proxy sits in `shared/proxy`, apart from `shared/api`: don't import it from client code.");
-    expect(ko).toContain('이로 인해 늘어나는 지연이나 서버 부하는 재지 않았어요.');
+    expect(ko).toContain('경로 조각은 한 번 디코딩한 뒤 첫 `;` 앞까지를 검사해요');
+    expect(ko).toContain('Next.js의 `trailingSlash: true`는 지원하지 않아요');
     expect(ko).toContain('프록시는 `x-forwarded-for`를 보내지 않아요.');
     expect(ko).toContain('인코딩된 `/`나 `\\`가 든 경로 조각은 거절해요');
     expect(ko).toContain('프록시는 `shared/api`와 따로 `shared/proxy`에 둬요. 클라이언트 코드에서 import하지 마세요.');
@@ -57,7 +59,7 @@ describe('the add-openapi docs follow the code', () => {
     expect(en).toContain("An absolute `Location` on `API_URL`'s origin is rewritten to the same path on the app only when the proxy would forward that path");
     expect(en).toContain('`x-client-ip`, `x-original-url` and `x-rewrite-url`');
     expect(en).toContain('A status outside 200–599 from the API becomes a 502');
-    expect(en).toContain("Next.js's `basePath` isn't supported.");
+    expect(en).toContain("Next.js's `basePath` isn't supported");
     expect(en).toContain('`openapi.ts` imports `AppModule` the way `main.ts` does');
     expect(en).toContain('already holds files');
     expect(ko).toContain('빈 본문은 `undefined`이고, Content-Type이 `application/json`이나 `+json`일 때만 JSON으로 읽어요');
