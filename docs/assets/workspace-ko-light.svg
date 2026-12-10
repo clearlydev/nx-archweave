@@ -1,0 +1,81 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='656' viewBox='0 0 1000 656' role='img' aria-labelledby='t d'>
+<title id='t'>create-nx-archweave가 만든 워크스페이스</title>
+<desc id='d'>FSD 레이어가 있는 Next.js 앱, NestJS 앱, 두 앱이 함께 쓰는 shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 다른 앱의 코드를 상대 경로로 import하면 린트 에러이고, 패키지 내부 파일이나 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.</desc>
+<defs>
+<marker id='h-ok' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#0969da'/></marker>
+<marker id='h-no' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#cf222e'/></marker>
+<marker id='h-mu' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#59636e'/></marker>
+</defs>
+<rect width='1000' height='656' fill='#ffffff'/>
+<rect x='24' y='24' width='386' height='512' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
+<text x='42' y='54' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#1f2328'>apps/web</text>
+<text x='42' y='76' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' fill='#59636e'>Next.js · scope:frontend</text>
+<rect x='44' y='84' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='106' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>app/</text>
+<text x='282' y='106' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>Next.js 라우터</text>
+<rect x='44' y='136' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='158' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>_pages/home</text>
+<rect x='44' y='188' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='210' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>widgets/header</text>
+<rect x='44' y='240' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='262' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>features/greet</text>
+<rect x='44' y='292' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='314' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>entities/user</text>
+<rect x='44' y='344' width='250' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='56' y='366' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>shared/</text>
+<text x='282' y='366' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>ui · api · proxy</text>
+<path d='M322 92 L322 372' stroke='#0969da' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<path d='M386 372 L386 92' stroke='#cf222e' stroke-width='2.2' fill='none' marker-end='url(#h-no)'/>
+<circle cx='386' cy='228' r='11' fill='#ffffff' stroke='#cf222e' stroke-width='2'/>
+<path d='M381 223 L391 233 M391 223 L381 233' stroke='#cf222e' stroke-width='2.2'/>
+<text x='44' y='436' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' font-weight='400' fill='#cf222e' text-anchor='start'>위 레이어를 import하면</text>
+<text x='44' y='456' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' font-weight='400' fill='#cf222e' text-anchor='start'>archweave/fsd-boundaries가 알려요</text>
+<text x='44' y='476' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' font-weight='400' fill='#cf222e' text-anchor='start'>(quick-start는 경고, team은 에러)</text>
+<text x='44' y='508' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='start'>FSD 레이어 폴더는 슬라이스를 추가할 때 생겨요</text>
+<rect x='584' y='24' width='392' height='170' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
+<text x='602' y='54' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#1f2328'>apps/api</text>
+<text x='602' y='76' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' fill='#59636e'>NestJS · scope:backend</text>
+<rect x='604' y='84' width='352' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='616' y='106' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>src/app/</text>
+<text x='944' y='106' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>controller · module · service</text>
+<rect x='604' y='130' width='352' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='616' y='152' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>src/openapi.ts</text>
+<text x='944' y='152' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>add-openapi</text>
+<path d='M422 110 L572 110' stroke='#cf222e' stroke-width='2.2' fill='none' marker-end='url(#h-no)' marker-start='url(#h-no)'/>
+<circle cx='497' cy='110' r='11' fill='#ffffff' stroke='#cf222e' stroke-width='2'/>
+<path d='M492 105 L502 115 M502 105 L492 115' stroke='#cf222e' stroke-width='2.2'/>
+<text x='497' y='146' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>상대 경로로</text>
+<text x='497' y='164' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>import: 린트 에러</text>
+<text x='497' y='196' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>패키지 내부 파일이나</text>
+<text x='497' y='214' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>패키지 이름만으로</text>
+<text x='497' y='232' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>import: 타입 검사·빌드 실패</text>
+<rect x='584' y='290' width='392' height='214' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
+<text x='602' y='320' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#1f2328'>libs/shared-types</text>
+<text x='602' y='342' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' fill='#59636e'>scope:shared · 두 앱이 함께 써요</text>
+<rect x='604' y='350' width='352' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='616' y='372' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>src/lib/api-types.ts</text>
+<text x='944' y='372' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>직접 작성하는 공유 타입</text>
+<rect x='604' y='396' width='352' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='616' y='418' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>src/generated.ts</text>
+<text x='944' y='418' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>add-openapi</text>
+<rect x='604' y='442' width='352' height='34' rx='6' fill='#ffffff' stroke='#d0d7de' stroke-width='1.2'/>
+<text x='616' y='464' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' fill='#1f2328'>openapi/api.json</text>
+<text x='944' y='464' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='12.5' fill='#59636e' text-anchor='end'>add-openapi</text>
+<path d='M410 318 L580 318' stroke='#0969da' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<path d='M780 196 L780 286' stroke='#0969da' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<path d='M956 147 L990 147 L990 459 L960 459' stroke='#59636e' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
+<path d='M602 459 L500 459 L500 400 L200 400 L200 383' stroke='#59636e' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
+<path d='M44 554 L74 554' stroke='#0969da' stroke-width='2.2' fill='none' marker-end='url(#h-ok)'/>
+<text x='84' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#0969da' text-anchor='start'>허용되는 import</text>
+<path d='M215 554 L245 554' stroke='#cf222e' stroke-width='2.2' fill='none' marker-end='url(#h-no)'/>
+<text x='255' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#cf222e' text-anchor='start'>경고·에러가 나는 import</text>
+<path d='M439 554 L469 554' stroke='#59636e' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
+<text x='479' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='start'>add-openapi(선택)</text>
+<rect x='24' y='574' width='952' height='64' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
+<text x='183' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>AGENTS.md · CLAUDE.md</text>
+<text x='183' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>두 파일에 같은 에이전트 규칙 블록</text>
+<text x='500' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>eslint.config.mjs</text>
+<text x='500' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>프론트엔드/백엔드 경계 규칙</text>
+<text x='817' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>toolkit.config.json</text>
+<text x='817' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>create에서 고른 설정(제너레이터가 참고해요)</text>
+</svg>
