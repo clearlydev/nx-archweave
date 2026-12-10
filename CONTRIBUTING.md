@@ -4,8 +4,10 @@ Thanks for helping. Bug reports and feature requests go through the [issue forms
 
 ## How to contribute
 
-- **Small changes** go straight to a pull request. That covers a typo, a docs fix or a clear bug fix.
+- **Small changes** go straight to a pull request. That covers a typo or a docs fix.
 - **New behavior** starts as a feature request issue. That covers a generator, an option, a preset change, another AI host or another review provider. In the issue, say what you want and how you'd build it. Wait for a reply before you write the code, because the change may already be planned differently. The [ideas below](#ideas-wed-welcome) are welcome too. If you'd like to take one, say so in the issue.
+- **A pull request that fixes a bug users can see** has a bug report opened before it or with it, and links it with `Closes #…`.
+- **Upkeep** (`chore`, CI, tests) goes in a pull request without an issue.
 
 Then:
 
