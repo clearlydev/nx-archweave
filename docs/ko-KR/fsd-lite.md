@@ -94,6 +94,8 @@ export default [...baseConfig, ...fsdBoundaries({ severity: 'error', cwd: import
 심각도:
 
 - `--enforcement=error|warn`은 `toolkit.config.json`의 `fsd.enforcement`보다 우선해요. `fsd.enforcement` 값은 `init`이 프리셋을 보고 기록해요.
+- 규칙이 이미 앱 설정에 있고 값이 `toolkit.config.json`에 기록된 값과 같은데 이번 실행이 다른 프리셋 값을 쓰면, `--applyEslint`를 줬을 때 그 값을 바꾸고 리포트에 적어요(`severity warn → error`). `--applyEslint`가 없으면 파일은 그대로 두고 무엇이 다른지 알려 주며, `init`은 이전 값을 그대로 기록해 둬요.
+- 직접 정한 심각도는 그대로 두고 리포트만 해요. 기록과 다른 값(`quick-start` 워크스페이스에서 손으로 올린 `'error'` 등), 프리셋이 쓰지 않는 값(`'off'`, 숫자, 변수, `severity` 키 없음), 기록이 아예 없을 때의 값이 여기에 해당해요.
 
 ## 정책: 트리를 얼마나 엄격하게 읽을지
 

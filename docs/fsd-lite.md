@@ -94,6 +94,8 @@ Which imports the rule checks:
 Severity:
 
 - `--enforcement=error|warn` overrides `fsd.enforcement` in `toolkit.config.json`. `init` records that value from the preset.
+- When the rule is already in the app's config at the value `toolkit.config.json` records and this run asks for the other preset value, `--applyEslint` changes it and the report says so (`severity warn → error`). Without `--applyEslint` the file stays as it is, the report says what differs, and `init` keeps the old value recorded.
+- A severity you set yourself is left as it is and reported: a value that differs from the record (such as `'error'` raised by hand in a `quick-start` workspace), a value no preset writes (`'off'`, a number, a variable, no `severity` key), or any value when nothing is recorded.
 
 ## Policy: how strictly the tree is read
 
