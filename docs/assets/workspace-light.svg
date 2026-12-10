@@ -1,6 +1,6 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='1000' height='656' viewBox='0 0 1000 656' role='img' aria-labelledby='t d'>
 <title id='t'>A workspace made by create-nx-archweave</title>
-<desc id='d'>A Next.js app with FSD layers, a NestJS app and a shared-types library both apps use. Imports go down the FSD layers and from both apps to shared-types. Importing the other app's code by a relative path or deep import is a lint error; by package name alone, it fails the type check and the build.</desc>
+<desc id='d'>A Next.js app with FSD layers, a NestJS app and a shared-types library both apps use. Imports go down the FSD layers and from both apps to shared-types. Importing the other app's code by a relative path is a lint error; by a deep import or the package name alone, it fails the type check and the build.</desc>
 <defs>
 <marker id='h-ok' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#0969da'/></marker>
 <marker id='h-no' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#cf222e'/></marker>
@@ -44,10 +44,12 @@
 <path d='M422 110 L572 110' stroke='#cf222e' stroke-width='2.2' fill='none' marker-end='url(#h-no)' marker-start='url(#h-no)'/>
 <circle cx='497' cy='110' r='11' fill='#ffffff' stroke='#cf222e' stroke-width='2'/>
 <path d='M492 105 L502 115 M502 105 L492 115' stroke='#cf222e' stroke-width='2.2'/>
-<text x='497' y='146' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>relative path or</text>
-<text x='497' y='164' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>deep import: lint error</text>
-<text x='497' y='196' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>by package name alone:</text>
-<text x='497' y='214' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>fails type check &amp; build</text>
+<text x='497' y='146' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>relative path:</text>
+<text x='497' y='164' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>lint error</text>
+<text x='497' y='196' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>deep import or</text>
+<text x='497' y='214' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>package name alone:</text>
+<text x='497' y='232' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>fails type check</text>
+<text x='497' y='250' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>and build</text>
 <rect x='584' y='290' width='392' height='214' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
 <text x='602' y='320' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#1f2328'>libs/shared-types</text>
 <text x='602' y='342' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='14' fill='#59636e'>scope:shared · both apps import it</text>
@@ -71,8 +73,8 @@
 <path d='M382 554 L412 554' stroke='#59636e' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
 <text x='422' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='start'>add-openapi (optional)</text>
 <rect x='24' y='574' width='952' height='64' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
-<text x='183' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>CLAUDE.md</text>
-<text x='183' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>agent rules block</text>
+<text x='183' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>AGENTS.md · CLAUDE.md</text>
+<text x='183' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>the same agent rules block in both</text>
 <text x='500' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>eslint.config.mjs</text>
 <text x='500' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Helvetica, Arial, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>frontend/backend boundary rules</text>
 <text x='817' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>toolkit.config.json</text>

@@ -9,7 +9,7 @@ It installs the Nx plugin [`@clearlydev/nx-archweave`](https://www.npmjs.com/pac
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clearlydev/nx-archweave/main/docs/assets/workspace-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clearlydev/nx-archweave/main/docs/assets/workspace-light.svg">
-  <img alt="A workspace create-nx-archweave made: a Next.js app (apps/web) with FSD layers, a NestJS app (apps/api) and libs/shared-types, which both apps use. Imports go down the FSD layers and from both apps to shared-types. archweave/fsd-boundaries flags an import of a higher layer; importing the other app's code by a relative path or deep import is a lint error, and by package name alone it fails the type check and the build." src="https://raw.githubusercontent.com/clearlydev/nx-archweave/main/docs/assets/workspace-light.svg" width="1000">
+  <img alt="A workspace create-nx-archweave made: a Next.js app (apps/web) with FSD layers, a NestJS app (apps/api) and libs/shared-types, which both apps use. Imports go down the FSD layers and from both apps to shared-types. archweave/fsd-boundaries flags an import of a higher layer; importing the other app's code by a relative path is a lint error, and by a deep import or the package name alone it fails the type check and the build." src="https://raw.githubusercontent.com/clearlydev/nx-archweave/main/docs/assets/workspace-light.svg" width="1000">
 </picture>
 
 ```bash

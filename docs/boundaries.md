@@ -2,7 +2,7 @@
 
 English | [한국어](ko-KR/boundaries.md)
 
-When you pick a backend, the workspace comes out in this shape. The arrows aren't just documentation: between the projects the nx-archweave Nx plugin tags, they're enforced as lint errors (`@nx/enforce-module-boundaries`):
+When you pick a backend, the workspace comes out in this shape. The arrows are the imports that are allowed. Other imports between the two apps end like this in a workspace create-nx-archweave made (checked on 0.10.1 with Next.js, NestJS and pnpm): importing the other app's code by a relative path is a lint error (`@nx/enforce-module-boundaries`); a deep import (`@my-org/api/src/…`) or an import by package name alone gets past lint, and the type check and the build fail on it ([#89](https://github.com/clearlydev/nx-archweave/issues/89)).
 
 ```
 apps/
@@ -21,7 +21,7 @@ The rules work as a deny list:
 | `scope:backend` | may never depend on `scope:frontend` |
 | `scope:shared` | stays side-free |
 
-- **Your graph keeps working.** Nx generates an allow-all baseline, and these three rules sit on top of it. A dependency has to pass both. So your existing project graph keeps working untouched. Only imports between tagged frontend and backend projects become lint errors. A project with none of the three tags isn't covered, so tag the libraries you add (see below).
+- **Your graph keeps working.** Nx generates an allow-all baseline, and these three rules sit on top of it. A dependency has to pass both. So your existing project graph keeps working untouched. Only imports between tagged frontend and backend projects are checked (between the two apps, lint reports a relative-path import; see above). A project with none of the three tags isn't covered, so tag the libraries you add (see below).
 - **The apps are tagged for you.** To extend the net, tag backend-only libraries `scope:backend` and frontend-only libraries `scope:frontend`. The same rules then cover those libraries too.
 - **Your AI agents know the tags.** With a backend, the agent-rules block gets a "Module Boundaries" section. It names these three tags (or the ones you set in `toolkit.config.json`) and tells the agent to tag a new library right away, for example `nx g @nx/js:lib libs/<name> --tags=scope:shared`.
 - **`doctor` keeps watching.** If your config is still on the bare allow-all default, the `boundary-constraints-applied` check reports "boundaries are NOT enforced". The `boundary-untagged-projects` check lists every project (e2e projects aside) that carries none of the three tags, because the rules don't cover it. The `shared-types-dependency` check lists the projects that import the shared-types package without declaring it in their package.json, with the line to add and the install to run (pnpm and bun don't link it otherwise). It never edits package.json. The `shared-types-entry` check warns when a Next.js app sits next to a shared-types entry that re-exports by relative path, as in workspaces made before 0.8.0. Turbopack can't resolve that path, so importing a value from shared-types fails the app's build. The check says how to rewrite the entry, and running add-backend again rewrites it while it is still the 0.7 template. It also warns when the rewritten entry has lost its `eslint-disable` comment in a workspace whose ESLint config loads `@nx/eslint-plugin`, and shows the line to put back. Keep the subpath re-exports: switching to relative imports brings the Turbopack failure back.

@@ -13,10 +13,10 @@ Nx's `create-nx-workspace` makes the workspace and Nx's generators add the apps;
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-light.svg">
-  <img alt="A workspace create-nx-archweave made: a Next.js app (apps/web) with FSD layers, a NestJS app (apps/api) and libs/shared-types, which both apps use. Imports go down the FSD layers and from both apps to shared-types. archweave/fsd-boundaries flags an import of a higher layer; importing the other app's code by a relative path or deep import is a lint error, and by package name alone it fails the type check and the build." src="docs/assets/workspace-light.svg" width="1000">
+  <img alt="A workspace create-nx-archweave made: a Next.js app (apps/web) with FSD layers, a NestJS app (apps/api) and libs/shared-types, which both apps use. Imports go down the FSD layers and from both apps to shared-types. archweave/fsd-boundaries flags an import of a higher layer; importing the other app's code by a relative path is a lint error, and by a deep import or the package name alone it fails the type check and the build." src="docs/assets/workspace-light.svg" width="1000">
 </picture>
 
-A workspace `npx create-nx-archweave my-app` made with Next.js, NestJS and pnpm, after `add-openapi` and one slice per FSD layer. The same workspace as text (spec files, `public/` and editor settings left out):
+A workspace `npx create-nx-archweave my-app` made with Next.js, NestJS and pnpm, after `add-openapi` and one slice per FSD layer. The same workspace as text (test files and their setup, TypeScript config, `public/`, editor and formatter settings left out):
 
 ```text
 my-app/
@@ -24,10 +24,11 @@ my-app/
 │   ├── api/                       # NestJS app, scope:backend
 │   │   ├── src/
 │   │   │   ├── app/               # app.controller.ts, app.module.ts, app.service.ts
+│   │   │   ├── assets/
 │   │   │   ├── main.ts
 │   │   │   └── openapi.ts         # add-openapi
 │   │   ├── eslint.config.mjs
-│   │   ├── package.json
+│   │   ├── package.json           # depends on shared-types
 │   │   └── webpack.config.js
 │   └── web/                       # Next.js app, scope:frontend
 │       ├── src/
@@ -39,20 +40,28 @@ my-app/
 │       │   └── shared/            # ui/; api/ and proxy/ from add-openapi
 │       ├── eslint.config.mjs      # the archweave/fsd-boundaries rule
 │       ├── next.config.js
-│       └── package.json
+│       └── package.json           # depends on shared-types
 ├── libs/
 │   └── shared-types/              # scope:shared, imported by both apps
 │       ├── openapi/api.json       # add-openapi
-│       └── src/
-│           ├── generated.ts       # add-openapi
-│           ├── index.ts
-│           └── lib/api-types.ts
+│       ├── src/
+│       │   ├── generated.ts       # add-openapi
+│       │   ├── index.ts
+│       │   └── lib/api-types.ts
+│       └── package.json
+├── .agents/                       # Nx's own agent files for the AI hosts you chose
+├── .claude/
+├── .codex/
 ├── .github/PULL_REQUEST_TEMPLATE.md
-├── CLAUDE.md                      # agent rules block
+├── .gitignore
+├── AGENTS.md                      # agent rules block, after Nx's own section
+├── CLAUDE.md                      # the same block
+├── README.md
 ├── eslint.config.mjs              # frontend/backend boundary rules
 ├── nx.json
 ├── orval.config.mjs               # add-openapi
 ├── package.json
+├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml
 └── toolkit.config.json            # what create chose; the generators read it
 ```
@@ -60,7 +69,7 @@ my-app/
 
 ## What you get
 
-- **Frontend/backend boundaries** — importing the other app's code by a relative or deep path is a lint error (Nx's `@nx/enforce-module-boundaries`); by package name alone, the type check and the build fail. `scope:` tags keep the libraries on each side apart. [Boundaries](docs/boundaries.md)
+- **Frontend/backend boundaries** — importing the other app's code by a relative path is a lint error (Nx's `@nx/enforce-module-boundaries`); a deep import or an import by package name alone gets past lint, and the type check and the build fail. `scope:` tags keep the libraries on each side apart. [Boundaries](docs/boundaries.md)
 - **FSD Lite import linting** — the `archweave/fsd-boundaries` ESLint rule for the frontend app's layers and slices. [FSD Lite](docs/fsd-lite.md)
 - **Slice generators** — add pages, widgets, features, entities and shared segments as you need them. [Slices](docs/generators.md#slices)
 - **AI agent rule files** — `CLAUDE.md` and `AGENTS.md`, in a block nx-archweave updates and you can edit around. [Agent rules](docs/getting-started.md#agent-rules)
@@ -171,7 +180,7 @@ Run the plugin's `init` generator. It sets up the `archweave/fsd-boundaries` ESL
 
 ### How do I stop frontend and backend code from importing each other in an Nx monorepo?
 
-Pick a backend (`--backend=nest` or `--backend=express`, or the `add-backend` generator). The apps are tagged `scope:frontend` and `scope:backend`. Nx's `@nx/enforce-module-boundaries` then reports importing one app's code from the other as a lint error, and keeps libraries tagged for one side out of the other. An import by package name alone gets past lint, but the type check and the build fail on it.
+Pick a backend (`--backend=nest` or `--backend=express`, or the `add-backend` generator). The apps are tagged `scope:frontend` and `scope:backend`. Nx's `@nx/enforce-module-boundaries` then reports importing one app's code from the other by a relative path as a lint error, and keeps libraries tagged for one side out of the other. A deep import or an import by package name alone gets past lint, but the type check and the build fail on it.
 
 ### How do I add AI agent rules (CLAUDE.md, AGENTS.md) to an Nx workspace?
 

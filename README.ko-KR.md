@@ -13,10 +13,10 @@ React나 Next.js, 그리고 NestJS나 Express는 알지만 Nx는 처음 설정�
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workspace-ko-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/workspace-ko-light.svg">
-  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), 두 앱이 함께 쓰는 libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 위 레이어를 import하면 archweave/fsd-boundaries가 알려 주고, 다른 앱 코드를 상대 경로·내부 파일로 import하면 린트 에러, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-ko-light.svg" width="1000">
+  <img alt="create-nx-archweave가 만든 워크스페이스: FSD 레이어가 있는 Next.js 앱(apps/web), NestJS 앱(apps/api), 두 앱이 함께 쓰는 libs/shared-types. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 위 레이어를 import하면 archweave/fsd-boundaries가 알려 주고, 다른 앱 코드를 상대 경로로 import하면 린트 에러, 패키지 내부 파일이나 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요." src="docs/assets/workspace-ko-light.svg" width="1000">
 </picture>
 
-`npx create-nx-archweave my-app`에 Next.js, NestJS, pnpm을 고른 워크스페이스에 `add-openapi`를 돌리고 FSD 레이어마다 슬라이스를 하나씩 만든 모습이에요. 같은 워크스페이스를 글로 보면 이래요(테스트 파일, `public/`, 에디터 설정은 뺐어요).
+`npx create-nx-archweave my-app`에 Next.js, NestJS, pnpm을 고른 워크스페이스에 `add-openapi`를 돌리고 FSD 레이어마다 슬라이스를 하나씩 만든 모습이에요. 같은 워크스페이스를 글로 보면 이래요(테스트 파일과 테스트 설정, TypeScript 설정, `public/`, 에디터·포매터 설정은 뺐어요).
 
 ```text
 my-app/
@@ -24,10 +24,11 @@ my-app/
 │   ├── api/                       # NestJS 앱, scope:backend
 │   │   ├── src/
 │   │   │   ├── app/               # app.controller.ts, app.module.ts, app.service.ts
+│   │   │   ├── assets/
 │   │   │   ├── main.ts
 │   │   │   └── openapi.ts         # add-openapi
 │   │   ├── eslint.config.mjs
-│   │   ├── package.json
+│   │   ├── package.json           # shared-types를 의존성으로 둬요
 │   │   └── webpack.config.js
 │   └── web/                       # Next.js 앱, scope:frontend
 │       ├── src/
@@ -39,20 +40,28 @@ my-app/
 │       │   └── shared/            # ui/, 그리고 add-openapi의 api/와 proxy/
 │       ├── eslint.config.mjs      # archweave/fsd-boundaries 규칙
 │       ├── next.config.js
-│       └── package.json
+│       └── package.json           # shared-types를 의존성으로 둬요
 ├── libs/
 │   └── shared-types/              # scope:shared, 두 앱이 import해요
 │       ├── openapi/api.json       # add-openapi
-│       └── src/
-│           ├── generated.ts       # add-openapi
-│           ├── index.ts
-│           └── lib/api-types.ts
+│       ├── src/
+│       │   ├── generated.ts       # add-openapi
+│       │   ├── index.ts
+│       │   └── lib/api-types.ts
+│       └── package.json
+├── .agents/                       # 고른 AI 호스트용으로 Nx가 만드는 에이전트 파일
+├── .claude/
+├── .codex/
 ├── .github/PULL_REQUEST_TEMPLATE.md
-├── CLAUDE.md                      # 에이전트 규칙 블록
+├── .gitignore
+├── AGENTS.md                      # 에이전트 규칙 블록(Nx 섹션 뒤)
+├── CLAUDE.md                      # 같은 블록
+├── README.md
 ├── eslint.config.mjs              # 프론트엔드/백엔드 경계 규칙
 ├── nx.json
 ├── orval.config.mjs               # add-openapi
 ├── package.json
+├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml
 └── toolkit.config.json            # create가 고른 설정, 제너레이터가 읽어요
 ```
@@ -60,7 +69,7 @@ my-app/
 
 ## 제공하는 것
 
-- **프론트엔드/백엔드 경계** — 다른 앱의 코드를 상대 경로나 깊은 경로로 import하면 린트 에러예요(Nx의 `@nx/enforce-module-boundaries`). 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요. `scope:` 태그가 양쪽 라이브러리를 갈라놔요. [경계](docs/ko-KR/boundaries.md)
+- **프론트엔드/백엔드 경계** — 다른 앱의 코드를 상대 경로로 import하면 린트 에러예요(Nx의 `@nx/enforce-module-boundaries`). 패키지 내부 파일(deep import)이나 패키지 이름만으로 import하면 린트는 통과하지만 타입 검사와 빌드가 실패해요. `scope:` 태그가 양쪽 라이브러리를 갈라놔요. [경계](docs/ko-KR/boundaries.md)
 - **FSD Lite import 린트** — 프론트엔드 앱의 레이어와 슬라이스를 검사하는 `archweave/fsd-boundaries` ESLint 규칙이에요. [FSD Lite](docs/ko-KR/fsd-lite.md)
 - **슬라이스 제너레이터** — 필요할 때 page, widget, feature, entity, shared 세그먼트를 추가해요. [슬라이스](docs/ko-KR/generators.md#슬라이스)
 - **AI 에이전트 규칙 파일** — `CLAUDE.md`와 `AGENTS.md`. nx-archweave는 표시된 블록만 갱신하고, 주변은 자유롭게 고칠 수 있어요. [에이전트 규칙](docs/ko-KR/getting-started.md#에이전트-규칙)
@@ -171,7 +180,7 @@ Nx 위에서 동작하고, Nx를 대신하지 않아요. 워크스페이스는 N
 
 ### Nx 모노레포에서 프론트엔드와 백엔드가 서로 import하지 못하게 하려면?
 
-백엔드를 고르세요(`--backend=nest`나 `--backend=express`, 또는 `add-backend` 제너레이터). 앱에 `scope:frontend`, `scope:backend` 태그가 붙어요. 그러면 Nx의 `@nx/enforce-module-boundaries`가 한 앱에서 다른 앱의 코드를 import하는 것을 린트 에러로 보고하고, 한쪽 태그가 붙은 라이브러리를 다른 쪽에서 쓰지 못하게 해요. 패키지 이름만으로 import하면 린트는 통과하지만 타입 검사와 빌드가 실패해요.
+백엔드를 고르세요(`--backend=nest`나 `--backend=express`, 또는 `add-backend` 제너레이터). 앱에 `scope:frontend`, `scope:backend` 태그가 붙어요. 그러면 Nx의 `@nx/enforce-module-boundaries`가 한 앱에서 다른 앱의 코드를 상대 경로로 import하는 것을 린트 에러로 보고하고, 한쪽 태그가 붙은 라이브러리를 다른 쪽에서 쓰지 못하게 해요. 패키지 내부 파일(deep import)이나 패키지 이름만으로 import하면 린트는 통과하지만 타입 검사와 빌드가 실패해요.
 
 ### AI 에이전트 규칙(CLAUDE.md, AGENTS.md)을 추가하려면?
 

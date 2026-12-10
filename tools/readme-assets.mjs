@@ -27,15 +27,15 @@ const LANGUAGES = {
     title: 'A workspace made by create-nx-archweave',
     desc:
       'A Next.js app with FSD layers, a NestJS app and a shared-types library both apps use. Imports go down the FSD layers and from both apps to shared-types. ' +
-      "Importing the other app's code by a relative path or deep import is a lint error; by package name alone, it fails the type check and the build.",
+      "Importing the other app's code by a relative path is a lint error; by a deep import or the package name alone, it fails the type check and the build.",
     router: 'Next.js router',
     upNote: ['importing a higher layer:', 'flagged by archweave/fsd-boundaries', '(warning in quick-start, error in team)'],
     layerFolders: ['FSD layer folders appear when you add slices'],
-    between: [['relative path or', 'deep import: lint error'], ['by package name alone:', 'fails type check &amp; build']],
+    between: [['relative path:', 'lint error'], ['deep import or', 'package name alone:', 'fails type check', 'and build']],
     sharedSub: 'scope:shared · both apps import it',
     yourTypes: 'your shared types',
     legend: ['allowed import', 'flagged import', 'add-openapi (optional)'],
-    rootNotes: ['agent rules block', 'frontend/backend boundary rules', 'your create choices, read by generators'],
+    rootNotes: ['the same agent rules block in both', 'frontend/backend boundary rules', 'your create choices, read by generators'],
   },
   ko: {
     suffix: '-ko',
@@ -43,15 +43,15 @@ const LANGUAGES = {
     title: 'create-nx-archweave가 만든 워크스페이스',
     desc:
       'FSD 레이어가 있는 Next.js 앱, NestJS 앱, 두 앱이 함께 쓰는 shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. ' +
-      '다른 앱의 코드를 상대 경로·내부 파일로 import하면 린트 에러이고, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.',
+      '다른 앱의 코드를 상대 경로로 import하면 린트 에러이고, 패키지 내부 파일이나 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.',
     router: 'Next.js 라우터',
     upNote: ['위 레이어를 import하면', 'archweave/fsd-boundaries가 알려요', '(quick-start는 경고, team은 에러)'],
     layerFolders: ['FSD 레이어 폴더는 슬라이스를 추가할 때 생겨요'],
-    between: [['상대 경로·내부 파일로', 'import: 린트 에러'], ['패키지 이름만으로', 'import: 타입 검사·빌드 실패']],
+    between: [['상대 경로로', 'import: 린트 에러'], ['패키지 내부 파일이나', '패키지 이름만으로', 'import: 타입 검사·빌드 실패']],
     sharedSub: 'scope:shared · 두 앱이 함께 써요',
     yourTypes: '직접 작성하는 공유 타입',
     legend: ['허용되는 import', '경고·에러가 나는 import', 'add-openapi(선택)'],
-    rootNotes: ['에이전트 규칙 블록', '프론트엔드/백엔드 경계 규칙', 'create에서 고른 설정(제너레이터가 참고해요)'],
+    rootNotes: ['두 파일에 같은 에이전트 규칙 블록', '프론트엔드/백엔드 경계 규칙', 'create에서 고른 설정(제너레이터가 참고해요)'],
   },
 };
 
@@ -122,8 +122,8 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
   chip(604, 84, 352, 'src/app/', 'controller · module · service');
   chip(604, 130, 352, 'src/openapi.ts', 'add-openapi');
 
-  // Between the apps: lint reports a relative or deep import; an import by package name alone
-  // passes lint, and the type check and the build fail on it.
+  // Between the apps: lint reports a relative import; a deep import or an import by package name
+  // alone passes lint, and the type check and the build fail on it.
   line(422, 110, 572, 110, 'no', { both: true });
   cross(497, 110);
   // Two groups of lines (lint, then type check and build), stacked under the arrow.
@@ -160,7 +160,7 @@ export function workspaceSvg(t, L = LANGUAGES.en) {
   // Root files
   a(`<rect x='24' y='574' width='952' height='64' rx='10' fill='${t.panel}' stroke='${t.stroke}' stroke-width='1.5'/>`);
   // Three equal columns, each centred.
-  ['CLAUDE.md', 'eslint.config.mjs', 'toolkit.config.json'].forEach((name, i) => {
+  ['AGENTS.md · CLAUDE.md', 'eslint.config.mjs', 'toolkit.config.json'].forEach((name, i) => {
     const x = Math.round(24 + (952 / 6) * (2 * i + 1));
     text(x, 599, name, { size: 14.5, mono: true, anchor: 'middle' });
     text(x, 620, L.rootNotes[i], { size: 13, col: t.muted, anchor: 'middle' });

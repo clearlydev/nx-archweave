@@ -1,6 +1,6 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='1000' height='656' viewBox='0 0 1000 656' role='img' aria-labelledby='t d'>
 <title id='t'>create-nx-archweave가 만든 워크스페이스</title>
-<desc id='d'>FSD 레이어가 있는 Next.js 앱, NestJS 앱, 두 앱이 함께 쓰는 shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 다른 앱의 코드를 상대 경로·내부 파일로 import하면 린트 에러이고, 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.</desc>
+<desc id='d'>FSD 레이어가 있는 Next.js 앱, NestJS 앱, 두 앱이 함께 쓰는 shared-types 라이브러리. import는 FSD 레이어 아래로, 그리고 두 앱에서 shared-types로 가요. 다른 앱의 코드를 상대 경로로 import하면 린트 에러이고, 패키지 내부 파일이나 패키지 이름만으로 import하면 타입 검사와 빌드가 실패해요.</desc>
 <defs>
 <marker id='h-ok' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#0969da'/></marker>
 <marker id='h-no' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 z' fill='#cf222e'/></marker>
@@ -44,10 +44,11 @@
 <path d='M422 110 L572 110' stroke='#cf222e' stroke-width='2.2' fill='none' marker-end='url(#h-no)' marker-start='url(#h-no)'/>
 <circle cx='497' cy='110' r='11' fill='#ffffff' stroke='#cf222e' stroke-width='2'/>
 <path d='M492 105 L502 115 M502 105 L492 115' stroke='#cf222e' stroke-width='2.2'/>
-<text x='497' y='146' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>상대 경로·내부 파일로</text>
+<text x='497' y='146' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>상대 경로로</text>
 <text x='497' y='164' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>import: 린트 에러</text>
-<text x='497' y='196' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>패키지 이름만으로</text>
-<text x='497' y='214' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>import: 타입 검사·빌드 실패</text>
+<text x='497' y='196' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>패키지 내부 파일이나</text>
+<text x='497' y='214' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>패키지 이름만으로</text>
+<text x='497' y='232' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13.5' font-weight='400' fill='#cf222e' text-anchor='middle'>import: 타입 검사·빌드 실패</text>
 <rect x='584' y='290' width='392' height='214' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
 <text x='602' y='320' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='17' font-weight='600' fill='#1f2328'>libs/shared-types</text>
 <text x='602' y='342' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='14' fill='#59636e'>scope:shared · 두 앱이 함께 써요</text>
@@ -71,8 +72,8 @@
 <path d='M439 554 L469 554' stroke='#59636e' stroke-width='2.2' fill='none' marker-end='url(#h-mu)' stroke-dasharray='6 5'/>
 <text x='479' y='559' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='start'>add-openapi(선택)</text>
 <rect x='24' y='574' width='952' height='64' rx='10' fill='#f6f8fa' stroke='#d0d7de' stroke-width='1.5'/>
-<text x='183' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>CLAUDE.md</text>
-<text x='183' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>에이전트 규칙 블록</text>
+<text x='183' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>AGENTS.md · CLAUDE.md</text>
+<text x='183' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>두 파일에 같은 에이전트 규칙 블록</text>
 <text x='500' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>eslint.config.mjs</text>
 <text x='500' y='620' font-family='-apple-system, BlinkMacSystemFont, &quot;Apple SD Gothic Neo&quot;, &quot;Noto Sans KR&quot;, &quot;Malgun Gothic&quot;, &quot;Segoe UI&quot;, sans-serif' font-size='13' font-weight='400' fill='#59636e' text-anchor='middle'>프론트엔드/백엔드 경계 규칙</text>
 <text x='817' y='599' font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' font-size='14.5' font-weight='400' fill='#1f2328' text-anchor='middle'>toolkit.config.json</text>
