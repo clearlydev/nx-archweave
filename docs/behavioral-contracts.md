@@ -25,6 +25,7 @@ In each of these 4 cases, the generator tells you why in a structured refusal re
 | --- | --- |
 | Everything you asked for was applied | 0 |
 | Skipped to keep your changes, or needs a manual step (listed at the end of the report) | 0; non-zero with `--strict` |
+| A setting you chose, left as you set it (listed under "Left as you set them") | 0, with `--strict` too |
 | A section aborted, or `toolkit.config.json` is not a JSON object (init can't record its choices) | non-zero; the files the other sections wrote stay |
 | Refused: the working tree has uncommitted changes | non-zero; nothing is written |
 

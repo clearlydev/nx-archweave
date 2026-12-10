@@ -28,10 +28,16 @@ import { applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
 import { renderAddFsdLiteReport, type AddFsdLiteReport, type FsdAppRefusal, type SteigerOutcome } from './render.ts';
 
 /** Option > toolkit.config.json `fsd.enforcement` > 'warn'. An unrecognized value from either
- * source is ignored, never an abort (same best-effort shape as locale). */
-function resolveEnforcement(option: unknown, config: Record<string, unknown> | null): FsdEnforcement {
-  if (option === 'error' || option === 'warn') return option;
-  return readFsdEnforcement(config?.['fsd']) ?? 'warn';
+ * source is ignored, never an abort (same best-effort shape as locale). `asked` is false for the
+ * 'warn' fallback: nobody chose it, so it never touches a rule already there. `recorded` is what
+ * toolkit.config.json records — init records it only after this generator ran. */
+function resolveEnforcement(
+  option: unknown,
+  config: Record<string, unknown> | null,
+): { enforcement: FsdEnforcement; asked: boolean; recorded: FsdEnforcement | undefined } {
+  const recorded = readFsdEnforcement(config?.['fsd']);
+  if (option === 'error' || option === 'warn') return { enforcement: option, asked: true, recorded };
+  return recorded === undefined ? { enforcement: 'warn', asked: false, recorded } : { enforcement: recorded, asked: true, recorded };
 }
 
 /**
@@ -46,7 +52,7 @@ export function runAddFsdLite(tree: Tree, options: AddFsdLiteGeneratorSchema): A
   // write target) — the defaults just fall through.
   const config = readToolkitConfig(tree);
   const locale = resolveLocaleOption(options.locale, config);
-  const enforcement = resolveEnforcement(options.enforcement, config);
+  const { enforcement, asked, recorded } = resolveEnforcement(options.enforcement, config);
   const frontend = resolveFrontendOption(options.frontend, config, 'add-fsd-lite');
   const dryRun = options.dryRun ?? false;
   const applyEslint = options.applyEslint ?? false;
@@ -77,15 +83,36 @@ export function runAddFsdLite(tree: Tree, options: AddFsdLiteGeneratorSchema): A
   const configText = eslintPath === null ? null : tree.read(eslintPath, 'utf-8');
 
   let eslint: AddFsdLiteReport['eslint'];
-  if (!applyEslint) {
-    // report-only: the user pastes the snippet — unless the rule is already there
-    eslint = configText !== null && applyFsdEslintConfig(configText, enforcement, eslintRoot, framework).status === 'already-applied' ? 'already-applied' : 'snippet-only';
-  } else if (configText === null) {
+  let severity: AddFsdLiteReport['severity'];
+  const result = configText === null ? null : applyFsdEslintConfig(configText, enforcement, eslintRoot, framework);
+  if (result?.status === 'severity-changed' && asked && result.from !== recorded) {
+    // A preset value other than the one toolkit.config.json records was set by the user (or, with
+    // nothing recorded, by a version that did not record it): reported, never overwritten.
+    severity =
+      recorded === undefined
+        ? { from: result.from, to: result.to, reason: 'nothing-recorded' }
+        : { from: result.from, to: result.to, reason: 'differs-from-record', recorded };
+    eslint = 'severity-kept';
+  } else if (result?.status === 'severity-changed' && asked) {
+    // Still the value nx-archweave recorded: changed only with --applyEslint, like any write to
+    // the app's ESLint config; otherwise the report says what differs.
+    severity = { from: result.from, to: result.to };
+    eslint = applyEslint ? 'severity-updated' : 'severity-mismatch';
+    if (applyEslint && !dryRun && eslintPath !== null) tree.write(eslintPath, result.text);
+  } else if (result?.status === 'severity-kept' && asked) {
+    // A value no preset writes is the user's: never overwritten, only reported.
+    severity = { from: result.found, to: enforcement, reason: result.reason };
+    eslint = 'severity-kept';
+  } else if (result !== null && (result.status === 'already-applied' || result.status === 'severity-changed' || result.status === 'severity-kept')) {
+    eslint = 'already-applied';
+  } else if (!applyEslint) {
+    // report-only: the user pastes the snippet
+    eslint = 'snippet-only';
+  } else if (result === null || result.status !== 'applied') {
     eslint = 'degraded-unrecognized';
   } else {
-    const result = applyFsdEslintConfig(configText, enforcement, eslintRoot, framework);
-    eslint = result.status === 'applied' ? 'applied' : result.status === 'already-applied' ? 'already-applied' : 'degraded-unrecognized';
-    if (result.status === 'applied' && !dryRun && eslintPath !== null) tree.write(eslintPath, result.text);
+    eslint = 'applied';
+    if (!dryRun && eslintPath !== null) tree.write(eslintPath, result.text);
   }
 
   const steiger = options.steiger ? addSteiger(tree, { appDir, appRoot: app.root, sourceRoot: app.sourceRoot, profile, locale, write: !dryRun, config }) : null;
@@ -101,7 +128,8 @@ export function runAddFsdLite(tree: Tree, options: AddFsdLiteGeneratorSchema): A
     frontend,
     eslint,
     eslintPath,
-    snippet: eslint === 'applied' || eslint === 'already-applied' ? null : snippet,
+    ...(severity === undefined ? {} : { severity }),
+    snippet: eslint === 'snippet-only' || eslint === 'degraded-unrecognized' ? snippet : null,
     layerGuide: composeFsdLayerGuide({ profile, sourceRoot: app.sourceRoot, locale, runNx: runNxFor((path) => tree.exists(path), (path) => tree.read(path, 'utf-8')) }),
   };
 }

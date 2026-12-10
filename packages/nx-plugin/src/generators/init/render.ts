@@ -7,7 +7,7 @@ import { renderAddReviewReport, type AddReviewReport } from '../add-review/rende
 import { renderAddBackendBody, type AddBackendReport } from '../add-backend/render.ts';
 import { renderAddTailwindReport, type AddTailwindReport } from '../add-tailwind/render.ts';
 import { renderAddStorybookReport, type AddStorybookReport } from '../add-storybook/render.ts';
-import { leftForYou, renderLeftForYou } from './left-for-you.ts';
+import { leftForYou, renderLeftForYou, renderYourSettings, yourSettings } from './left-for-you.ts';
 import type { LintInputsOutcome } from './lint-inputs.ts';
 
 export type InitSectionId = 'fsd' | 'agentRules' | 'githubTemplates' | 'review' | 'backend' | 'tailwind' | 'storybook';
@@ -247,7 +247,7 @@ export function renderInitReport(report: InitReport): string {
     }
   }
 
-  lines.push(...renderLeftForYou(leftForYou(report)));
+  lines.push(...renderLeftForYou(leftForYou(report)), ...renderYourSettings(yourSettings(report)));
 
   return lines.join('\n');
 }

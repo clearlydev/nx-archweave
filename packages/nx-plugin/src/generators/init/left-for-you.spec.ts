@@ -3,7 +3,7 @@ import type { AddAgentRulesReport } from '../add-agent-rules/render.ts';
 import type { AddGithubTemplatesReport } from '../add-github-templates/render.ts';
 import type { AddReviewReport } from '../add-review/render.ts';
 import type { AddBackendReport } from '../add-backend/render.ts';
-import { leftForYou } from './left-for-you.ts';
+import { leftForYou, renderYourSettings, yourSettings } from './left-for-you.ts';
 import { renderInitReport, type InitReport, type InitSection } from './render.ts';
 
 const BASE: Omit<InitReport, 'sections'> = {
@@ -159,6 +159,23 @@ describe('leftForYou — skipped to keep your changes', () => {
     expect(kept).toHaveLength(1);
     expect(kept[0]).toContain('.github/workflows/claude-code-review.yml');
     expect(kept[0]).toContain('pnpm nx g @clearlydev/nx-archweave:add-review --onConflict=overwrite');
+  });
+
+  it('an FSD rule left at another severity: the command that changes it, or why it was kept', () => {
+    const mismatch = leftForYou({ ...BASE, sections: [fsd({ eslint: 'severity-mismatch', severity: { from: 'warn', to: 'error' } })] });
+    expect(mismatch.kept).toEqual([
+      "apps/web/eslint.config.mjs: archweave/fsd-boundaries stays at warn (this run's setting is error) — to change it: pnpm nx g @clearlydev/nx-archweave:init --preset=team --applyEslint",
+    ]);
+    // a value the user chose is reported apart from what init left undone, so --strict does not count it
+    const custom = { ...BASE, sections: [fsd({ eslint: 'severity-kept', severity: { from: "'off'", to: 'error', reason: 'not-a-preset-value' } })] };
+    expect(leftForYou(custom)).toEqual({ kept: [], manual: [] });
+    expect(yourSettings(custom)).toEqual(["apps/web/eslint.config.mjs: archweave/fsd-boundaries severity 'off' left as it is (this run's setting is error)"]);
+    expect(leftForYou({ ...BASE, sections: [fsd({ eslint: 'severity-updated', severity: { from: 'warn', to: 'error' } })] })).toEqual({ kept: [], manual: [] });
+    const byHand = { ...BASE, sections: [fsd({ eslint: 'severity-kept', severity: { from: 'error', to: 'warn', reason: 'differs-from-record', recorded: 'warn' } })] };
+    expect(leftForYou(byHand)).toEqual({ kept: [], manual: [] });
+    expect(yourSettings(byHand)).toEqual(["apps/web/eslint.config.mjs: archweave/fsd-boundaries has severity error, not the warn toolkit.config.json records — left as it is (this run's setting is warn; to use the preset's value, change it yourself)"]);
+    expect(renderYourSettings(yourSettings(byHand))).toEqual(['', 'Left as you set them:', `  ${yourSettings(byHand)[0]}`]);
+    expect(renderYourSettings([])).toEqual([]);
   });
 
   it("an existing steiger config that init keeps", () => {

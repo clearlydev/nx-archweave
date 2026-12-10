@@ -1,5 +1,6 @@
 import { packageManagerCommands, runNxCommand } from '@nx-archweave/template-engine';
 import type { InitReport } from './render.ts';
+import { keptSetting, keptSeverity } from '../add-fsd-lite/render.ts';
 
 /** What init left for the user after a run that did not abort: printed at the end of the
  * report, and what `--strict` fails on. An aborted section (or a toolkit.config.json init
@@ -26,6 +27,12 @@ export function leftForYou(report: InitReport): LeftForYou {
       case 'fsd': {
         const fsd = sectionReport.report;
         if (fsd.aborted) break;
+        const eslintFile = fsd.eslintPath ?? `${fsd.project ?? 'the app'}'s ESLint config`;
+        if (fsd.eslint === 'severity-mismatch' && fsd.severity !== undefined) {
+          kept.push(
+            `${eslintFile}: archweave/fsd-boundaries stays at ${fsd.severity.from} (this run's setting is ${fsd.severity.to}) — to change it: ${runNx} g ${PLUGIN}:init --preset=${report.preset} --applyEslint`,
+          );
+        }
         if (fsd.eslint === 'degraded-unrecognized') {
           manual.push(
             fsd.eslintPath === null
@@ -121,6 +128,29 @@ export function leftForYou(report: InitReport): LeftForYou {
 }
 
 /** The summary printed last in the report; empty when nothing is left. */
+/** Settings the user chose that init left as they are — reported, but not something left undone,
+ * so `--strict` does not count them: today an FSD rule's severity that differs from what
+ * toolkit.config.json records, one no preset writes, or one with nothing recorded. */
+export function yourSettings(report: InitReport): string[] {
+  const lines: string[] = [];
+  for (const section of report.sections) {
+    if (!section.enabled || section.report?.kind !== 'fsd') continue;
+    const fsd = section.report.report;
+    if (fsd.aborted || fsd.eslint !== 'severity-kept' || fsd.severity === undefined) continue;
+    const eslintFile = fsd.eslintPath ?? `${fsd.project ?? 'the app'}'s ESLint config`;
+    lines.push(
+      fsd.severity.reason === 'not-a-preset-value'
+        ? `${eslintFile}: archweave/fsd-boundaries severity ${fsd.severity.from} left as it is (this run's setting is ${fsd.severity.to})`
+        : `${eslintFile}: archweave/fsd-boundaries ${keptSeverity(fsd.severity)} — left as it is ${keptSetting(fsd.severity)}`,
+    );
+  }
+  return lines;
+}
+
+export function renderYourSettings(lines: string[]): string[] {
+  return lines.length === 0 ? [] : ['', 'Left as you set them:', ...lines.map((line) => `  ${line}`)];
+}
+
 export function renderLeftForYou(left: LeftForYou): string[] {
   const lines: string[] = [];
   if (left.kept.length > 0) {

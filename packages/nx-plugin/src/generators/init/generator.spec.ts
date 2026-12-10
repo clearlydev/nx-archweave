@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import type { Tree } from '@nx/devkit';
 import { buildPresetConfig, composeAgentRules, renderAgentRulesBlock, rulesFilesFor } from '@nx-archweave/template-engine';
@@ -415,6 +416,118 @@ describe('runInit — toolkit.config.json records the preset choices', () => {
     const rendered = renderInitReport(report);
     expect(rendered).toContain('not recorded: fsd.enforcement — the FSD section aborted.');
     expect(rendered).toContain('not recorded: agentRules.teamRules, aiHosts — the agent rules markers in CLAUDE.md could not be placed.');
+  });
+});
+
+describe('runInit — a preset change on a workspace whose FSD rule is already wired', () => {
+  const ESLINT = 'apps/web/eslint.config.mjs';
+  const REACT_APP_CONFIG = readFileSync(join(__dirname, '../../../../../tools/fixtures/eslint-configs/nx-react-app.config.mjs'), 'utf-8');
+  /** A workspace init set up with this preset and --applyEslint, committed. */
+  function setUp(preset: 'quick-start' | 'team'): Tree {
+    const tree = appTree();
+    tree.write(ESLINT, REACT_APP_CONFIG);
+    runInit(tree, { preset, frontend: 'react-vite', applyEslint: true }, CLEAN);
+    return tree;
+  }
+  const severityIn = (tree: Tree) => /severity: '(\w+)'/.exec(tree.read(ESLINT, 'utf-8') as string)?.[1];
+  const recordedIn = (tree: Tree) => (JSON.parse(tree.read('toolkit.config.json', 'utf-8') as string) as { fsd?: { enforcement?: string } }).fsd?.enforcement;
+  const fsdEslint = (report: ReturnType<typeof runInit>) => {
+    const fsd = section(report, 'fsd');
+    return fsd?.report?.kind === 'fsd' ? fsd.report.report.eslint : undefined;
+  };
+
+  it('quick-start → team with --applyEslint: the rule reports at error, as a fresh team workspace has it, and error is recorded', () => {
+    const tree = setUp('quick-start');
+    expect([severityIn(tree), recordedIn(tree)]).toEqual(['warn', 'warn']);
+    const report = runInit(tree, { preset: 'team', applyEslint: true }, CLEAN);
+    expect(fsdEslint(report)).toBe('severity-updated');
+    expect(tree.read(ESLINT, 'utf-8')).toBe(setUp('team').read(ESLINT, 'utf-8'));
+    expect(recordedIn(tree)).toBe('error');
+    expect(renderInitReport(report)).toContain(`ESLint: archweave/fsd-boundaries severity warn → error in ${ESLINT}`);
+  });
+
+  it('team → quick-start with --applyEslint: back to warn', () => {
+    const tree = setUp('team');
+    expect(severityIn(tree)).toBe('error');
+    runInit(tree, { preset: 'quick-start', applyEslint: true }, CLEAN);
+    expect(tree.read(ESLINT, 'utf-8')).toBe(setUp('quick-start').read(ESLINT, 'utf-8'));
+    expect(recordedIn(tree)).toBe('warn');
+  });
+
+  it('quick-start → team without --applyEslint: the file stays at warn, warn stays recorded, and the report says how to change both', () => {
+    const tree = setUp('quick-start');
+    const before = tree.read(ESLINT, 'utf-8');
+    const report = runInit(tree, { preset: 'team' }, CLEAN);
+    expect(tree.read(ESLINT, 'utf-8')).toBe(before);
+    expect(fsdEslint(report)).toBe('severity-mismatch');
+    expect(recordedIn(tree)).toBe('warn');
+    const text = renderInitReport(report);
+    expect(text).toContain(`not recorded: fsd.enforcement — ${ESLINT} still reports at warn (this run had no --applyEslint)`);
+    expect(text).toContain('@clearlydev/nx-archweave:init --preset=team --applyEslint');
+    expect(text).toContain(`${ESLINT}: archweave/fsd-boundaries stays at warn (this run's setting is error)`);
+    // …and that command does it
+    expect(fsdEslint(runInit(tree, { preset: 'team', applyEslint: true }, CLEAN))).toBe('severity-updated');
+    expect([severityIn(tree), recordedIn(tree)]).toEqual(['error', 'error']);
+  });
+
+  it("raised to error by hand, as FSD Lite's \"start with warnings\" says: a quick-start rerun with --applyEslint keeps it", () => {
+    const tree = setUp('quick-start');
+    tree.write(ESLINT, (tree.read(ESLINT, 'utf-8') as string).replace("severity: 'warn'", "severity: 'error'"));
+    const report = runInit(tree, { preset: 'quick-start', applyEslint: true }, CLEAN);
+    expect(severityIn(tree)).toBe('error');
+    expect(fsdEslint(report)).toBe('severity-kept');
+    expect(recordedIn(tree)).toBe('warn');
+    expect(renderInitReport(report)).toContain(`${ESLINT}: archweave/fsd-boundaries has severity error, not the warn toolkit.config.json records — left as it is (this run's setting is warn; to use the preset's value, change it yourself)`);
+  });
+
+  it('a workspace with the rule but nothing recorded (set up before init recorded it): reported, never written', () => {
+    const tree = setUp('quick-start');
+    tree.delete('toolkit.config.json');
+    const before = tree.read(ESLINT, 'utf-8');
+    const report = runInit(tree, { preset: 'team', frontend: 'react-vite', applyEslint: true }, CLEAN);
+    expect(tree.read(ESLINT, 'utf-8')).toBe(before);
+    expect(fsdEslint(report)).toBe('severity-kept');
+    expect(recordedIn(tree)).toBeUndefined();
+    expect(renderInitReport(report)).toContain('has severity warn and toolkit.config.json records none');
+  });
+});
+
+describe('initGenerator --strict — a severity the user chose is not something left undone', () => {
+  const ESLINT = 'apps/web/eslint.config.mjs';
+  const REACT_APP_CONFIG = readFileSync(join(__dirname, '../../../../../tools/fixtures/eslint-configs/nx-react-app.config.mjs'), 'utf-8');
+  beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+  function quickStart(): Tree {
+    const tree = appTree();
+    tree.write(ESLINT, REACT_APP_CONFIG);
+    runInit(tree, { preset: 'quick-start', frontend: 'react-vite', applyEslint: true }, CLEAN);
+    return tree;
+  }
+  const strict = async (tree: Tree, options: Parameters<typeof initGenerator>[1]) => {
+    const callback = await initGenerator(tree, { ...options, strict: true }, CLEAN);
+    if (typeof callback === 'function') callback();
+  };
+  const raise = (tree: Tree, from: string, to: string) => tree.write(ESLINT, (tree.read(ESLINT, 'utf-8') as string).replace(`severity: '${from}'`, `severity: ${to}`));
+
+  it("FSD Lite's \"start with warnings\": raised to error by hand, then init --strict passes, with or without --applyEslint", async () => {
+    const tree = quickStart();
+    raise(tree, 'warn', "'error'");
+    await expect(strict(tree, { preset: 'quick-start' })).resolves.toBeUndefined();
+    await expect(strict(tree, { preset: 'quick-start', applyEslint: true })).resolves.toBeUndefined();
+    expect(tree.read(ESLINT, 'utf-8')).toContain("severity: 'error'");
+  });
+
+  it("a value no preset writes, or nothing recorded, passes --strict too", async () => {
+    const off = quickStart();
+    raise(off, 'warn', "'off'");
+    await expect(strict(off, { preset: 'team', applyEslint: true })).resolves.toBeUndefined();
+    const unrecorded = quickStart();
+    unrecorded.delete('toolkit.config.json');
+    await expect(strict(unrecorded, { preset: 'team', frontend: 'react-vite', applyEslint: true })).resolves.toBeUndefined();
+  });
+
+  it('a preset change not applied yet (no --applyEslint) still fails --strict', async () => {
+    await expect(strict(quickStart(), { preset: 'team' })).rejects.toThrow("init --strict: init couldn't do everything you asked for (1 item) — see the report above.");
   });
 });
 
