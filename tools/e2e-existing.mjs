@@ -26,6 +26,8 @@
 //   6. targetDefaults lint inputs with "...": kept on an inferred target, nothing to keep on an own
 //      target (with the plugin or without); doctor's lint-inputs-spread names that project
 //      (and a package.json lint script, which takes the inferred target's place)
+//   7. a preset change after setup: init --preset=team --applyEslint changes the rule init wrote at
+//      warn to error, says so, and records error
 //
 // Read-only toward the repo; everything happens in a temp directory.
 
@@ -296,6 +298,25 @@ writeFileSync(appPackagePath, appPackageText);
 writeFileSync(nxJsonPath, nxJsonText);
 writeFileSync(appPackagePath, appPackageText);
 stepLog.record('lint inputs');
+
+// 9. a preset change after setup, last because it turns the rule to error: init recorded warn
+// (solo), so team with --applyEslint changes the rule, reports the change and records error.
+{
+  const { output } = run(
+    'preset change',
+    'pnpm',
+    ['nx', 'g', '@clearlydev/nx-archweave:init', '--preset=team', '--applyEslint=true', '--review=false', '--allowDirty=true'],
+    { cwd: demoDir },
+  );
+  const marker = `ESLint: archweave/fsd-boundaries severity warn → error in apps/${app}/eslint.config.mjs`;
+  if (!output.includes(marker)) fail('preset change', `missing "${marker}"`, output);
+  const config = readFileSync(join(appDir, 'eslint.config.mjs'), 'utf-8');
+  if (!/severity:\s*'error'/.test(config) || /severity:\s*'warn'/.test(config)) fail('preset change', "the app's ESLint config does not report at error", config);
+  const record = JSON.parse(readFileSync(join(demoDir, 'toolkit.config.json'), 'utf-8'));
+  if (record.fsd?.enforcement !== 'error') fail('preset change', `toolkit.config.json fsd.enforcement: ${JSON.stringify(record.fsd?.enforcement)}`);
+  console.log(`preset change: ${marker}; fsd.enforcement ${record.fsd.enforcement}`);
+}
+stepLog.record('preset change');
 
 console.log(`\ne2e-existing (${frontend}) PASSED — ${steps.length} steps: ${steps.join(' → ')}`);
 console.log(`\ntimings:\n${stepLog.timings()}`);
