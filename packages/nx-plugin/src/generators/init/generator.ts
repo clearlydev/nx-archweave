@@ -381,6 +381,28 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
       reruns: [{ note: null, rerun: `add-fsd-lite --enforcement=${config.fsd.enforcement}` }],
     });
   }
+  // The severity is recorded only when every app's rule now reports at it: one left at another
+  // value (no --applyEslint, or a value the user chose) keeps the old record, so the next run
+  // still tells nx-archweave's own value from the user's.
+  const fsdLeftBehind = fsdSections.flatMap((s) =>
+    s.report?.kind === 'fsd' && (s.report.report.eslint === 'severity-mismatch' || s.report.report.eslint === 'severity-kept') ? [s.report.report] : [],
+  );
+  for (const fsd of fsdLeftBehind) {
+    const file = fsd.eslintPath ?? `${fsd.project ?? 'the app'}'s ESLint config`;
+    notRecorded.push(
+      fsd.eslint === 'severity-mismatch'
+        ? {
+            fields: ['fsd.enforcement'],
+            reason: `${file} still reports at ${fsd.severity?.from} (this run had no --applyEslint)`,
+            reruns: [{ note: 'to change the rule and record it', rerun: `init --preset=${preset} --applyEslint` }],
+          }
+        : {
+            fields: ['fsd.enforcement'],
+            reason: `${file} keeps the severity it has (${fsd.severity?.from ?? 'none readable'})`,
+            reruns: [{ note: "to use the preset's value, set it in the file, then", rerun: `init --preset=${preset}` }],
+          },
+    );
+  }
   if (agentRulesRan && !agentRulesApplied) {
     // One add-agent-rules run records both choices, and only once every block carries them.
     const rerun = `add-agent-rules ${config.agentRules.teamRules ? '--teamRules' : '--teamRules=false'} --hosts=${config.aiHosts.join(',')}`;
@@ -426,7 +448,7 @@ export function runInit(tree: Tree, options: InitGeneratorSchema, deps: InitDeps
       // Never the blind pnpm guess: recording it would silence add-review's "could not be
       // detected" note later. Only a flag, a lockfile or an earlier record is recorded.
       packageManager: anyChoiceApplied && knownPackageManager !== null ? knownPackageManager : undefined,
-      enforcement: fsdApplied ? config.fsd.enforcement : undefined,
+      enforcement: fsdApplied && fsdLeftBehind.length === 0 ? config.fsd.enforcement : undefined,
       teamRules: agentRulesApplied ? config.agentRules.teamRules : undefined,
       aiHosts: agentRulesApplied ? config.aiHosts : undefined,
       // with --project, the apps each FSD section set up
