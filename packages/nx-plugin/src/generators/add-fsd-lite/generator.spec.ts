@@ -116,6 +116,93 @@ describe('runAddFsdLite — no folders, a rule', () => {
   });
 });
 
+describe('runAddFsdLite — a rule already there at another severity', () => {
+  /** The config a fresh --applyEslint write leaves at this severity. */
+  function written(enforcement: 'warn' | 'error'): string {
+    const tree = appTree();
+    runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement });
+    return tree.read(ESLINT, 'utf-8') as string;
+  }
+  /** A workspace whose app config holds `config`, with `recorded` as toolkit.config.json's fsd.enforcement (none when undefined). */
+  function treeWith(config: string, recorded?: 'warn' | 'error'): Tree {
+    const tree = appTree();
+    tree.write(ESLINT, config);
+    if (recorded !== undefined) tree.write('toolkit.config.json', JSON.stringify({ fsd: { enforcement: recorded } }));
+    return tree;
+  }
+
+  it('with --applyEslint, a rule still at the recorded value changes to the asked one, warn → error, as a fresh write would leave it', () => {
+    const tree = treeWith(written('warn'), 'warn');
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'error' });
+    expect(report.eslint).toBe('severity-updated');
+    expect(report.severity).toEqual({ from: 'warn', to: 'error' });
+    expect(report.snippet).toBeNull();
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('error'));
+    expect(renderAddFsdLiteReport(report)).toContain(`ESLint: archweave/fsd-boundaries severity warn → error in ${ESLINT}`);
+  });
+
+  it('…and error → warn', () => {
+    const tree = treeWith(written('error'), 'error');
+    expect(runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'warn' }).eslint).toBe('severity-updated');
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('warn'));
+  });
+
+  it('without --applyEslint the file is left as it is, and the report says how to change it', () => {
+    const tree = treeWith(written('warn'), 'warn');
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', enforcement: 'error' });
+    expect(report.eslint).toBe('severity-mismatch');
+    expect(report.severity).toEqual({ from: 'warn', to: 'error' });
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('warn'));
+    const text = renderAddFsdLiteReport(report);
+    expect(text).toContain(`ESLint: archweave/fsd-boundaries in ${ESLINT} reports at warn; this run's setting is error`);
+    expect(text).toContain('--applyEslint');
+  });
+
+  it('dryRun reports the change without writing', () => {
+    const tree = treeWith(written('warn'), 'warn');
+    expect(runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'error', dryRun: true }).eslint).toBe('severity-updated');
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('warn'));
+  });
+
+  it('a rule raised to error by hand (the record still says warn) stays error, even with --applyEslint at warn', () => {
+    const tree = treeWith(written('error'), 'warn');
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true });
+    expect(report.eslint).toBe('severity-kept');
+    expect(report.severity).toEqual({ from: 'error', to: 'warn', reason: 'differs-from-record', recorded: 'warn' });
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('error'));
+    expect(renderAddFsdLiteReport(report)).toContain(
+      `ESLint: archweave/fsd-boundaries in ${ESLINT} has severity error, not the warn toolkit.config.json records — left as it is (this run's setting is warn; to use the preset's value, change it yourself)`,
+    );
+  });
+
+  it('nothing recorded (a workspace set up before init recorded it): an asked severity is reported, never written', () => {
+    const tree = treeWith(written('warn'));
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'error' });
+    expect(report.eslint).toBe('severity-kept');
+    expect(report.severity).toEqual({ from: 'warn', to: 'error', reason: 'nothing-recorded' });
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('warn'));
+    expect(renderAddFsdLiteReport(report)).toContain(
+      `ESLint: archweave/fsd-boundaries in ${ESLINT} has severity warn and toolkit.config.json records none — left as it is (this run's setting is error; to use the preset's value, change it yourself)`,
+    );
+  });
+
+  it('with no enforcement asked for (no option, none recorded) a rule at error is left alone, quietly', () => {
+    const tree = treeWith(written('error'));
+    expect(runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true }).eslint).toBe('already-applied');
+    expect(tree.read(ESLINT, 'utf-8')).toBe(written('error'));
+  });
+
+  it('a severity that is not warn or error is kept and reported, even with --applyEslint', () => {
+    const custom = written('warn').replace("severity: 'warn'", "severity: 'off'");
+    const tree = treeWith(custom, 'warn');
+    const report = runAddFsdLite(tree, { frontend: 'react-vite', applyEslint: true, enforcement: 'error' });
+    expect(report.eslint).toBe('severity-kept');
+    expect(report.severity).toEqual({ from: "'off'", to: 'error', reason: 'not-a-preset-value' });
+    expect(tree.read(ESLINT, 'utf-8')).toBe(custom);
+    expect(renderAddFsdLiteReport(report)).toContain(`ESLint: archweave/fsd-boundaries in ${ESLINT} has severity 'off' — left as it is (this run's setting is error)`);
+  });
+});
+
 describe('runAddFsdLite — enforcement resolution', () => {
   it('defaults to warn; toolkit.config.json fsd.enforcement decides; the option wins', () => {
     const tree = appTree();

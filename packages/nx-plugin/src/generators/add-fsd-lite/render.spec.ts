@@ -40,6 +40,28 @@ describe('renderAddFsdLiteReport', () => {
     expect(renderAddFsdLiteReport(report({ eslint: 'already-applied' }))).toContain('already wired');
   });
 
+  it('a rule already there at another severity: what changed, what was left and why', () => {
+    expect(renderAddFsdLiteReport(report({ eslint: 'severity-updated', enforcement: 'error', severity: { from: 'warn', to: 'error' } }))).toContain(
+      'ESLint: archweave/fsd-boundaries severity warn → error in apps/web/eslint.config.mjs',
+    );
+    const mismatch = renderAddFsdLiteReport(report({ eslint: 'severity-mismatch', enforcement: 'error', severity: { from: 'warn', to: 'error' } }));
+    expect(mismatch).toContain("ESLint: archweave/fsd-boundaries in apps/web/eslint.config.mjs reports at warn; this run's setting is error — left as it is");
+    expect(mismatch).toContain('pass --applyEslint to change it');
+    expect(renderAddFsdLiteReport(report({ eslint: 'severity-kept', severity: { from: null, to: 'warn', reason: 'no-severity' } }))).toContain(
+      "has no severity option, so the rule's default (error) applies — left as it is (this run's setting is warn)",
+    );
+    expect(renderAddFsdLiteReport(report({ eslint: 'severity-kept', severity: { from: null, to: 'warn', reason: 'several-entries' } }))).toContain(
+      "has more than one fsdBoundaries entry — left as it is (this run's setting is warn)",
+    );
+    expect(renderAddFsdLiteReport(report({ eslint: 'severity-kept', severity: { from: 'error', to: 'warn', reason: 'differs-from-record', recorded: 'warn' } }))).toContain(
+      "has severity error, not the warn toolkit.config.json records — left as it is (this run's setting is warn; to use the preset's value, change it yourself)",
+    );
+    expect(renderAddFsdLiteReport(report({ eslint: 'severity-kept', severity: { from: 'warn', to: 'error', reason: 'nothing-recorded' } }))).toContain(
+      "has severity warn and toolkit.config.json records none — left as it is (this run's setting is error; to use the preset's value, change it yourself)",
+    );
+    expect(renderAddFsdLiteReport(report({ eslint: 'already-applied' }))).not.toContain('severity');
+  });
+
   it('dry-run says so up front', () => {
     expect(renderAddFsdLiteReport(report({ dryRun: true })).startsWith('add-fsd-lite dry-run')).toBe(true);
   });

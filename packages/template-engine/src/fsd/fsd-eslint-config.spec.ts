@@ -128,6 +128,72 @@ export default [
   });
 });
 
+/** The config a fresh write produces at this severity — what a preset change must end up as. */
+function fresh(severity: 'warn' | 'error', framework: { routerDirs?: string[] } = {}, base = REACT_APP_CONFIG): string {
+  const result = applyFsdEslintConfig(base, severity, 'src', framework);
+  if (result.status !== 'applied') throw new Error(result.status);
+  return result.text;
+}
+
+describe('applyFsdEslintConfig — the severity of a rule already there', () => {
+  it('a quick-start rule (warn, one line) becomes error, wrapped the way a fresh error write is', () => {
+    const result = applyFsdEslintConfig(fresh('warn'), 'error');
+    expect(result).toEqual({ status: 'severity-changed', from: 'warn', to: 'error', text: fresh('error') });
+  });
+
+  it('a team rule (error, wrapped) becomes warn, on one line the way a fresh warn write is', () => {
+    const result = applyFsdEslintConfig(fresh('error'), 'warn');
+    expect(result).toEqual({ status: 'severity-changed', from: 'error', to: 'warn', text: fresh('warn') });
+  });
+
+  it('Next.js, with routerDirs: both directions match a fresh write', () => {
+    const next = { routerDirs: ['pages'] };
+    expect(applyFsdEslintConfig(fresh('warn', next, NEXT_APP_CONFIG), 'error', 'src', next)).toEqual({ status: 'severity-changed', from: 'warn', to: 'error', text: fresh('error', next, NEXT_APP_CONFIG) });
+    expect(applyFsdEslintConfig(fresh('error', next, NEXT_APP_CONFIG), 'warn', 'src', next)).toEqual({ status: 'severity-changed', from: 'error', to: 'warn', text: fresh('warn', next, NEXT_APP_CONFIG) });
+  });
+
+  it('a CRLF config stays CRLF', () => {
+    const crlf = (text: string) => text.replace(/\r?\n/g, '\r\n');
+    expect(applyFsdEslintConfig(crlf(fresh('warn')), 'error')).toEqual({ status: 'severity-changed', from: 'warn', to: 'error', text: crlf(fresh('error')) });
+    expect(applyFsdEslintConfig(crlf(fresh('error')), 'warn')).toEqual({ status: 'severity-changed', from: 'error', to: 'warn', text: crlf(fresh('warn')) });
+  });
+
+  it('a config formatted with double quotes keeps them', () => {
+    const doubled = (text: string) => text.replace(/'/g, '"');
+    expect(applyFsdEslintConfig(doubled(fresh('warn')), 'error')).toEqual({ status: 'severity-changed', from: 'warn', to: 'error', text: doubled(fresh('error')) });
+    expect(applyFsdEslintConfig(doubled(fresh('error')), 'warn')).toEqual({ status: 'severity-changed', from: 'error', to: 'warn', text: doubled(fresh('warn')) });
+  });
+
+  it('an entry the user added options to: only the severity value changes', () => {
+    const text = fresh('warn').replace("root: 'src' })", "root: 'src', aliases: { '~/': 'src' } })");
+    const result = applyFsdEslintConfig(text, 'error');
+    expect(result).toEqual({ status: 'severity-changed', from: 'warn', to: 'error', text: text.replace("severity: 'warn'", "severity: 'error'") });
+  });
+
+  it('the same severity is already applied', () => {
+    expect(applyFsdEslintConfig(fresh('warn'), 'warn')).toEqual({ status: 'already-applied' });
+    expect(applyFsdEslintConfig(fresh('error'), 'error')).toEqual({ status: 'already-applied' });
+  });
+
+  it('a commented-out entry does not count; the live one is changed', () => {
+    const text = fresh('warn').replace("  ...fsdBoundaries(", "  // ...fsdBoundaries({ severity: 'error' }),\n  ...fsdBoundaries(");
+    const result = applyFsdEslintConfig(text, 'error');
+    if (result.status !== 'severity-changed') throw new Error(result.status);
+    expect(result.text).toContain("  // ...fsdBoundaries({ severity: 'error' }),\n");
+    expect(result.text.split("severity: 'error'").length - 1).toBe(2);
+  });
+
+  it('a severity that is not warn or error is kept, and so are shapes it cannot read', () => {
+    const kept = (text: string) => applyFsdEslintConfig(text, 'error');
+    expect(kept(fresh('warn').replace("severity: 'warn'", "severity: 'off'"))).toEqual({ status: 'severity-kept', found: "'off'", reason: 'not-a-preset-value' });
+    expect(kept(fresh('warn').replace("severity: 'warn'", 'severity: 1'))).toEqual({ status: 'severity-kept', found: '1', reason: 'not-a-preset-value' });
+    expect(kept(fresh('warn').replace("severity: 'warn'", 'severity: level'))).toEqual({ status: 'severity-kept', found: 'level', reason: 'not-a-preset-value' });
+    expect(kept(fresh('warn').replace("severity: 'warn', ", ''))).toEqual({ status: 'severity-kept', found: null, reason: 'no-severity' });
+    const twice = fresh('warn').replace('];', "  ...fsdBoundaries({ severity: 'warn', cwd: import.meta.dirname, root: 'lib' }),\n];");
+    expect(kept(twice)).toEqual({ status: 'severity-kept', found: null, reason: 'several-entries' });
+  });
+});
+
 describe('layer guide', () => {
   it('react-vite: five layers; next: four, pages in _pages', () => {
     expect(fsdLayersFor('react-vite')).toEqual(['app', 'pages', 'features', 'entities', 'shared']);

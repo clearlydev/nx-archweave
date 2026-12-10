@@ -1,4 +1,4 @@
-import { INSTALL_ASSUMES_PNPM } from '@nx-archweave/template-engine';
+import { INSTALL_ASSUMES_PNPM, type FsdSeverityKeptReason } from '@nx-archweave/template-engine';
 import type { FsdEnforcement, ToolkitFrontend } from '@nx-archweave/shared';
 
 /** Why no frontend app could be picked — the rule and the layers live in its source root. */
@@ -8,8 +8,32 @@ export type FsdAppRefusal =
   | { reason: 'no-frontend-app'; otherProjects: string[] }
   | { reason: 'invalid-project-json'; detail: string };
 
-/** Same vocabulary as add-backend's ESLint outcome. */
-export type FsdEslintAction = 'applied' | 'already-applied' | 'snippet-only' | 'degraded-unrecognized' | 'not-applied';
+/** Same vocabulary as add-backend's ESLint outcome, plus what happened to the severity of a rule
+ * already there: changed (`--applyEslint`), different but left (no `--applyEslint`), or kept
+ * because it is not a value a preset writes. */
+export type FsdEslintAction =
+  | 'applied'
+  | 'already-applied'
+  | 'severity-updated'
+  | 'severity-mismatch'
+  | 'severity-kept'
+  | 'snippet-only'
+  | 'degraded-unrecognized'
+  | 'not-applied';
+
+/** Why a rule's severity was kept: what the writer could not change (a value no preset writes, no
+ * `severity` key, several entries), a preset value that differs from what toolkit.config.json
+ * records (the user chose it), or nothing recorded to compare with. */
+export type FsdSeverityKeptBecause = FsdSeverityKeptReason | 'differs-from-record' | 'nothing-recorded';
+
+/** The severity of a rule already there (`from`: as written, null when none can be read) and this
+ * run's setting (`to`); `reason` only when it was kept, `recorded` with 'differs-from-record'. */
+export interface FsdSeverityOutcome {
+  from: string | null;
+  to: FsdEnforcement;
+  reason?: FsdSeverityKeptBecause;
+  recorded?: FsdEnforcement;
+}
 
 /** What `--steiger` did; null when the flag was not passed. */
 export interface SteigerOutcome {
@@ -40,6 +64,8 @@ export interface AddFsdLiteReport {
   /** The framework the layer names follow; `generic` when nx-archweave does not recognise it. */
   frontend: ToolkitFrontend;
   eslint: FsdEslintAction;
+  /** Set for the severity-* outcomes. */
+  severity?: FsdSeverityOutcome;
   /** The app's ESLint config the rule was (or would be) written to; null when none exists. */
   eslintPath: string | null;
   /** Paste-ready text for every outcome that did not write the rule. */
@@ -95,6 +121,17 @@ export function renderAddFsdLiteReport(report: AddFsdLiteReport): string {
     case 'already-applied':
       lines.push(`ESLint: archweave/fsd-boundaries already wired in ${where} — no change`);
       break;
+    case 'severity-updated':
+      lines.push(`ESLint: archweave/fsd-boundaries severity ${report.severity?.from} → ${report.severity?.to} in ${where}`);
+      break;
+    case 'severity-mismatch':
+      lines.push(
+        `ESLint: archweave/fsd-boundaries in ${where} reports at ${report.severity?.from}; this run's setting is ${report.severity?.to} — left as it is (pass --applyEslint to change it, or change it yourself)`,
+      );
+      break;
+    case 'severity-kept':
+      lines.push(`ESLint: archweave/fsd-boundaries in ${where} ${keptSeverity(report.severity)} — left as it is ${keptSetting(report.severity)}`);
+      break;
     case 'degraded-unrecognized':
       lines.push(`ESLint: ${report.eslintPath === null ? `no ESLint config found for ${report.project}` : `${where} was NOT recognized — left untouched`}.`);
       lines.push('  Add the rule yourself (then the layer rules are actually enforced):');
@@ -133,4 +170,27 @@ export function renderAddFsdLiteReport(report: AddFsdLiteReport): string {
   }
 
   return lines.join('\n');
+}
+
+/** This run's setting after a kept severity, and — for a preset value the user set or one nothing
+ * recorded — how to use the preset's instead. */
+export function keptSetting(severity: FsdSeverityOutcome | undefined): string {
+  const byChoice = severity?.reason === 'differs-from-record' || severity?.reason === 'nothing-recorded';
+  return `(this run's setting is ${severity?.to}${byChoice ? "; to use the preset's value, change it yourself" : ''})`;
+}
+
+/** Why a rule's severity was left as it is, as the report says it. */
+export function keptSeverity(severity: FsdSeverityOutcome | undefined): string {
+  switch (severity?.reason) {
+    case 'no-severity':
+      return "has no severity option, so the rule's default (error) applies";
+    case 'several-entries':
+      return 'has more than one fsdBoundaries entry';
+    case 'differs-from-record':
+      return `has severity ${severity.from}, not the ${severity.recorded} toolkit.config.json records`;
+    case 'nothing-recorded':
+      return `has severity ${severity.from} and toolkit.config.json records none`;
+    default:
+      return `has severity ${severity?.from}`;
+  }
 }
