@@ -1,3 +1,9 @@
+## 0.10.1 (2026-12-10)
+
+### 🩹 Fixes
+
+- change the FSD rule's severity when the preset changes ([#90](https://github.com/clearlydev/nx-archweave/pull/90), [#88](https://github.com/clearlydev/nx-archweave/issues/88))
+
 ## 0.10.0 (2026-12-08)
 
 ### 🚀 Features
