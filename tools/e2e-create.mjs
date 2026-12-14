@@ -69,7 +69,7 @@ import { checkAgentRulesFile } from './e2e-agent-rules.mjs';
 import { prettierCheck } from './e2e-prettier.mjs';
 import { failureKind } from './e2e-failure-kind.mjs';
 import { steigerReport } from './e2e-steiger.mjs';
-import { createStepLog, workspaceEslintVersion } from './e2e-steps.mjs';
+import { createStepLog, lastNxLine, workspaceEslintVersion } from './e2e-steps.mjs';
 import { checkBoundaryViolation, checkSharedTypesDependency, checkSharedTypesEntry, plantSharedTypesImports, setUpBoundaryProbe, workspaceDependencySpec } from './e2e-shared-types-probes.mjs';
 import { checkOpenApiWiring, generatedDigest, installCommandFrom, plantOpenApiClient, wrapQueryProvider } from './e2e-openapi-probes.mjs';
 
@@ -682,7 +682,7 @@ if (fsdApp !== null && backend === 'express' && !openApiFile && !integratedLayou
   const output = `${refusal.stdout ?? ''}${refusal.stderr ?? ''}`;
   if (refusal.status === 0) fail('add-openapi refusal', 'the refused run exited 0', output);
   if (!output.includes('add-openapi refused — nothing was written.') || !output.includes('--input=url')) fail('add-openapi refusal', 'add-openapi on an express workspace did not refuse --input=nest with the url/file way out', output);
-  const lastLine = (refusal.stderr || refusal.stdout || '').trimEnd().split('\n').at(-1) ?? '';
+  const lastLine = lastNxLine(refusal.stderr || refusal.stdout || '', pm);
   if (!lastLine.includes('add-openapi refused — nothing was written; see the report above.')) fail('add-openapi refusal', `the last line is not the refusal line: ${lastLine}`, output);
   if (gitView() !== before) fail('add-openapi refusal', 'the refused run changed the workspace', output);
   stepLog.record('add-openapi refusal');
