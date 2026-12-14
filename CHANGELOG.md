@@ -1,3 +1,9 @@
+## 0.10.2 (2026-12-14)
+
+### 🩹 Fixes
+
+- exit with a non-zero code when a generator refuses ([#93](https://github.com/clearlydev/nx-archweave/pull/93), [#92](https://github.com/clearlydev/nx-archweave/issues/92))
+
 ## 0.10.1 (2026-12-10)
 
 ### 🩹 Fixes
