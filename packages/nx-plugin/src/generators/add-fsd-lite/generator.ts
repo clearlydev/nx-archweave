@@ -21,6 +21,7 @@ import {
 } from '@nx-archweave/template-engine';
 import type { AddFsdLiteGeneratorSchema } from './schema.d.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { resolveFrontendApp } from '../shared/frontend-app.ts';
 import { runNxFor } from '../shared/run-nx.ts';
 import { readToolkitConfig, resolveFrontendOption, resolveLocaleOption, treePackageManager } from '../shared/toolkit-config-file.ts';
@@ -239,7 +240,10 @@ function addSteiger(
 }
 
 export async function addFsdLiteGenerator(tree: Tree, options: AddFsdLiteGeneratorSchema): Promise<void> {
-  console.log(renderAddFsdLiteReport(runAddFsdLite(tree, { ...options, dryRun: resolveDryRun(options) })));
+  const report = runAddFsdLite(tree, { ...options, dryRun: resolveDryRun(options) });
+  console.log(renderAddFsdLiteReport(report));
+  const failure = refusalFailure('add-fsd-lite', report.aborted ? 'aborted' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addFsdLiteGenerator;

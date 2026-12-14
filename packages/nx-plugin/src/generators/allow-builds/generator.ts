@@ -11,6 +11,7 @@ import {
 import type { AllowBuildsGeneratorSchema } from './schema.d.ts';
 import { renderAllowBuildsReport, type AllowBuildsReport } from './render.ts';
 import { messageOnlyError } from '../shared/message-only-error.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 
 const WORKSPACE_YAML = 'pnpm-workspace.yaml';
 const LOCKFILE = 'pnpm-lock.yaml';
@@ -105,6 +106,8 @@ export async function allowBuildsGenerator(
 ): Promise<GeneratorCallback | undefined> {
   const { report, callback } = runAllowBuilds(tree, options, deps);
   console.log(renderAllowBuildsReport(report));
+  const failure = refusalFailure('allow-builds', report.refused !== undefined ? 'refused' : null);
+  if (failure !== null) throw failure;
   return callback;
 }
 

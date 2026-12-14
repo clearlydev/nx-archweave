@@ -33,6 +33,7 @@ import {
 import type { AddStorybookGeneratorSchema } from './schema.d.ts';
 import { renderAddStorybookReport, type AddStorybookReport, type ExampleOutcome, type StorybookRefusal, type StorybookStep } from './render.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 import { runNxFor } from '../shared/run-nx.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
@@ -339,7 +340,10 @@ export function runAddStorybook(tree: Tree, options: AddStorybookGeneratorSchema
 }
 
 export async function addStorybookGenerator(tree: Tree, options: AddStorybookGeneratorSchema): Promise<void> {
-  console.log(renderAddStorybookReport(runAddStorybook(tree, { ...options, dryRun: resolveDryRun(options) })));
+  const report = runAddStorybook(tree, { ...options, dryRun: resolveDryRun(options) });
+  console.log(renderAddStorybookReport(report));
+  const failure = refusalFailure('add-storybook', report.refusal !== null ? 'refused' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addStorybookGenerator;

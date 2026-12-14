@@ -50,6 +50,7 @@ import {
 import type { AddOpenApiGeneratorSchema } from './schema.d.ts';
 import { renderAddOpenApiReport, type AddOpenApiReport, type OpenApiInputKind, type OpenApiRefusal, type OpenApiStep, type OpenApiTargetStep } from './render.ts';
 import { readApiRecord } from '../shared/api-record.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
 import { resolveProjectType } from '../shared/project-type.ts';
 import { applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
@@ -669,7 +670,10 @@ export function runAddOpenApi(tree: Tree, options: AddOpenApiGeneratorSchema): A
 }
 
 export async function addOpenApiGenerator(tree: Tree, options: AddOpenApiGeneratorSchema): Promise<void> {
-  console.log(renderAddOpenApiReport(runAddOpenApi(tree, { ...options, dryRun: resolveDryRun(options) })));
+  const report = runAddOpenApi(tree, { ...options, dryRun: resolveDryRun(options) });
+  console.log(renderAddOpenApiReport(report));
+  const failure = refusalFailure('add-openapi', report.refusal !== null ? 'refused' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addOpenApiGenerator;
