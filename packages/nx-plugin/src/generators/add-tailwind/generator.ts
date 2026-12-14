@@ -22,6 +22,7 @@ import {
 import type { AddTailwindGeneratorSchema } from './schema.d.ts';
 import { renderAddTailwindReport, type AddTailwindReport, type TailwindRefusal, type TailwindStep } from './render.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
 import { resolveToolTarget } from '../shared/tool-target.ts';
@@ -299,7 +300,10 @@ export function runAddTailwind(tree: Tree, options: AddTailwindGeneratorSchema):
 }
 
 export async function addTailwindGenerator(tree: Tree, options: AddTailwindGeneratorSchema): Promise<void> {
-  console.log(renderAddTailwindReport(runAddTailwind(tree, { ...options, dryRun: resolveDryRun(options) })));
+  const report = runAddTailwind(tree, { ...options, dryRun: resolveDryRun(options) });
+  console.log(renderAddTailwindReport(report));
+  const failure = refusalFailure('add-tailwind', report.refusal !== null ? 'refused' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addTailwindGenerator;

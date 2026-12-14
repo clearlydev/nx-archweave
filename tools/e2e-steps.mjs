@@ -58,6 +58,14 @@ export function createStepLog() {
   };
 }
 
+/** The last line Nx printed, from a run's output (stderr, or stdout when stderr is empty). */
+export function lastNxLine(output, pm) {
+  let lines = output.trimEnd().split('\n');
+  // bun prints its own line after a package script that exits non-zero
+  if (pm === 'bun' && /^error: "nx" exited with code \d+$/.test(lines.at(-1) ?? '')) lines = lines.slice(0, -1).join('\n').trimEnd().split('\n');
+  return lines.at(-1) ?? '';
+}
+
 /** The ESLint version installed in the workspace at `dir`, resolved the way the workspace's own
  * tools resolve it, or why it couldn't be read. Nx picks the major when it scaffolds lint, so the
  * e2e logs say which one each leg runs on. */

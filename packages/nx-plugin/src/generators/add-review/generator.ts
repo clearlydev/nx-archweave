@@ -2,6 +2,7 @@ import type { Tree } from '@nx/devkit';
 import { composeReviewSetup, judgeReviewFileConflict } from '@nx-archweave/template-engine';
 import type { AddReviewGeneratorSchema } from './schema.d.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { generatorFilesDir, renderTemplateFiles } from '../shared/template-files.ts';
 import { treePackageManager } from '../shared/toolkit-config-file.ts';
 import { applyJsonEdits } from '../shared/json-edit.ts';
@@ -250,7 +251,10 @@ export function runAddReview(tree: Tree, options: AddReviewGeneratorSchema): Add
 }
 
 export async function addReviewGenerator(tree: Tree, options: AddReviewGeneratorSchema): Promise<void> {
-  console.log(renderAddReviewReport(runAddReview(tree, { ...options, dryRun: resolveDryRun(options) })));
+  const report = runAddReview(tree, { ...options, dryRun: resolveDryRun(options) });
+  console.log(renderAddReviewReport(report));
+  const failure = refusalFailure('add-review', report.workflowAction === 'aborted' ? 'aborted' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addReviewGenerator;

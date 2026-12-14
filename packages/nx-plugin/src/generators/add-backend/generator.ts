@@ -21,6 +21,7 @@ import {
 } from '@nx-archweave/template-engine';
 import type { AddBackendGeneratorSchema } from './schema.d.ts';
 import { resolveDryRun } from '../shared/dry-run.ts';
+import { refusalFailure } from '../shared/refusal-exit.ts';
 import { readToolkitConfig, readToolkitConfigFile, TOOLKIT_CONFIG_PATH, treePackageManager } from '../shared/toolkit-config-file.ts';
 import { appendJsonArrayItem, applyJsonEdits, setJsonValue } from '../shared/json-edit.ts';
 import { resolveProjectType } from '../shared/project-type.ts';
@@ -529,6 +530,8 @@ export async function addBackendGenerator(tree: Tree, options: AddBackendGenerat
   const dryRun = resolveDryRun(options);
   const report = runAddBackend(tree, { ...options, dryRun });
   console.log(renderAddBackendReport(report, dryRun));
+  const failure = refusalFailure('add-backend', report.refused !== undefined ? 'refused' : null);
+  if (failure !== null) throw failure;
 }
 
 export default addBackendGenerator;

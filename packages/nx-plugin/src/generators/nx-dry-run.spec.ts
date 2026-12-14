@@ -52,6 +52,13 @@ const withLayer = (layer: string) => (tree: Tree) => {
   tree.write(`src/${layer}/index.ts`, 'export {};\n');
 };
 
+// add-backend wires a frontend app to the api app Nx made (without them it is refused: no frontend,
+// or the Nx commands that make the api app first)
+const withFrontendApp = (tree: Tree) => {
+  tree.write('apps/web/project.json', JSON.stringify({ name: 'web', projectType: 'application' }));
+  tree.write('apps/api/project.json', JSON.stringify({ name: 'api', projectType: 'application' }));
+};
+
 // allow-builds needs a pnpm workspace that lists the package to get onto the preview path
 const withPnpm = (tree: Tree) => {
   tree.write('pnpm-workspace.yaml', 'allowBuilds:\n  sharp: false\n');
@@ -70,7 +77,7 @@ const ENTRIES: [string, (tree: Tree) => Promise<unknown>, RegExp, (tree: Tree) =
   ['add-openapi', (tree) => addOpenApiGenerator(tree, { input: 'url' }), /add-openapi dry-run/, withOpenApiApp],
   ['add-github-templates', (tree) => addGithubTemplatesGenerator(tree, {}), /add-github-templates dry-run/, noop],
   ['add-review', (tree) => addReviewGenerator(tree, {}), /add-review dry-run/, noop],
-  ['add-backend', (tree) => addBackendGenerator(tree, { backend: 'express' }), /add-backend \(express\) — dry run/, noop],
+  ['add-backend', (tree) => addBackendGenerator(tree, { backend: 'express' }), /add-backend \(express\) — dry run/, withFrontendApp],
   ['page', (tree) => pageGenerator(tree, { name: 'home' }), /dry-run — no files were written/, withApp],
   ['widget', (tree) => widgetGenerator(tree, { name: 'header' }), /dry-run — no files were written/, withApp],
   ['feature', (tree) => featureGenerator(tree, { name: 'cart' }), /dry-run — no files were written/, withLayer('features')],

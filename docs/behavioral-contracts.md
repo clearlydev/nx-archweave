@@ -12,7 +12,7 @@ All 19 generators follow these contracts, and tests cover them.
 
 ## Refusals are reports, not exceptions
 
-In each of these 4 cases, the generator tells you why in a structured refusal report instead of throwing. `init` then exits non-zero (see [How `init` exits](#how-init-exits)):
+In each of these 4 cases, the generator tells you why in a structured refusal report instead of throwing. The generator then exits non-zero (see [How `init` exits](#how-init-exits)):
 
 - a dirty tree
 - no frontend app, or more than one
@@ -32,7 +32,7 @@ In each of these 4 cases, the generator tells you why in a structured refusal re
 - The report comes first. The last line Nx prints is a one-line message that points back to it.
 - A dry run exits the same way. It still never runs git.
 - `create-nx-archweave` stops when init exits non-zero, prints the remaining steps, and exits non-zero too.
-- A generator run on its own (`add-review`, `add-fsd-lite`, …) still exits 0 after a refusal or an abort, and says so in its report.
+- A generator run on its own (`page`, `add-review`, `add-fsd-lite`, …) exits the same way after a refusal or an abort: nothing is written, the report comes first, and the last line points back to it. A dry run too.
 
 ## Conflicts are never silently overwritten
 
