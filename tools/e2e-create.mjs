@@ -677,9 +677,15 @@ if (openApiFile && (fsdApp === null || !withBackend)) fail('add-openapi', '--ope
 if (fsdApp !== null && backend === 'express' && !openApiFile && !integratedLayout) {
   const gitView = () => ['status --porcelain', 'diff'].map((args) => spawnSync('git', args.split(' '), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER }).stdout).join('\n');
   const before = gitView();
-  const { output } = run('add-openapi refusal', pm, nxArgs(['g', '@clearlydev/nx-archweave:add-openapi']), { cwd: demoDir });
+  // a refused run exits non-zero, and its last line points back to the report
+  const refusal = spawnSync(pm, shellArgs(nxArgs(['g', '@clearlydev/nx-archweave:add-openapi'])), { cwd: demoDir, encoding: 'utf-8', maxBuffer: MAX_BUFFER, shell: SHELL });
+  const output = `${refusal.stdout ?? ''}${refusal.stderr ?? ''}`;
+  if (refusal.status === 0) fail('add-openapi refusal', 'the refused run exited 0', output);
   if (!output.includes('add-openapi refused — nothing was written.') || !output.includes('--input=url')) fail('add-openapi refusal', 'add-openapi on an express workspace did not refuse --input=nest with the url/file way out', output);
+  const lastLine = (refusal.stderr || refusal.stdout || '').trimEnd().split('\n').at(-1) ?? '';
+  if (!lastLine.includes('add-openapi refused — nothing was written; see the report above.')) fail('add-openapi refusal', `the last line is not the refusal line: ${lastLine}`, output);
   if (gitView() !== before) fail('add-openapi refusal', 'the refused run changed the workspace', output);
+  stepLog.record('add-openapi refusal');
 }
 if (withOpenApi) {
   const openApiArgs = ['g', '@clearlydev/nx-archweave:add-openapi', ...(openApiInput === 'file' ? ['--input=file', `--file=${join(repoRoot, 'tools', 'fixtures', 'openapi', 'posts.json')}`] : [])];

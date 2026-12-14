@@ -180,6 +180,23 @@ stepLog.record('init wiring');
 run('slice generators', 'pnpm', ['nx', 'g', '@clearlydev/nx-archweave:page', '--name=e2e-home'], { cwd: demoDir });
 run('slice generators', 'pnpm', ['nx', 'g', '@clearlydev/nx-archweave:feature', '--name=e2e-probe', '--segments=ui,api'], { cwd: demoDir });
 stepLog.mergeLast(); // the two runs are one step
+// 5b. a slice for a project that isn't there: refused, nothing written, a non-zero exit whose last
+// line points back to the report
+{
+  const before = spawnSync('git', ['status', '--porcelain'], { cwd: demoDir, encoding: 'utf-8' }).stdout;
+  const sliceRefusal = spawnSync('pnpm', ['nx', 'g', '@clearlydev/nx-archweave:page', '--name=e2e-nope', '--project=e2e-no-such-project'], {
+    cwd: demoDir,
+    encoding: 'utf-8',
+    maxBuffer: MAX_BUFFER,
+  });
+  const output = `${sliceRefusal.stdout ?? ''}${sliceRefusal.stderr ?? ''}`;
+  if (sliceRefusal.status === 0) fail('slice refusal', 'page exited 0 for a project that is not in the workspace', output);
+  if (!output.includes('pages "e2e-nope": refused — nothing was written.')) fail('slice refusal', 'the report does not say the slice was refused', output);
+  const lastLine = (sliceRefusal.stderr || sliceRefusal.stdout || '').trimEnd().split('\n').at(-1) ?? '';
+  if (!lastLine.includes('page refused — nothing was written; see the report above.')) fail('slice refusal', `the last line is not the refusal line: ${lastLine}`, output);
+  if (spawnSync('git', ['status', '--porcelain'], { cwd: demoDir, encoding: 'utf-8' }).stdout !== before) fail('slice refusal', 'the refused run changed the workspace', output);
+  stepLog.record('slice refusal');
+}
 for (const rel of ['src/pages/e2e-home/index.ts', 'src/features/e2e-probe/index.ts', 'src/features/e2e-probe/ui/index.ts', 'src/features/e2e-probe/api/index.ts']) {
   if (!existsSync(join(appDir, rel))) fail('slice generators', `${rel} is missing`);
 }
